@@ -402,6 +402,7 @@ function EditorInner() {
             selectionOnDrag={selectMode}
             panOnDrag={!selectMode}
             selectionMode={SelectionMode.Partial}
+            forceColorMode="light"
           >
             <Background variant={snap ? BackgroundVariant.Lines : BackgroundVariant.Dots} gap={20} lineWidth={0.5} color={snap ? '#f1f2f5' : '#e5e7eb'} />
             <Controls showInteractive={false} />
