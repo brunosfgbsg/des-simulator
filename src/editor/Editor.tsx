@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
+  BackgroundVariant,
   Controls,
   MarkerType,
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
+  SelectionMode,
   useReactFlow,
   type Connection as FlowConnection,
   type Edge,
@@ -16,22 +18,27 @@ import '@xyflow/react/dist/style.css';
 import pizzaria from '../model/examples/pizzaria.json';
 import type { Block, BlockType, Model } from '../model/types';
 import { MODEL_FORMAT_VERSION } from '../model/types';
-import { validateModel } from '../model/validate';
+import { validateModel, type ValidationIssue } from '../model/validate';
 import { createBlock, emptyModel, uniqueId } from '../model/factory';
 import { migrateModel } from '../model/migrate';
+import { blockHasQueue } from '../model/queues';
 import { ModelContext } from './modelContext';
 import { BlockNode, type BlockNodeType } from './BlockNode';
-import { BLOCK_CATALOG, PALETTE_ORDER, summarizeBlock } from './blockCatalog';
+import { BLOCK_CATALOG, PALETTE_ORDER, edgeLabel, summarizeBlock } from './blockCatalog';
 import { PropertiesPanel } from './PropertiesPanel';
 import { ModelPanel } from './ModelPanel';
-import { loadSavedModel, useModelHistory } from './useModelHistory';
+import { useModelHistory } from './useModelHistory';
 import { useMediaQuery } from './useMediaQuery';
 import { SettingsDialog } from './SettingsDialog';
+import { ModelsDialog } from './ModelsDialog';
 import { SimulationPanel } from '../run/SimulationPanel';
+import { usePaletteDrag } from './usePaletteDrag';
+import { copyBlocks, pasteClip, type Clip } from './clipboard';
+import { autoLayout } from './layout';
 
 const nodeTypes = { block: BlockNode };
-const DRAG_MIME = 'application/des-block';
 const example = () => structuredClone(pizzaria) as Model;
+const SNAP_KEY = 'des-simulator:snap';
 
 function isTyping(): boolean {
   const el = document.activeElement;
@@ -39,23 +46,34 @@ function isTyping(): boolean {
 }
 
 function EditorInner() {
-  const { model, update, replace, undo, redo, canUndo, canRedo } = useModelHistory(() => loadSavedModel() ?? example());
+  const { model, modelId, update, open, undo, redo, canUndo, canRedo } = useModelHistory(example);
   const issues = useMemo(() => validateModel(model), [model]);
   const flow = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedEdges, setSelectedEdges] = useState<Set<string>>(new Set());
   const phone = useMediaQuery('(max-width: 700px)');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [issuesOpen, setIssuesOpen] = useState(!phone);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [modelsOpen, setModelsOpen] = useState(false);
   const [runModel, setRunModel] = useState<Model | null>(null);
+  const [snap, setSnap] = useState(() => localStorage.getItem(SNAP_KEY) !== '0');
+  const [selectMode, setSelectMode] = useState(false);
+  const [clip, setClip] = useState<Clip | null>(null);
+  const [sideTab, setSideTab] = useState<'block' | 'model'>('block');
+
+  useEffect(() => localStorage.setItem(SNAP_KEY, snap ? '1' : '0'), [snap]);
+
+  const issuesByBlock = useMemo(() => {
+    const map = new Map<string, ValidationIssue[]>();
+    for (const i of issues) if (i.ref) map.set(i.ref, [...(map.get(i.ref) ?? []), i]);
+    return map;
+  }, [issues]);
 
   // --- Nós: o modelo é a fonte de verdade; o estado local guarda medidas e seleção.
   const [nodes, setNodes] = useState<BlockNodeType[]>([]);
   useEffect(() => {
-    const issueRefs = new Set(issues.map((i) => i.ref));
     const resourceName = (id: string) => model.resources.find((r) => r.id === id)?.name ?? (id ? `?${id}` : '(sem recurso)');
     setNodes((prev) => {
       const byId = new Map(prev.map((n) => [n.id, n]));
@@ -64,30 +82,48 @@ function EditorInner() {
         id: b.id,
         type: 'block' as const,
         position: b.position,
-        data: { block: b, summary: summarizeBlock(b, resourceName), hasIssue: issueRefs.has(b.id) },
+        data: {
+          block: b,
+          summary: summarizeBlock(b, resourceName),
+          issues: (issuesByBlock.get(b.id) ?? []).map((i) => i.message),
+          queueName: blockHasQueue(b) && 'queueName' in b ? b.queueName : undefined,
+        },
       }));
     });
-  }, [model, issues]);
+  }, [model, issuesByBlock]);
 
   const selectedIds = nodes.filter((n) => n.selected).map((n) => n.id);
   const selectedBlock = selectedIds.length === 1 ? model.blocks.find((b) => b.id === selectedIds[0]) : undefined;
+  const hasSelection = selectedIds.length > 0 || selectedEdges.size > 0;
 
-  // No iPhone o painel lateral é uma folha inferior que abre ao selecionar um bloco.
+  // Ao selecionar um bloco mostra as suas propriedades (no iPhone abre a folha).
+  // Um bloco acabado de largar da paleta fica selecionado mas não abre a folha,
+  // para se poderem pôr vários blocos seguidos no iPhone.
   const selectedBlockId = selectedBlock?.id;
+  const justAdded = useRef<string | null>(null);
   useEffect(() => {
-    if (phone && selectedBlockId) setSheetOpen(true);
+    if (selectedBlockId) setSideTab('block');
+    if (phone && selectedBlockId && justAdded.current !== selectedBlockId) setSheetOpen(true);
+    justAdded.current = null;
   }, [phone, selectedBlockId]);
 
-  const edges: Edge[] = model.connections.map((c) => ({
-    id: c.id,
-    source: c.from,
-    sourceHandle: c.fromPort,
-    target: c.to,
-    type: 'smoothstep',
-    selected: selectedEdges.has(c.id),
-    interactionWidth: 24,
-    markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
-  }));
+  const edges: Edge[] = model.connections.map((c) => {
+    const from = model.blocks.find((b) => b.id === c.from);
+    const label = from ? edgeLabel(from, c.fromPort) : '';
+    return {
+      id: c.id,
+      source: c.from,
+      sourceHandle: c.fromPort,
+      target: c.to,
+      type: 'smoothstep',
+      selected: selectedEdges.has(c.id),
+      interactionWidth: 28,
+      markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
+      ...(label
+        ? { label, labelStyle: { fontSize: 11, fill: '#9d174d', fontWeight: 600 }, labelBgStyle: { fill: '#fdf2f8' }, labelBgPadding: [4, 2] as [number, number], labelBgBorderRadius: 4 }
+        : {}),
+    };
+  });
 
   const removeBlocks = useCallback(
     (ids: Set<string>) =>
@@ -99,9 +135,21 @@ function EditorInner() {
     [update],
   );
 
+  const selectOnly = useCallback((ids: string[]) => {
+    const set = new Set(ids);
+    setNodes((ns) => ns.map((n) => ({ ...n, selected: set.has(n.id) })));
+    setSelectedEdges(new Set());
+  }, []);
+
   const onNodesChange = useCallback(
     (changes: NodeChangeset<BlockNodeType>) => {
-      setNodes((ns) => changes.applyTo(ns));
+      // No modo de seleção múltipla, tocar num bloco acrescenta-o à seleção.
+      if (selectMode && changes.getByType('select').some((c) => c.selected)) {
+        const add = new Set(changes.getByType('select').filter((c) => c.selected).map((c) => c.id));
+        setNodes((ns) => ns.map((n) => (add.has(n.id) ? { ...n, selected: true } : n)));
+      } else {
+        setNodes((ns) => changes.applyTo(ns));
+      }
       const moved = changes.getByType('position').filter((c) => c.position);
       if (moved.length) {
         const pos = new Map(moved.map((c) => [c.id, c.position!]));
@@ -110,7 +158,7 @@ function EditorInner() {
       const removed = changes.getByType('remove');
       if (removed.length) removeBlocks(new Set(removed.map((c) => c.id)));
     },
-    [update, removeBlocks],
+    [update, removeBlocks, selectMode],
   );
 
   const onEdgesChange = useCallback(
@@ -153,31 +201,66 @@ function EditorInner() {
         point = { x: r.left + r.width / 2 - 95, y: r.top + r.height / 2 - 30 };
       }
       const position = flow.screenToFlowPosition(point);
+      const g = snap ? 10 : 1;
       let newId = '';
       update((m) => {
-        const b = createBlock(type, { x: Math.round(position.x), y: Math.round(position.y) }, m);
+        const b = createBlock(type, { x: Math.round(position.x / g) * g, y: Math.round(position.y / g) * g }, m);
         newId = b.id;
         return { ...m, blocks: [...m.blocks, b] };
       });
-      // seleciona o bloco novo
-      setTimeout(() => setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === newId }))), 0);
+      setTimeout(() => { justAdded.current = newId; selectOnly([newId]); }, 0);
     },
-    [flow, update],
+    [flow, update, snap, selectOnly],
   );
 
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault();
-    const type = e.dataTransfer.getData(DRAG_MIME) as BlockType;
-    if (type && type in BLOCK_CATALOG) addBlock(type, { x: e.clientX - 95, y: e.clientY - 20 });
-  };
+  const palette = usePaletteDrag({
+    isOverCanvas: (x, y) => {
+      const r = canvasRef.current?.getBoundingClientRect();
+      if (!r || x < r.left || x > r.right || y < r.top || y > r.bottom) return false;
+      // não larga por baixo da folha de propriedades aberta no iPhone
+      const sheet = document.querySelector('.side.sheet:not(.hidden)')?.getBoundingClientRect();
+      return !(sheet && y > sheet.top);
+    },
+    onDrop: (type, x, y) => addBlock(type, { x: x - 95, y: y - 25 }),
+    onTap: (type) => addBlock(type),
+  });
 
   const updateBlock = (b: Block) => update((m) => ({ ...m, blocks: m.blocks.map((x) => (x.id === b.id ? b : x)) }), `edit:${b.id}`);
 
-  const selectBlock = (id: string) => {
-    setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id })));
+  const focusBlock = (id: string) => {
+    selectOnly([id]);
     const b = model.blocks.find((x) => x.id === id);
     if (b) flow.setCenter(b.position.x + 95, b.position.y + 30, { zoom: 1, duration: 300 });
   };
+
+  // --- Edição: copiar, colar, duplicar, apagar, alinhar
+  const copySel = useCallback(() => {
+    const c = copyBlocks(model, new Set(selectedIds));
+    if (c) { setClip(c); setNotice(`${c.blocks.length} bloco(s) copiado(s).`); }
+  }, [model, selectedIds]);
+  const paste = useCallback((c: Clip | null = clip) => {
+    if (!c) return;
+    let ids: string[] = [];
+    update((m) => { const r = pasteClip(m, c); ids = r.ids; return r.model; });
+    setTimeout(() => selectOnly(ids), 0);
+  }, [clip, update, selectOnly]);
+  const duplicate = useCallback(() => paste(copyBlocks(model, new Set(selectedIds))), [model, selectedIds, paste]);
+  const deleteSel = useCallback(() => {
+    const ids = new Set(selectedIds);
+    const eds = selectedEdges;
+    update((m) => ({
+      ...m,
+      blocks: m.blocks.filter((b) => !ids.has(b.id)),
+      connections: m.connections.filter((c) => !eds.has(c.id) && !ids.has(c.from) && !ids.has(c.to)),
+    }));
+    setSelectedEdges(new Set());
+  }, [selectedIds, selectedEdges, update]);
+  const arrange = () => {
+    const only = selectedIds.length > 1 ? new Set(selectedIds) : undefined;
+    update((m) => autoLayout(m, only));
+    setTimeout(() => flow.fitView({ padding: 0.1, duration: 300 }), 50);
+  };
+  const selectAll = () => selectOnly(model.blocks.map((b) => b.id));
 
   // Reenquadra depois de o layout (paleta, painéis) assentar, útil em ecrãs pequenos.
   useEffect(() => {
@@ -185,55 +268,57 @@ function EditorInner() {
     return () => clearTimeout(t);
   }, [flow, phone]);
 
-  // --- Teclado: desfazer / refazer
+  // --- Teclado
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping() || !(e.ctrlKey || e.metaKey)) return;
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
       else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
+      else if (k === 'c') { e.preventDefault(); copySel(); }
+      else if (k === 'v') { e.preventDefault(); paste(); }
+      else if (k === 'd') { e.preventDefault(); duplicate(); }
+      else if (k === 'a') { e.preventDefault(); selectAll(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo]);
+  });
 
-  // --- Ficheiros
-  const loadModel = (m: Model, msg: string) => {
-    replace(m);
+  // --- Ficheiros e biblioteca
+  const loadModel = (m: Model, msg: string, id?: string) => {
+    open(m, id);
     setNodes([]);
     setSelectedEdges(new Set());
     setNotice(msg);
+    setModelsOpen(false);
     setTimeout(() => flow.fitView({ padding: 0.1 }), 50);
-  };
-  const exportModel = () => {
-    const blob = new Blob([JSON.stringify(model, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${model.name.replace(/[^\p{L}\p{N}_ -]+/gu, '').trim() || 'modelo'}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
   };
   const importFile = async (file: File) => {
     try {
       const m = JSON.parse(await file.text()) as Model;
       if (m.formatVersion !== MODEL_FORMAT_VERSION || !Array.isArray(m.blocks) || !Array.isArray(m.connections))
         throw new Error('o ficheiro não é um modelo deste simulador');
-      loadModel(migrateModel(m), `Modelo "${m.name}" aberto.`);
+      loadModel(migrateModel(m), `Modelo "${m.name}" importado e guardado na lista de modelos.`);
     } catch (e) {
       setNotice(`Não foi possível abrir o ficheiro: ${e instanceof Error ? e.message : String(e)}`);
     }
   };
 
+  const tool = (label: string, icon: string, onClick: () => void, opts: { disabled?: boolean; active?: boolean; title?: string } = {}) => (
+    <button className={opts.active ? 'active' : ''} onClick={onClick} disabled={opts.disabled} title={opts.title ?? label}>
+      <span className="ti">{icon}</span><span className="tl">{label}</span>
+    </button>
+  );
+
+  const showBlockTab = !!selectedBlock && sideTab === 'block';
+
   return (
     <div className="app">
       <header className="topbar">
-        <strong>DES Simulator</strong>
-        <span className="model-name">{model.name}</span>
+        <strong className="brand">DES Simulator</strong>
+        <button className="model-name" onClick={() => setModelsOpen(true)} title="Modelos guardados">{model.name} ▾</button>
         <div className="toolbar">
-          <button onClick={() => (model.blocks.length === 0 || window.confirm('Começar um modelo novo? O atual será substituído (exporte-o primeiro se o quiser guardar).')) && loadModel(emptyModel(), 'Modelo novo.')} title="Novo modelo">＋<span className="lbl"> Novo</span></button>
-          <button onClick={() => fileRef.current?.click()} title="Abrir ficheiro JSON">📂<span className="lbl"> Abrir</span></button>
-          <button onClick={exportModel} title="Exportar para JSON">⤓<span className="lbl"> Exportar</span></button>
-          <button onClick={() => loadModel(example(), 'Exemplo da pizaria carregado.')} title="Carregar o exemplo">★<span className="lbl"> Exemplo</span></button>
+          <button onClick={() => setModelsOpen(true)} title="Modelos: novo, abrir, importar, exportar">📂<span className="lbl"> Modelos</span></button>
           <span className="sep" />
           <button onClick={undo} disabled={!canUndo} title="Desfazer (Ctrl+Z)">↶</button>
           <button onClick={redo} disabled={!canRedo} title="Refazer (Ctrl+Y)">↷</button>
@@ -249,7 +334,6 @@ function EditorInner() {
           <span className="sep" />
           <button onClick={() => setSettingsOpen(true)} title="Definições e atualizações">⚙<span className="lbl"> Definições</span></button>
         </div>
-        <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ''; }} />
         <button className={issues.length ? 'status bad' : 'status ok'} onClick={() => setIssuesOpen((o) => !o)} title="Mostrar ou esconder a lista de problemas">
           {issues.length ? `${issues.length} problema(s)` : 'Modelo válido'}
         </button>
@@ -260,6 +344,18 @@ function EditorInner() {
         )}
       </header>
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {modelsOpen && (
+        <ModelsDialog
+          current={model}
+          currentId={modelId}
+          onClose={() => setModelsOpen(false)}
+          onOpen={(m, id) => loadModel(m, `Modelo "${m.name}" aberto.`, id)}
+          onNew={() => loadModel(emptyModel(), 'Modelo novo criado.')}
+          onExample={() => loadModel(example(), 'Exemplo da pizaria aberto como modelo novo.')}
+          onImport={importFile}
+          onNotice={setNotice}
+        />
+      )}
       {runModel && <SimulationPanel model={runModel} onClose={() => setRunModel(null)} />}
       {notice && (
         <div className="notice" onClick={() => setNotice(null)}>{notice} <span className="dismiss">✕</span></div>
@@ -273,19 +369,21 @@ function EditorInner() {
               <div
                 key={t}
                 className="palette-item"
-                draggable
-                title={`${info.description}. Arraste para o fluxograma ou clique para adicionar.`}
-                onDragStart={(e) => { e.dataTransfer.setData(DRAG_MIME, t); e.dataTransfer.effectAllowed = 'move'; }}
-                onClick={() => addBlock(t)}
+                role="button"
+                tabIndex={0}
+                title={`${info.description}. Arraste para o fluxograma ou toque para adicionar ao centro.`}
+                onPointerDown={(e) => palette.onPointerDown(t, e)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); addBlock(t); } }}
+                onContextMenu={(e) => e.preventDefault()}
               >
                 <span className="palette-icon" style={{ background: info.color }}>{info.icon}</span>
                 {info.label}
               </div>
             );
           })}
-          <p className="palette-help">Ligue a saída (direita) de um bloco à entrada (esquerda) de outro. Toque num bloco ou numa ligação para o editar ou apagar.</p>
+          <p className="palette-help">Arraste um bloco para o fluxograma (ou toque para o pôr ao centro). Para ligar, arraste da saída (direita) até outro bloco, ou toque na saída e depois na entrada.</p>
         </nav>
-        <main className="canvas" ref={canvasRef} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }} onDrop={onDrop}>
+        <main className="canvas" ref={canvasRef}>
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -293,53 +391,69 @@ function EditorInner() {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onPaneClick={() => { if (selectMode) selectOnly([]); }}
             deleteKeyCode={['Delete', 'Backspace']}
             fitView
             fitViewOptions={{ padding: 0.1 }}
             minZoom={0.2}
-            snapToGrid
+            snapToGrid={snap}
             snapGrid={[10, 10]}
+            connectionRadius={40}
+            selectionOnDrag={selectMode}
+            panOnDrag={!selectMode}
+            selectionMode={SelectionMode.Partial}
           >
-            <Background />
-            <Controls />
+            <Background variant={snap ? BackgroundVariant.Lines : BackgroundVariant.Dots} gap={snap ? 20 : 20} color={snap ? '#eef0f3' : undefined} />
+            <Controls showInteractive={false} />
             {!phone && <MiniMap pannable zoomable />}
           </ReactFlow>
-          {selectedEdges.size > 0 && (
-            <button
-              className="floating-delete"
-              onClick={() => {
-                const ids = selectedEdges;
-                update((m) => ({ ...m, connections: m.connections.filter((c) => !ids.has(c.id)) }));
-                setSelectedEdges(new Set());
-              }}
-            >
-              Apagar ligação
-            </button>
+          <div className="canvas-tools">
+            {tool('Selecionar', '⬚', () => { setSelectMode((s) => !s); }, { active: selectMode, title: 'Modo de seleção: arraste para selecionar vários blocos; toque para acrescentar' })}
+            {tool('Tudo', '▣', selectAll, { title: 'Selecionar todos os blocos (Ctrl+A)' })}
+            {tool('Duplicar', '⧉', duplicate, { disabled: selectedIds.length === 0, title: 'Duplicar a seleção (Ctrl+D)' })}
+            {tool('Copiar', '⎘', copySel, { disabled: selectedIds.length === 0, title: 'Copiar a seleção (Ctrl+C)' })}
+            {tool('Colar', '📋', () => paste(), { disabled: !clip, title: 'Colar (Ctrl+V)' })}
+            {tool('Apagar', '🗑', deleteSel, { disabled: !hasSelection, title: 'Apagar blocos e ligações selecionados (Delete)' })}
+            {tool('Alinhar', '⇶', arrange, { disabled: model.blocks.length === 0, title: selectedIds.length > 1 ? 'Alinhar automaticamente os blocos selecionados' : 'Alinhar automaticamente todo o fluxograma' })}
+            {tool('Grelha', '#', () => setSnap((s) => !s), { active: snap, title: 'Grelha magnética' })}
+          </div>
+          {palette.ghost && (
+            <div className={`drag-ghost ${palette.ghost.overCanvas ? 'ok' : ''}`} style={{ left: palette.ghost.x, top: palette.ghost.y, borderColor: BLOCK_CATALOG[palette.ghost.type].color }}>
+              <span className="palette-icon" style={{ background: BLOCK_CATALOG[palette.ghost.type].color }}>{BLOCK_CATALOG[palette.ghost.type].icon}</span>
+              {BLOCK_CATALOG[palette.ghost.type].label}
+            </div>
           )}
         </main>
         <ModelContext.Provider value={model}>
         <aside className={`side ${phone ? 'sheet' : ''} ${phone && !sheetOpen ? 'hidden' : ''}`}>
-          {selectedBlock ? (
+          {selectedBlock && (
+            <div className="side-tabs">
+              <button className={sideTab === 'block' ? 'active' : ''} onClick={() => setSideTab('block')}>Bloco</button>
+              <button className={sideTab === 'model' ? 'active' : ''} onClick={() => setSideTab('model')}>Modelo</button>
+            </div>
+          )}
+          {showBlockTab ? (
             <PropertiesPanel
               key={selectedBlock.id}
               block={selectedBlock}
               model={model}
+              issues={(issuesByBlock.get(selectedBlock.id) ?? []).map((i) => i.message)}
               onChange={updateBlock}
               onDelete={() => removeBlocks(new Set([selectedBlock.id]))}
               onRemovePort={(port) => update((m) => ({ ...m, connections: m.connections.filter((c) => !(c.from === selectedBlock.id && c.fromPort === port)) }))}
             />
           ) : (
-            <ModelPanel model={model} onChange={(m, key) => update(() => m, key)} />
+            <ModelPanel model={model} onChange={(m, key) => update(() => m, key)} onSelectBlock={focusBlock} />
           )}
         </aside>
         </ModelContext.Provider>
       </div>
       {issues.length > 0 && issuesOpen && (
         <footer className="issues">
-          <div className="issues-title">Problemas no modelo ({issues.length})</div>
+          <div className="issues-title">Problemas no modelo ({issues.length}) <button className="icon-btn" onClick={() => setIssuesOpen(false)} title="Esconder">✕</button></div>
           <ul>
             {issues.map((i, k) => (
-              <li key={k} className={i.ref && model.blocks.some((b) => b.id === i.ref) ? 'clickable' : ''} onClick={() => { if (i.ref) selectBlock(i.ref); if (phone) setIssuesOpen(false); }}>
+              <li key={k} className={i.ref && model.blocks.some((b) => b.id === i.ref) ? 'clickable' : ''} onClick={() => { if (i.ref && model.blocks.some((b) => b.id === i.ref)) focusBlock(i.ref); if (phone) setIssuesOpen(false); }}>
                 {i.message}
               </li>
             ))}

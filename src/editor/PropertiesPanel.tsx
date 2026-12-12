@@ -8,6 +8,8 @@ import { ExprInput, Field, NumberInput, Select, TextInput } from './fields';
 interface Props {
   block: Block;
   model: Model;
+  /** Problemas de validação deste bloco. */
+  issues?: string[];
   onChange: (b: Block) => void;
   onDelete: () => void;
   /** Remove as ligações de uma porta que deixou de existir (ramos do Decidir). */
@@ -21,7 +23,7 @@ const DISCIPLINES: { value: QueueDiscipline; label: string }[] = [
   { value: 'highestAttribute', label: 'Maior valor de atributo' },
 ];
 
-export function PropertiesPanel({ block, model, onChange, onDelete, onRemovePort }: Props) {
+export function PropertiesPanel({ block, model, issues = [], onChange, onDelete, onRemovePort }: Props) {
   const info = BLOCK_CATALOG[block.type];
   const set = (patch: Partial<Block>) => onChange({ ...block, ...patch } as Block);
 
@@ -39,9 +41,11 @@ export function PropertiesPanel({ block, model, onChange, onDelete, onRemovePort
   const queueFields = (b: { queueName: string; queueDiscipline: QueueDiscipline; priorityAttribute?: string }) => (
     <fieldset>
       <legend>Fila de espera</legend>
-      <Field label="Nome da fila" hint="Usado nos relatórios e em NQ(nome)">
-        <TextInput value={b.queueName} onChange={(queueName) => set({ queueName } as Partial<Block>)} />
-      </Field>
+      <div className="field">
+        <span className="field-label">Nome da fila</span>
+        <code className="queue-name">{b.queueName}</code>
+        <span className="field-hint">Automático, a partir do nome do bloco. Use em expressões: NQ({b.queueName})</span>
+      </div>
       <Field label="Disciplina">
         <Select value={b.queueDiscipline} onChange={(queueDiscipline) => set({ queueDiscipline } as Partial<Block>)} options={DISCIPLINES} />
       </Field>
@@ -64,7 +68,12 @@ export function PropertiesPanel({ block, model, onChange, onDelete, onRemovePort
         <button className="danger-btn" onClick={onDelete} title="Apagar bloco (tecla Delete)">Apagar</button>
       </div>
       <p className="panel-desc">{info.description}</p>
-      <Field label="Nome">
+      {issues.length > 0 && (
+        <ul className="block-issues">
+          {issues.map((m, i) => <li key={i}>⚠ {m}</li>)}
+        </ul>
+      )}
+      <Field label="Nome" hint={'queueName' in block && block.queueName ? 'O nome da fila acompanha o nome do bloco' : undefined}>
         <TextInput value={block.name} onChange={(name) => set({ name })} />
       </Field>
 
@@ -94,13 +103,7 @@ export function PropertiesPanel({ block, model, onChange, onDelete, onRemovePort
           <Field label="Ação">
             <Select
               value={block.action}
-              onChange={(action) => {
-                const needsQueue = action === 'seizeDelayRelease' || action === 'seizeDelay';
-                const queueName = needsQueue && !block.queueName
-                  ? uniqueId('Fila_', model.blocks.flatMap((b) => ('queueName' in b && b.queueName ? [b.queueName] : [])))
-                  : block.queueName;
-                set({ action, queueName });
-              }}
+              onChange={(action) => set({ action })}
               options={Object.entries(PROCESS_ACTION_LABELS).map(([value, label]) => ({ value: value as keyof typeof PROCESS_ACTION_LABELS, label }))}
             />
           </Field>
@@ -269,7 +272,7 @@ function DecideEditor({ block, onChange, onRemovePort }: { block: DecideBlock; o
               </button>
             </div>
             {block.mode === 'condition' && (
-              <ExprInput value={b.condition ?? ''} onChange={(condition) => upd(i, { condition })} placeholder="ex.: NQ(Fila_forno) > 3 and entrega == 1" />
+              <ExprInput value={b.condition ?? ''} onChange={(condition) => upd(i, { condition })} placeholder="ex.: NQ(Fila_Cozer_piza) > 3 and entrega == 1" />
             )}
           </div>
         ))}

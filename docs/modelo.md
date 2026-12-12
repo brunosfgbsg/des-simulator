@@ -31,7 +31,11 @@ classe BSF do VBA, mas montado automaticamente a partir dos blocos.
 | Eliminar | `dispose` | Saída do sistema | nenhuma |
 
 Cada bloco que ocupa recursos (**Ocupar recurso**, ou **Processo** com ação de
-ocupar) tem a sua fila, com um nome único (`queueName`). Quando vários caminhos
+ocupar) tem a sua fila. O nome da fila (`queueName`) é automático e deriva do nome do
+bloco: `Fila_` seguido do nome sem acentos e com `_` no lugar dos espaços
+("Cozer piza" → `Fila_Cozer_piza`). Não se edita: ao mudar o nome do bloco,
+a fila e as expressões `NQ(...)` que a usam são atualizadas. Por isso os nomes
+de bloco têm de ser únicos. Quando vários caminhos
 se juntam no mesmo bloco (como no forno da pizaria), partilham essa fila.
 Os blocos **Ocupar** e **Libertar** separados servem para quando a entidade
 segura o recurso durante vários passos.
@@ -48,7 +52,7 @@ segura o recurso durante vários passos.
 - Blocos Registar usam a média aritmética das observações.
 - Estatísticas contínuas (`timeStatistics`): estado do sistema ao longo do
   tempo, com média no tempo (cada valor pesa o tempo que durou, como o Av-len
-  do BSF), mínimo e máximo, ex.: `NQ(Fila_forno) + NR(forno)`. O comprimento
+  do BSF), mínimo e máximo, ex.: `NQ(Fila_Cozer_piza) + NR(forno)`. O comprimento
   das filas e a utilização dos recursos usam o mesmo cálculo.
 - Com várias replicações: média entre replicações e intervalo de confiança
   (t de Student, nível em `settings.confidenceLevel`, 95% por omissão).
@@ -86,7 +90,7 @@ equivalente às sementes separadas do VBA.
   variáveis, filas, recursos e funções, e insere-os onde está o cursor.
 - **Estado do sistema** nas decisões: `NQ(fila)` entidades à espera,
   `NR(recurso)` unidades ocupadas, `MR(recurso)` capacidade e
-  `livres(recurso)` unidades livres. Ex.: `NQ(Fila_balcao) >= 5`.
+  `livres(recurso)` unidades livres. Ex.: `NQ(Fila_Atender_ao_balcao) >= 5`.
 
 ## Exemplo
 

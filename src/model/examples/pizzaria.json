@@ -47,7 +47,7 @@
   "timeStatistics": [
     {
       "name": "Pizas no forno e em espera",
-      "expression": "NR(forno) + NQ(Fila_forno)"
+      "expression": "NR(forno) + NQ(Fila_Cozer_piza)"
     },
     {
       "name": "Estafetas ocupados",
@@ -75,7 +75,7 @@
     {
       "id": "tipo_tel",
       "type": "assign",
-      "name": "Marcar entrega",
+      "name": "Marcar entrega (telefone)",
       "position": {
         "x": 230,
         "y": 0
@@ -105,7 +105,7 @@
         "max": 2,
         "stream": 3
       },
-      "queueName": "Fila_telefone",
+      "queueName": "Fila_Atender_chamada",
       "queueDiscipline": "FIFO"
     },
     {
@@ -128,7 +128,7 @@
     {
       "id": "tipo_net",
       "type": "assign",
-      "name": "Marcar entrega",
+      "name": "Marcar entrega (internet)",
       "position": {
         "x": 230,
         "y": 130
@@ -192,7 +192,7 @@
         {
           "port": "sim",
           "label": "Sim",
-          "condition": "NQ(Fila_balcao) >= 5"
+          "condition": "NQ(Fila_Atender_ao_balcao) >= 5"
         }
       ],
       "elsePort": "nao"
@@ -223,7 +223,7 @@
         "max": 3,
         "stream": 8
       },
-      "queueName": "Fila_balcao",
+      "queueName": "Fila_Atender_ao_balcao",
       "queueDiscipline": "FIFO"
     },
     {
@@ -243,7 +243,7 @@
         "max": 12,
         "stream": 4
       },
-      "queueName": "Fila_forno",
+      "queueName": "Fila_Cozer_piza",
       "queueDiscipline": "FIFO"
     },
     {
@@ -292,7 +292,7 @@
         "max": 15,
         "stream": 5
       },
-      "queueName": "Fila_estafeta",
+      "queueName": "Fila_Viagem_de_ida",
       "queueDiscipline": "FIFO"
     },
     {
