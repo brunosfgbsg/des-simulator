@@ -5,7 +5,10 @@ import {
   MODEL_FORMAT_VERSION,
   hasInput,
   outputPorts,
+  processSeizes,
+  processUsesResource,
 } from './types';
+import { ExprError, collectRefs, parseExpr } from './expr';
 
 export interface ValidationIssue {
   /** Bloco ou ligação em causa, para o editor poder destacá-lo. */
@@ -66,8 +69,18 @@ export function validateDistribution(d: Distribution): string[] {
 
 function blockDistributions(b: Block): [string, Distribution][] {
   if (b.type === 'create') return [['tempo entre chegadas', b.interarrival]];
-  if (b.type === 'delay') return [['duração', b.duration]];
+  if (b.type === 'delay' || b.type === 'process') return [['duração', b.duration]];
   return [];
+}
+
+/** Nome válido para usar em expressões (variáveis, atributos, filas, recursos). */
+export const IDENTIFIER_RE = /^[A-Za-z_\u00C0-\u024F][A-Za-z0-9_\u00C0-\u024F]*$/;
+
+/** Nome da fila de um bloco, se o bloco tiver fila. */
+export function blockQueueName(b: Block): string | undefined {
+  if (b.type === 'seize') return b.queueName;
+  if (b.type === 'process' && processSeizes(b)) return b.queueName;
+  return undefined;
 }
 
 /**
@@ -108,9 +121,38 @@ export function validateModel(model: Model): ValidationIssue[] {
     if (RESERVED_NAMES.includes(n)) add(`"${n}" é um nome reservado`);
     if (variables.has(n) && attributes.has(n)) add(`"${n}" está declarado como variável e como atributo`);
   }
+  for (const n of [...variables, ...attributes]) {
+    if (!IDENTIFIER_RE.test(n)) add(`"${n}" não é um nome válido (use letras, números e _, sem espaços)`);
+  }
   for (const r of model.resources) {
+    if (!IDENTIFIER_RE.test(r.id)) add(`recurso "${r.name}": o identificador "${r.id}" tem de ser letras, números e _`, r.id);
     if (!(Number.isInteger(r.capacity) && r.capacity >= 1)) add(`recurso "${r.name}": capacidade tem de ser um inteiro ≥ 1`, r.id);
   }
+
+  // --- Filas (uma por bloco que ocupa recursos)
+  const queues = new Set<string>();
+  for (const b of model.blocks) {
+    const q = blockQueueName(b);
+    if (q === undefined) continue;
+    if (!IDENTIFIER_RE.test(q)) add(`bloco "${b.name}": nome da fila "${q}" inválido (letras, números e _, sem espaços)`, b.id);
+    if (queues.has(q)) add(`nome de fila repetido: "${q}"`, b.id);
+    queues.add(q);
+  }
+
+  // --- Expressões
+  const knownNames = new Set([...variables, ...attributes, ...RESERVED_NAMES]);
+  const checkExpr = (src: string | undefined, where: string, ref: string) => {
+    if (!src?.trim()) return;
+    try {
+      const refs = collectRefs(parseExpr(src));
+      for (const n of refs.names) if (!knownNames.has(n)) add(`${where}: "${n}" não é uma variável nem um atributo declarado`, ref);
+      for (const q of refs.queues) if (!queues.has(q)) add(`${where}: a fila "${q}" não existe`, ref);
+      for (const r of refs.resources) if (!resources.has(r)) add(`${where}: o recurso "${r}" não existe`, ref);
+    } catch (e) {
+      if (e instanceof ExprError) add(`${where}: erro na expressão "${src}" (${e.message})`, ref);
+      else throw e;
+    }
+  };
 
   // --- Blocos
   const blocks = new Map(model.blocks.map((b) => [b.id, b]));
@@ -120,6 +162,7 @@ export function validateModel(model: Model): ValidationIssue[] {
     const where = `bloco "${b.name}"`;
     for (const [label, d] of blockDistributions(b)) {
       for (const e of validateDistribution(d)) add(`${where}, ${label}: ${e}`, b.id);
+      if (d.type === 'expression') checkExpr(d.expr, `${where}, ${label}`, b.id);
     }
     switch (b.type) {
       case 'create':
@@ -127,6 +170,18 @@ export function validateModel(model: Model): ValidationIssue[] {
         if (b.batchSize !== undefined && !(Number.isInteger(b.batchSize) && b.batchSize >= 1))
           add(`${where}: tamanho do lote tem de ser um inteiro ≥ 1`, b.id);
         break;
+      case 'process': {
+        if (!processUsesResource(b)) break;
+        const r = b.resourceId ? resources.get(b.resourceId) : undefined;
+        if (!r) add(`${where}: escolha um recurso`, b.id);
+        else if (!(Number.isInteger(b.quantity) && b.quantity >= 1 && b.quantity <= r.capacity))
+          add(`${where}: quantidade tem de estar entre 1 e a capacidade de "${r.name}" (${r.capacity})`, b.id);
+        if (processSeizes(b) && (b.queueDiscipline === 'lowestAttribute' || b.queueDiscipline === 'highestAttribute')) {
+          if (!b.priorityAttribute || !attributes.has(b.priorityAttribute))
+            add(`${where}: a disciplina por atributo exige um atributo declarado`, b.id);
+        }
+        break;
+      }
       case 'seize':
       case 'release': {
         const r = resources.get(b.resourceId);
@@ -146,6 +201,7 @@ export function validateModel(model: Model): ValidationIssue[] {
           if (!declared.has(a.name))
             add(`${where}: ${a.target === 'variable' ? 'variável' : 'atributo'} "${a.name}" não está declarado`, b.id);
           if (!a.expression.trim()) add(`${where}: expressão vazia para "${a.name}"`, b.id);
+          else checkExpr(a.expression, where, b.id);
         }
         break;
       case 'decide': {
@@ -157,12 +213,15 @@ export function validateModel(model: Model): ValidationIssue[] {
           if (!(total >= 0 && total <= 1 + 1e-9)) add(`${where}: as probabilidades têm de somar no máximo 1`, b.id);
         } else if (b.branches.some((br) => !br.condition?.trim())) {
           add(`${where}: todos os ramos precisam de uma condição`, b.id);
+        } else {
+          for (const br of b.branches) checkExpr(br.condition, `${where}, ramo "${br.label}"`, b.id);
         }
         break;
       }
       case 'record':
         if (!b.statistic.trim()) add(`${where}: falta o nome da estatística`, b.id);
         if (b.kind === 'expression' && !b.expression?.trim()) add(`${where}: falta a expressão`, b.id);
+        if (b.kind === 'expression') checkExpr(b.expression, where, b.id);
         break;
     }
   }

@@ -1,0 +1,278 @@
+import type { Assignment, Block, DecideBlock, Model, QueueDiscipline } from '../model/types';
+import { processSeizes } from '../model/types';
+import { uniqueId } from '../model/factory';
+import { BLOCK_CATALOG, PROCESS_ACTION_LABELS } from './blockCatalog';
+import { DistributionEditor } from './DistributionEditor';
+import { ExprInput, Field, NumberInput, Select, TextInput } from './fields';
+
+interface Props {
+  block: Block;
+  model: Model;
+  onChange: (b: Block) => void;
+  onDelete: () => void;
+  /** Remove as ligações de uma porta que deixou de existir (ramos do Decidir). */
+  onRemovePort: (port: string) => void;
+}
+
+const DISCIPLINES: { value: QueueDiscipline; label: string }[] = [
+  { value: 'FIFO', label: 'FIFO (primeiro a chegar)' },
+  { value: 'LIFO', label: 'LIFO (último a chegar)' },
+  { value: 'lowestAttribute', label: 'Menor valor de atributo' },
+  { value: 'highestAttribute', label: 'Maior valor de atributo' },
+];
+
+export function PropertiesPanel({ block, model, onChange, onDelete, onRemovePort }: Props) {
+  const info = BLOCK_CATALOG[block.type];
+  const set = (patch: Partial<Block>) => onChange({ ...block, ...patch } as Block);
+
+  const resourceSelect = (value: string | undefined, onSel: (id: string) => void) =>
+    model.resources.length === 0 ? (
+      <span className="field-error">Ainda não há recursos. Crie um no painel do modelo (clique numa zona vazia).</span>
+    ) : (
+      <Select
+        value={value ?? ''}
+        onChange={onSel}
+        options={[{ value: '', label: '(escolha)' }, ...model.resources.map((r) => ({ value: r.id, label: `${r.name} (cap. ${r.capacity})` }))]}
+      />
+    );
+
+  const queueFields = (b: { queueName: string; queueDiscipline: QueueDiscipline; priorityAttribute?: string }) => (
+    <fieldset>
+      <legend>Fila de espera</legend>
+      <Field label="Nome da fila" hint="Usado nos relatórios e em NQ(nome)">
+        <TextInput value={b.queueName} onChange={(queueName) => set({ queueName } as Partial<Block>)} />
+      </Field>
+      <Field label="Disciplina">
+        <Select value={b.queueDiscipline} onChange={(queueDiscipline) => set({ queueDiscipline } as Partial<Block>)} options={DISCIPLINES} />
+      </Field>
+      {(b.queueDiscipline === 'lowestAttribute' || b.queueDiscipline === 'highestAttribute') && (
+        <Field label="Atributo de prioridade">
+          <Select
+            value={b.priorityAttribute ?? ''}
+            onChange={(priorityAttribute) => set({ priorityAttribute } as Partial<Block>)}
+            options={[{ value: '', label: '(escolha)' }, ...model.attributes.map((a) => ({ value: a.name, label: a.name }))]}
+          />
+        </Field>
+      )}
+    </fieldset>
+  );
+
+  return (
+    <div className="panel">
+      <div className="panel-title" style={{ borderColor: info.color }}>
+        <span style={{ color: info.color }}>{info.icon}</span> {info.label}
+        <button className="danger-btn" onClick={onDelete} title="Apagar bloco (tecla Delete)">Apagar</button>
+      </div>
+      <p className="panel-desc">{info.description}</p>
+      <Field label="Nome">
+        <TextInput value={block.name} onChange={(name) => set({ name })} />
+      </Field>
+
+      {block.type === 'create' && (
+        <>
+          <Field label="Tipo de entidade">
+            <TextInput value={block.entityType} onChange={(entityType) => set({ entityType })} />
+          </Field>
+          <fieldset>
+            <legend>Tempo entre chegadas</legend>
+            <DistributionEditor value={block.interarrival} onChange={(interarrival) => set({ interarrival })} />
+          </fieldset>
+          <Field label="Instante da primeira chegada">
+            <NumberInput value={block.firstArrival} onChange={(firstArrival) => set({ firstArrival })} />
+          </Field>
+          <Field label="Entidades por chegada">
+            <NumberInput value={block.batchSize ?? 1} onChange={(batchSize) => set({ batchSize })} integer />
+          </Field>
+          <Field label="Máximo de chegadas" hint="Vazio = sem limite">
+            <NumberInput value={block.maxArrivals} onChange={(maxArrivals) => set({ maxArrivals: maxArrivals > 0 ? maxArrivals : undefined })} integer />
+          </Field>
+        </>
+      )}
+
+      {block.type === 'process' && (
+        <>
+          <Field label="Ação">
+            <Select
+              value={block.action}
+              onChange={(action) => {
+                const needsQueue = action === 'seizeDelayRelease' || action === 'seizeDelay';
+                const queueName = needsQueue && !block.queueName
+                  ? uniqueId('Fila_', model.blocks.flatMap((b) => ('queueName' in b && b.queueName ? [b.queueName] : [])))
+                  : block.queueName;
+                set({ action, queueName });
+              }}
+              options={Object.entries(PROCESS_ACTION_LABELS).map(([value, label]) => ({ value: value as keyof typeof PROCESS_ACTION_LABELS, label }))}
+            />
+          </Field>
+          {block.action !== 'delay' && (
+            <>
+              <Field label="Recurso">{resourceSelect(block.resourceId, (resourceId) => set({ resourceId }))}</Field>
+              <Field label="Quantidade">
+                <NumberInput value={block.quantity} onChange={(quantity) => set({ quantity })} integer />
+              </Field>
+            </>
+          )}
+          <fieldset>
+            <legend>Duração</legend>
+            <DistributionEditor value={block.duration} onChange={(duration) => set({ duration })} />
+          </fieldset>
+          {processSeizes(block) && queueFields(block)}
+        </>
+      )}
+
+      {(block.type === 'seize' || block.type === 'release') && (
+        <>
+          <Field label="Recurso">{resourceSelect(block.resourceId, (resourceId) => set({ resourceId }))}</Field>
+          <Field label="Quantidade">
+            <NumberInput value={block.quantity} onChange={(quantity) => set({ quantity })} integer />
+          </Field>
+          {block.type === 'seize' && queueFields(block)}
+        </>
+      )}
+
+      {block.type === 'delay' && (
+        <fieldset>
+          <legend>Duração</legend>
+          <DistributionEditor value={block.duration} onChange={(duration) => set({ duration })} />
+        </fieldset>
+      )}
+
+      {block.type === 'assign' && <AssignEditor block={block} model={model} onChange={(assignments) => set({ assignments })} />}
+
+      {block.type === 'decide' && <DecideEditor block={block} onChange={(patch) => set(patch)} onRemovePort={onRemovePort} />}
+
+      {block.type === 'record' && (
+        <>
+          <Field label="Nome da estatística">
+            <TextInput value={block.statistic} onChange={(statistic) => set({ statistic })} />
+          </Field>
+          <Field label="O que registar">
+            <Select
+              value={block.kind}
+              onChange={(kind) => set({ kind })}
+              options={[
+                { value: 'timeInSystem', label: 'Tempo no sistema (TNOW − createTime)' },
+                { value: 'count', label: 'Contagem de passagens' },
+                { value: 'expression', label: 'Valor de uma expressão' },
+              ]}
+            />
+          </Field>
+          {block.kind === 'expression' && (
+            <Field label="Expressão">
+              <ExprInput value={block.expression ?? ''} onChange={(expression) => set({ expression })} />
+            </Field>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function AssignEditor({ block, model, onChange }: { block: { assignments: Assignment[] }; model: Model; onChange: (a: Assignment[]) => void }) {
+  const rows = block.assignments;
+  const upd = (i: number, patch: Partial<Assignment>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const namesFor = (t: Assignment['target']) => (t === 'variable' ? model.variables : model.attributes).map((v) => v.name);
+  return (
+    <fieldset>
+      <legend>Atribuições</legend>
+      {rows.length === 0 && <p className="panel-desc">Sem atribuições. Declare variáveis ou atributos no painel do modelo.</p>}
+      {rows.map((r, i) => (
+        <div className="assign-row" key={i}>
+          <Select
+            value={r.target}
+            onChange={(target) => upd(i, { target, name: namesFor(target)[0] ?? '' })}
+            options={[{ value: 'attribute', label: 'Atributo' }, { value: 'variable', label: 'Variável' }]}
+          />
+          <Select value={r.name} onChange={(name) => upd(i, { name })} options={[{ value: '', label: '(escolha)' }, ...namesFor(r.target).map((n) => ({ value: n, label: n }))]} />
+          <span>=</span>
+          <div className="grow"><ExprInput value={r.expression} onChange={(expression) => upd(i, { expression })} placeholder="expressão" /></div>
+          <button className="icon-btn" title="Remover" onClick={() => onChange(rows.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
+      <button
+        className="small-btn"
+        onClick={() => {
+          const target: Assignment['target'] = model.attributes.length || !model.variables.length ? 'attribute' : 'variable';
+          onChange([...rows, { target, name: namesFor(target)[0] ?? '', expression: '0' }]);
+        }}
+      >
+        + atribuição
+      </button>
+    </fieldset>
+  );
+}
+
+function DecideEditor({ block, onChange, onRemovePort }: { block: DecideBlock; onChange: (p: Partial<DecideBlock>) => void; onRemovePort: (port: string) => void }) {
+  const upd = (i: number, patch: Partial<DecideBlock['branches'][number]>) =>
+    onChange({ branches: block.branches.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
+  const totalProb = block.branches.reduce((s, b) => s + (b.probability ?? 0), 0);
+  return (
+    <>
+      <Field label="Tipo de decisão">
+        <Select
+          value={block.mode}
+          onChange={(mode) =>
+            onChange({
+              mode,
+              branches: block.branches.map((b) => (mode === 'chance' ? { ...b, probability: b.probability ?? 0.5 } : { ...b, condition: b.condition ?? '' })),
+            })
+          }
+          options={[
+            { value: 'chance', label: 'Por probabilidade' },
+            { value: 'condition', label: 'Por condição (estado, atributos, variáveis)' },
+          ]}
+        />
+      </Field>
+      <fieldset>
+        <legend>Ramos</legend>
+        {block.branches.map((b, i) => (
+          <div className="branch" key={b.port}>
+            <div className="assign-row">
+              <TextInput value={b.label} onChange={(label) => upd(i, { label })} placeholder="nome do ramo" />
+              {block.mode === 'chance' && (
+                <NumberInput value={b.probability} onChange={(probability) => upd(i, { probability })} />
+              )}
+              <button
+                className="icon-btn"
+                title="Remover ramo"
+                disabled={block.branches.length <= 1}
+                onClick={() => {
+                  onRemovePort(b.port);
+                  onChange({ branches: block.branches.filter((_, j) => j !== i) });
+                }}
+              >
+                ✕
+              </button>
+            </div>
+            {block.mode === 'condition' && (
+              <ExprInput value={b.condition ?? ''} onChange={(condition) => upd(i, { condition })} placeholder="ex.: NQ(Fila_forno) > 3 and entrega == 1" />
+            )}
+          </div>
+        ))}
+        <div className="branch else">
+          Senão{block.mode === 'chance' ? ` (probabilidade ${Math.max(0, 1 - totalProb).toFixed(3)})` : ' (nenhuma condição verdadeira)'}
+        </div>
+        <button
+          className="small-btn"
+          onClick={() =>
+            onChange({
+              branches: [
+                ...block.branches,
+                { port: uniqueId('p', [...block.branches.map((x) => x.port), block.elsePort]), label: `Ramo ${block.branches.length + 1}`, ...(block.mode === 'chance' ? { probability: 0 } : { condition: '' }) },
+              ],
+            })
+          }
+        >
+          + ramo
+        </button>
+      </fieldset>
+      {block.mode === 'condition' && (
+        <p className="panel-desc">
+          Funções de estado: <code>NQ(fila)</code> entidades na fila, <code>NR(recurso)</code> unidades ocupadas,{' '}
+          <code>MR(recurso)</code> capacidade, <code>livres(recurso)</code>. Também: atributos, variáveis, <code>TNOW</code>,{' '}
+          <code>and</code>, <code>or</code>, <code>not</code>.
+        </p>
+      )}
+    </>
+  );
+}

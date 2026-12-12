@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "name": "Pizaria",
-  "description": "Modelo de referência convertido do exercício VBA (grupo 1): pedidos por telefone, internet e balcão, forno com 3 lugares e estafetas para as entregas.",
+  "description": "Exemplo: pedidos por telefone, internet e balcão, forno com 3 lugares e estafetas para as entregas. Os clientes do balcão desistem se a fila tiver 5 ou mais pessoas.",
   "settings": {
     "runLength": 100000,
     "warmUp": 0,
@@ -32,7 +32,12 @@
       "capacity": 3
     }
   ],
-  "variables": [],
+  "variables": [
+    {
+      "name": "Pedidos_balcao",
+      "initial": 0
+    }
+  ],
   "attributes": [
     {
       "name": "entrega",
@@ -74,42 +79,24 @@
       ]
     },
     {
-      "id": "ocupa_tel",
-      "type": "seize",
-      "name": "Ocupar telefone",
+      "id": "chamada",
+      "type": "process",
+      "name": "Atender chamada",
       "position": {
         "x": 460,
         "y": 0
       },
+      "action": "seizeDelayRelease",
       "resourceId": "telefone",
       "quantity": 1,
-      "queueDiscipline": "FIFO"
-    },
-    {
-      "id": "chamada",
-      "type": "delay",
-      "name": "Atender chamada",
-      "position": {
-        "x": 690,
-        "y": 0
-      },
       "duration": {
         "type": "uniform",
         "min": 1,
         "max": 2,
         "stream": 3
-      }
-    },
-    {
-      "id": "liberta_tel",
-      "type": "release",
-      "name": "Libertar telefone",
-      "position": {
-        "x": 920,
-        "y": 0
       },
-      "resourceId": "telefone",
-      "quantity": 1
+      "queueName": "Fila_telefone",
+      "queueDiscipline": "FIFO"
     },
     {
       "id": "cria_net",
@@ -174,91 +161,87 @@
           "target": "attribute",
           "name": "entrega",
           "expression": "0"
+        },
+        {
+          "target": "variable",
+          "name": "Pedidos_balcao",
+          "expression": "Pedidos_balcao + 1"
         }
       ]
     },
     {
-      "id": "ocupa_bal",
-      "type": "seize",
-      "name": "Ocupar balcão",
+      "id": "fila_cheia",
+      "type": "decide",
+      "name": "Fila do balcão cheia?",
       "position": {
         "x": 460,
         "y": 260
       },
-      "resourceId": "balcao",
-      "quantity": 1,
-      "queueDiscipline": "FIFO"
+      "mode": "condition",
+      "branches": [
+        {
+          "port": "sim",
+          "label": "Sim",
+          "condition": "NQ(Fila_balcao) >= 5"
+        }
+      ],
+      "elsePort": "nao"
+    },
+    {
+      "id": "desiste",
+      "type": "dispose",
+      "name": "Desiste",
+      "position": {
+        "x": 690,
+        "y": 390
+      }
     },
     {
       "id": "atend_bal",
-      "type": "delay",
+      "type": "process",
       "name": "Atender ao balcão",
       "position": {
         "x": 690,
         "y": 260
       },
+      "action": "seizeDelayRelease",
+      "resourceId": "balcao",
+      "quantity": 1,
       "duration": {
         "type": "uniform",
         "min": 1,
         "max": 3,
         "stream": 8
-      }
-    },
-    {
-      "id": "liberta_bal",
-      "type": "release",
-      "name": "Libertar balcão",
-      "position": {
-        "x": 920,
-        "y": 260
       },
-      "resourceId": "balcao",
-      "quantity": 1
-    },
-    {
-      "id": "ocupa_forno",
-      "type": "seize",
-      "name": "Ocupar lugar no forno",
-      "position": {
-        "x": 1150,
-        "y": 130
-      },
-      "resourceId": "forno",
-      "quantity": 1,
+      "queueName": "Fila_balcao",
       "queueDiscipline": "FIFO"
     },
     {
       "id": "coze",
-      "type": "delay",
+      "type": "process",
       "name": "Cozer piza",
       "position": {
-        "x": 1380,
+        "x": 920,
         "y": 130
       },
+      "action": "seizeDelayRelease",
+      "resourceId": "forno",
+      "quantity": 1,
       "duration": {
         "type": "uniform",
         "min": 7,
         "max": 12,
         "stream": 4
-      }
-    },
-    {
-      "id": "liberta_forno",
-      "type": "release",
-      "name": "Libertar forno",
-      "position": {
-        "x": 1610,
-        "y": 130
       },
-      "resourceId": "forno",
-      "quantity": 1
+      "queueName": "Fila_forno",
+      "queueDiscipline": "FIFO"
     },
     {
       "id": "decide_entrega",
       "type": "decide",
       "name": "Para entregar?",
       "position": {
-        "x": 1840,
+        "x": 1150,
         "y": 130
       },
       "mode": "condition",
@@ -272,38 +255,31 @@
       "elsePort": "nao"
     },
     {
-      "id": "ocupa_est",
-      "type": "seize",
-      "name": "Ocupar estafeta",
-      "position": {
-        "x": 2070,
-        "y": 0
-      },
-      "resourceId": "estafeta",
-      "quantity": 1,
-      "queueDiscipline": "FIFO"
-    },
-    {
       "id": "ida",
-      "type": "delay",
+      "type": "process",
       "name": "Viagem de ida",
       "position": {
-        "x": 2300,
+        "x": 1380,
         "y": 0
       },
+      "action": "seizeDelay",
+      "resourceId": "estafeta",
+      "quantity": 1,
       "duration": {
         "type": "uniform",
         "min": 5,
         "max": 15,
         "stream": 5
-      }
+      },
+      "queueName": "Fila_estafeta",
+      "queueDiscipline": "FIFO"
     },
     {
       "id": "regista",
       "type": "record",
       "name": "Tempo até entrega",
       "position": {
-        "x": 2530,
+        "x": 1610,
         "y": 0
       },
       "statistic": "Tempo até entrega",
@@ -311,37 +287,31 @@
     },
     {
       "id": "volta",
-      "type": "delay",
+      "type": "process",
       "name": "Viagem de volta",
       "position": {
-        "x": 2070,
-        "y": -130
+        "x": 1840,
+        "y": 0
       },
+      "action": "delayRelease",
+      "resourceId": "estafeta",
+      "quantity": 1,
       "duration": {
         "type": "uniform",
         "min": 5,
         "max": 15,
         "stream": 6
-      }
-    },
-    {
-      "id": "liberta_est",
-      "type": "release",
-      "name": "Libertar estafeta",
-      "position": {
-        "x": 2300,
-        "y": -130
       },
-      "resourceId": "estafeta",
-      "quantity": 1
+      "queueName": "",
+      "queueDiscipline": "FIFO"
     },
     {
       "id": "sai_entregue",
       "type": "dispose",
       "name": "Pedido entregue",
       "position": {
-        "x": 2530,
-        "y": -130
+        "x": 2070,
+        "y": 0
       }
     },
     {
@@ -349,7 +319,7 @@
       "type": "record",
       "name": "Tempo no sistema (balcão)",
       "position": {
-        "x": 2070,
+        "x": 1380,
         "y": 260
       },
       "statistic": "Tempo no sistema balcão",
@@ -360,7 +330,7 @@
       "type": "dispose",
       "name": "Levantado ao balcão",
       "position": {
-        "x": 2300,
+        "x": 1610,
         "y": 260
       }
     }
@@ -376,130 +346,94 @@
       "id": "c2",
       "from": "tipo_tel",
       "fromPort": "out",
-      "to": "ocupa_tel"
-    },
-    {
-      "id": "c3",
-      "from": "ocupa_tel",
-      "fromPort": "out",
       "to": "chamada"
     },
     {
-      "id": "c4",
+      "id": "c3",
       "from": "chamada",
       "fromPort": "out",
-      "to": "liberta_tel"
+      "to": "coze"
     },
     {
-      "id": "c5",
-      "from": "liberta_tel",
-      "fromPort": "out",
-      "to": "ocupa_forno"
-    },
-    {
-      "id": "c6",
+      "id": "c4",
       "from": "cria_net",
       "fromPort": "out",
       "to": "tipo_net"
     },
     {
-      "id": "c7",
+      "id": "c5",
       "from": "tipo_net",
       "fromPort": "out",
-      "to": "ocupa_forno"
+      "to": "coze"
     },
     {
-      "id": "c8",
+      "id": "c6",
       "from": "cria_bal",
       "fromPort": "out",
       "to": "tipo_bal"
     },
     {
-      "id": "c9",
+      "id": "c7",
       "from": "tipo_bal",
       "fromPort": "out",
-      "to": "ocupa_bal"
+      "to": "fila_cheia"
     },
     {
-      "id": "c10",
-      "from": "ocupa_bal",
-      "fromPort": "out",
+      "id": "c8",
+      "from": "fila_cheia",
+      "fromPort": "sim",
+      "to": "desiste"
+    },
+    {
+      "id": "c9",
+      "from": "fila_cheia",
+      "fromPort": "nao",
       "to": "atend_bal"
     },
     {
-      "id": "c11",
+      "id": "c10",
       "from": "atend_bal",
-      "fromPort": "out",
-      "to": "liberta_bal"
-    },
-    {
-      "id": "c12",
-      "from": "liberta_bal",
-      "fromPort": "out",
-      "to": "ocupa_forno"
-    },
-    {
-      "id": "c13",
-      "from": "ocupa_forno",
       "fromPort": "out",
       "to": "coze"
     },
     {
-      "id": "c14",
+      "id": "c11",
       "from": "coze",
-      "fromPort": "out",
-      "to": "liberta_forno"
-    },
-    {
-      "id": "c15",
-      "from": "liberta_forno",
       "fromPort": "out",
       "to": "decide_entrega"
     },
     {
-      "id": "c16",
+      "id": "c12",
       "from": "decide_entrega",
       "fromPort": "sim",
-      "to": "ocupa_est"
-    },
-    {
-      "id": "c17",
-      "from": "ocupa_est",
-      "fromPort": "out",
       "to": "ida"
     },
     {
-      "id": "c18",
+      "id": "c13",
       "from": "ida",
       "fromPort": "out",
       "to": "regista"
     },
     {
-      "id": "c19",
+      "id": "c14",
       "from": "regista",
       "fromPort": "out",
       "to": "volta"
     },
     {
-      "id": "c20",
+      "id": "c15",
       "from": "volta",
-      "fromPort": "out",
-      "to": "liberta_est"
-    },
-    {
-      "id": "c21",
-      "from": "liberta_est",
       "fromPort": "out",
       "to": "sai_entregue"
     },
     {
-      "id": "c22",
+      "id": "c16",
       "from": "decide_entrega",
       "fromPort": "nao",
       "to": "regista_bal"
     },
     {
-      "id": "c23",
+      "id": "c17",
       "from": "regista_bal",
       "fromPort": "out",
       "to": "sai_balcao"

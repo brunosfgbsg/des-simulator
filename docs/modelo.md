@@ -21,7 +21,8 @@ classe BSF do VBA, mas montado automaticamente a partir dos blocos.
 | Bloco | Tipo JSON | Para que serve | Propriedades principais |
 |---|---|---|---|
 | Criar | `create` | Chegada de entidades | `interarrival` (distribuição), `firstArrival`, `batchSize`, `maxArrivals` |
-| Ocupar recurso | `seize` | Espera na fila do bloco até haver unidades livres e ocupa-as | `resourceId`, `quantity`, `queueDiscipline` (FIFO, LIFO, por atributo) |
+| Processo | `process` | Ocupa um recurso, espera e liberta-o, numa só caixa | `action` (ocupar-esperar-libertar, ocupar-esperar, esperar-libertar, só esperar), `resourceId`, `quantity`, `duration`, fila |
+| Ocupar recurso | `seize` | Espera na fila do bloco até haver unidades livres e ocupa-as | `resourceId`, `quantity`, `queueName`, `queueDiscipline` (FIFO, LIFO, por atributo) |
 | Libertar recurso | `release` | Devolve unidades e serve o próximo em espera | `resourceId`, `quantity` |
 | Esperar | `delay` | Atraso com duração aleatória | `duration` (distribuição) |
 | Atribuir | `assign` | Calcula variáveis globais e atributos da entidade | lista de `{ target, name, expression }` |
@@ -29,8 +30,11 @@ classe BSF do VBA, mas montado automaticamente a partir dos blocos.
 | Registar | `record` | Estatística do utilizador (tempo no sistema, contagem, expressão) | `statistic`, `kind`, `expression` |
 | Eliminar | `dispose` | Saída do sistema | nenhuma |
 
-Cada bloco **Ocupar recurso** tem a sua fila. Quando vários caminhos se juntam
-no mesmo bloco (como no forno da pizaria), partilham essa fila.
+Cada bloco que ocupa recursos (**Ocupar recurso**, ou **Processo** com ação de
+ocupar) tem a sua fila, com um nome único (`queueName`). Quando vários caminhos
+se juntam no mesmo bloco (como no forno da pizaria), partilham essa fila.
+Os blocos **Ocupar** e **Libertar** separados servem para quando a entidade
+segura o recurso durante vários passos.
 
 ## Estatísticas calculadas automaticamente
 
@@ -64,13 +68,18 @@ equivalente às sementes separadas do VBA.
 - **Variáveis globais** (`variables`): partilhadas por todo o modelo.
 - **Atributos** (`attributes`): cada entidade tem a sua cópia. Existem sempre
   `createTime` (instante de criação) e `entityType`.
-- **Expressões**: aritmética (`+ - * / ^`), comparações (`== != < <= > >=`),
-  lógica (`and or not`), funções (`min`, `max`, `abs`, `floor`...) e `TNOW`
-  (tempo atual). São avaliadas pelo motor (passo 3).
+- **Expressões** ([`src/model/expr.ts`](../src/model/expr.ts)): aritmética
+  (`+ - * / % ^`), comparações (`== != < <= > >=`, também `=` e `<>`), lógica
+  (`and or not`), funções (`min max abs floor ceil round sqrt exp ln log10
+  if(c,a,b)`), `TNOW` (tempo atual) e números aleatórios (`UNIF EXPO NORM TRIA`).
+- **Estado do sistema** nas decisões: `NQ(fila)` entidades à espera,
+  `NR(recurso)` unidades ocupadas, `MR(recurso)` capacidade e
+  `livres(recurso)` unidades livres. Ex.: `NQ(Fila_balcao) >= 5`.
 
 ## Exemplo
 
-O modelo de referência é a pizaria convertida do VBA:
+O modelo de exemplo é uma pizaria, com processos, uma decisão por estado da
+fila (clientes que desistem) e o estafeta seguro durante a ida e a volta:
 [`src/model/examples/pizzaria.json`](../src/model/examples/pizzaria.json).
 O atributo `entrega` substitui a variável global `flag_estafeta` do VBA, que
 era partilhada por todos os pedidos e podia ser sobrescrita por outro pedido

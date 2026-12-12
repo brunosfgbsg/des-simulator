@@ -116,18 +116,54 @@ export interface CreateBlock extends BlockBase {
 
 export type QueueDiscipline = 'FIFO' | 'LIFO' | 'lowestAttribute' | 'highestAttribute';
 
+/** Propriedades da fila de espera associada a um bloco que ocupa recursos. */
+interface QueueProps {
+  /**
+   * Nome da fila, único no modelo. É usado nos relatórios e nas expressões,
+   * ex.: NQ(Fila_forno) dá o número de entidades à espera nesta fila.
+   */
+  queueName: string;
+  queueDiscipline: QueueDiscipline;
+  /** Atributo usado quando a disciplina é por atributo (prioridade). */
+  priorityAttribute?: string;
+}
+
 /**
  * Ocupar recurso. Se não houver unidades livres, a entidade espera na fila
  * própria deste bloco; o comprimento e o tempo de espera dessa fila são
  * calculados automaticamente.
  */
-export interface SeizeBlock extends BlockBase {
+export interface SeizeBlock extends BlockBase, QueueProps {
   type: 'seize';
   resourceId: string;
   quantity: number;
-  queueDiscipline: QueueDiscipline;
-  /** Atributo usado quando a disciplina é por atributo (prioridade). */
-  priorityAttribute?: string;
+}
+
+export type ProcessAction = 'seizeDelayRelease' | 'seizeDelay' | 'delayRelease' | 'delay';
+
+/**
+ * Processo: junta numa só caixa as operações mais comuns.
+ * - seizeDelayRelease: ocupa o recurso, espera a duração e liberta-o
+ * - seizeDelay: ocupa e espera (liberta-se mais à frente noutro bloco)
+ * - delayRelease: espera e liberta um recurso ocupado antes
+ * - delay: só espera, sem recursos
+ * A fila só existe nas ações que ocupam o recurso.
+ */
+export interface ProcessBlock extends BlockBase, QueueProps {
+  type: 'process';
+  action: ProcessAction;
+  /** Obrigatório em todas as ações exceto "delay". */
+  resourceId?: string;
+  quantity: number;
+  duration: Distribution;
+}
+
+export function processSeizes(b: ProcessBlock): boolean {
+  return b.action === 'seizeDelayRelease' || b.action === 'seizeDelay';
+}
+
+export function processUsesResource(b: ProcessBlock): boolean {
+  return b.action !== 'delay';
 }
 
 /** Libertar recurso: devolve unidades e serve a próxima entidade em espera. */
@@ -196,6 +232,7 @@ export interface DisposeBlock extends BlockBase {
 
 export type Block =
   | CreateBlock
+  | ProcessBlock
   | SeizeBlock
   | ReleaseBlock
   | DelayBlock

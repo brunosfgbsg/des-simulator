@@ -21,11 +21,20 @@ describe('modelo da pizaria', () => {
   it('deteta recurso inexistente e atributo por declarar', () => {
     const m = base();
     m.attributes = [];
-    const seize = m.blocks.find((b) => b.id === 'ocupa_forno');
-    if (seize?.type === 'seize') seize.resourceId = 'grelhador';
+    const proc = m.blocks.find((b) => b.id === 'coze');
+    if (proc?.type === 'process') proc.resourceId = 'grelhador';
     const msgs = validateModel(m).map((i) => i.message);
-    expect(msgs.some((t) => t.includes('recurso "grelhador" não existe'))).toBe(true);
+    expect(msgs.some((t) => t.includes('escolha um recurso'))).toBe(true);
     expect(msgs.some((t) => t.includes('atributo "entrega" não está declarado'))).toBe(true);
+  });
+
+  it('deteta referências inválidas em expressões', () => {
+    const m = base();
+    const d = m.blocks.find((b) => b.id === 'fila_cheia');
+    if (d?.type === 'decide') d.branches[0].condition = 'NQ(Fila_grelha) > x';
+    const msgs = validateModel(m).map((i) => i.message);
+    expect(msgs.some((t) => t.includes('a fila "Fila_grelha" não existe'))).toBe(true);
+    expect(msgs.some((t) => t.includes('"x" não é uma variável'))).toBe(true);
   });
 
   it('deteta warm-up inválido', () => {

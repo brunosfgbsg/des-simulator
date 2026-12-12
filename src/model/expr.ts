@@ -1,0 +1,345 @@
+/**
+ * Expressões usadas nos blocos Atribuir, Decidir, Registar e nas distribuições
+ * do tipo "expressão".
+ *
+ * Sintaxe:
+ *   números            12, 3.5, 1e-3
+ *   nomes              variáveis, atributos, TNOW, createTime, entityType
+ *   aritmética         + - * / % ^ e parênteses
+ *   comparações        == != < <= > >=   ("=" e "<>" também são aceites)
+ *   lógica             and or not        ("&&", "||", "!" também são aceites)
+ *   funções            min max abs floor ceil round sqrt exp ln log10 if(c, a, b)
+ *   estado do sistema  NQ(fila)       entidades à espera na fila
+ *                      NR(recurso)    unidades ocupadas do recurso
+ *                      MR(recurso)    capacidade do recurso
+ *                      livres(recurso) unidades livres (MR - NR)
+ *   aleatórias         UNIF(a,b) EXPO(m) NORM(m,dp) TRIA(a,m,b)
+ *
+ * Valores lógicos são números: verdadeiro = 1, falso = 0.
+ */
+
+export type Expr =
+  | { k: 'num'; v: number }
+  | { k: 'id'; name: string }
+  | { k: 'call'; fn: string; args: Expr[] }
+  | { k: 'un'; op: '-' | 'not'; a: Expr }
+  | { k: 'bin'; op: BinOp; a: Expr; b: Expr };
+
+type BinOp = '+' | '-' | '*' | '/' | '%' | '^' | '==' | '!=' | '<' | '<=' | '>' | '>=' | 'and' | 'or';
+
+export class ExprError extends Error {
+  constructor(message: string, public pos: number) {
+    super(message);
+  }
+}
+
+type ArgKind = 'expr' | 'queue' | 'resource';
+interface FnSpec {
+  min: number;
+  max: number;
+  arg: ArgKind;
+}
+
+export const FUNCTIONS: Record<string, FnSpec> = {
+  min: { min: 1, max: Infinity, arg: 'expr' },
+  max: { min: 1, max: Infinity, arg: 'expr' },
+  abs: { min: 1, max: 1, arg: 'expr' },
+  floor: { min: 1, max: 1, arg: 'expr' },
+  ceil: { min: 1, max: 1, arg: 'expr' },
+  round: { min: 1, max: 1, arg: 'expr' },
+  sqrt: { min: 1, max: 1, arg: 'expr' },
+  exp: { min: 1, max: 1, arg: 'expr' },
+  ln: { min: 1, max: 1, arg: 'expr' },
+  log10: { min: 1, max: 1, arg: 'expr' },
+  if: { min: 3, max: 3, arg: 'expr' },
+  NQ: { min: 1, max: 1, arg: 'queue' },
+  NR: { min: 1, max: 1, arg: 'resource' },
+  MR: { min: 1, max: 1, arg: 'resource' },
+  livres: { min: 1, max: 1, arg: 'resource' },
+  UNIF: { min: 2, max: 2, arg: 'expr' },
+  EXPO: { min: 1, max: 1, arg: 'expr' },
+  NORM: { min: 2, max: 2, arg: 'expr' },
+  TRIA: { min: 3, max: 3, arg: 'expr' },
+};
+
+// ---------------------------------------------------------------------------
+// Análise léxica
+// ---------------------------------------------------------------------------
+
+type Tok = { t: 'num'; v: number; pos: number } | { t: 'id'; v: string; pos: number } | { t: 'op'; v: string; pos: number } | { t: 'end'; pos: number };
+
+const OPS = ['==', '!=', '<>', '<=', '>=', '&&', '||', '+', '-', '*', '/', '%', '^', '<', '>', '=', '!', '(', ')', ','];
+
+function tokenize(src: string): Tok[] {
+  const toks: Tok[] = [];
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (/\s/.test(c)) {
+      i++;
+      continue;
+    }
+    const num = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(src.slice(i));
+    if (num) {
+      toks.push({ t: 'num', v: Number(num[0]), pos: i });
+      i += num[0].length;
+      continue;
+    }
+    const id = /^[A-Za-z_À-ɏ][A-Za-z0-9_À-ɏ]*/.exec(src.slice(i));
+    if (id) {
+      toks.push({ t: 'id', v: id[0], pos: i });
+      i += id[0].length;
+      continue;
+    }
+    const op = OPS.find((o) => src.startsWith(o, i));
+    if (op) {
+      toks.push({ t: 'op', v: op, pos: i });
+      i += op.length;
+      continue;
+    }
+    throw new ExprError(`carácter inesperado "${c}"`, i);
+  }
+  toks.push({ t: 'end', pos: src.length });
+  return toks;
+}
+
+// ---------------------------------------------------------------------------
+// Análise sintática (descida recursiva)
+// ---------------------------------------------------------------------------
+
+export function parseExpr(src: string): Expr {
+  const toks = tokenize(src);
+  let p = 0;
+  const peek = () => toks[p];
+  const isOp = (...vs: string[]) => {
+    const t = toks[p];
+    return t.t === 'op' && vs.includes(t.v);
+  };
+  const isWord = (w: string) => {
+    const t = toks[p];
+    return t.t === 'id' && t.v === w;
+  };
+  const expectOp = (v: string) => {
+    if (!isOp(v)) throw new ExprError(`esperava "${v}"`, peek().pos);
+    p++;
+  };
+
+  function orExpr(): Expr {
+    let a = andExpr();
+    while (isOp('||') || isWord('or')) {
+      p++;
+      a = { k: 'bin', op: 'or', a, b: andExpr() };
+    }
+    return a;
+  }
+  function andExpr(): Expr {
+    let a = notExpr();
+    while (isOp('&&') || isWord('and')) {
+      p++;
+      a = { k: 'bin', op: 'and', a, b: notExpr() };
+    }
+    return a;
+  }
+  function notExpr(): Expr {
+    if (isOp('!') || isWord('not')) {
+      p++;
+      return { k: 'un', op: 'not', a: notExpr() };
+    }
+    return cmpExpr();
+  }
+  function cmpExpr(): Expr {
+    const a = addExpr();
+    if (isOp('==', '=', '!=', '<>', '<', '<=', '>', '>=')) {
+      const raw = (toks[p++] as { v: string }).v;
+      const op = (raw === '=' ? '==' : raw === '<>' ? '!=' : raw) as BinOp;
+      return { k: 'bin', op, a, b: addExpr() };
+    }
+    return a;
+  }
+  function addExpr(): Expr {
+    let a = mulExpr();
+    while (isOp('+', '-')) {
+      const op = (toks[p++] as { v: string }).v as BinOp;
+      a = { k: 'bin', op, a, b: mulExpr() };
+    }
+    return a;
+  }
+  function mulExpr(): Expr {
+    let a = unary();
+    while (isOp('*', '/', '%')) {
+      const op = (toks[p++] as { v: string }).v as BinOp;
+      a = { k: 'bin', op, a, b: unary() };
+    }
+    return a;
+  }
+  function unary(): Expr {
+    if (isOp('-')) {
+      p++;
+      return { k: 'un', op: '-', a: unary() };
+    }
+    if (isOp('+')) {
+      p++;
+      return unary();
+    }
+    return power();
+  }
+  function power(): Expr {
+    const a = primary();
+    if (isOp('^')) {
+      p++;
+      return { k: 'bin', op: '^', a, b: unary() };
+    }
+    return a;
+  }
+  function primary(): Expr {
+    const t = peek();
+    if (t.t === 'num') {
+      p++;
+      return { k: 'num', v: t.v };
+    }
+    if (t.t === 'id') {
+      p++;
+      if (isOp('(')) {
+        p++;
+        const args: Expr[] = [];
+        if (!isOp(')')) {
+          args.push(orExpr());
+          while (isOp(',')) {
+            p++;
+            args.push(orExpr());
+          }
+        }
+        expectOp(')');
+        const spec = FUNCTIONS[t.v];
+        if (!spec) throw new ExprError(`função desconhecida "${t.v}"`, t.pos);
+        if (args.length < spec.min || args.length > spec.max)
+          throw new ExprError(`"${t.v}" recebe ${spec.min === spec.max ? spec.min : `${spec.min} ou mais`} argumento(s)`, t.pos);
+        if (spec.arg !== 'expr' && args.some((a) => a.k !== 'id'))
+          throw new ExprError(`"${t.v}" recebe o nome de ${spec.arg === 'queue' ? 'uma fila' : 'um recurso'}`, t.pos);
+        return { k: 'call', fn: t.v, args };
+      }
+      return { k: 'id', name: t.v };
+    }
+    if (isOp('(')) {
+      p++;
+      const e = orExpr();
+      expectOp(')');
+      return e;
+    }
+    throw new ExprError(t.t === 'end' ? 'expressão incompleta' : 'termo inesperado', t.pos);
+  }
+
+  const e = orExpr();
+  if (peek().t !== 'end') throw new ExprError('texto a mais no fim da expressão', peek().pos);
+  return e;
+}
+
+// ---------------------------------------------------------------------------
+// Referências (para validação no editor)
+// ---------------------------------------------------------------------------
+
+export interface ExprRefs {
+  names: Set<string>;
+  queues: Set<string>;
+  resources: Set<string>;
+}
+
+export function collectRefs(e: Expr, refs: ExprRefs = { names: new Set(), queues: new Set(), resources: new Set() }): ExprRefs {
+  switch (e.k) {
+    case 'id':
+      refs.names.add(e.name);
+      break;
+    case 'call': {
+      const kind = FUNCTIONS[e.fn]?.arg;
+      for (const a of e.args) {
+        if (kind === 'queue' && a.k === 'id') refs.queues.add(a.name);
+        else if (kind === 'resource' && a.k === 'id') refs.resources.add(a.name);
+        else collectRefs(a, refs);
+      }
+      break;
+    }
+    case 'un':
+      collectRefs(e.a, refs);
+      break;
+    case 'bin':
+      collectRefs(e.a, refs);
+      collectRefs(e.b, refs);
+      break;
+  }
+  return refs;
+}
+
+// ---------------------------------------------------------------------------
+// Avaliação (usada pelo motor)
+// ---------------------------------------------------------------------------
+
+export interface EvalContext {
+  value(name: string): number;
+  nq(queue: string): number;
+  nr(resource: string): number;
+  mr(resource: string): number;
+  random(fn: 'UNIF' | 'EXPO' | 'NORM' | 'TRIA', args: number[]): number;
+}
+
+export function evalExpr(e: Expr, ctx: EvalContext): number {
+  switch (e.k) {
+    case 'num':
+      return e.v;
+    case 'id':
+      return ctx.value(e.name);
+    case 'un': {
+      const a = evalExpr(e.a, ctx);
+      return e.op === '-' ? -a : a ? 0 : 1;
+    }
+    case 'bin': {
+      if (e.op === 'and') return evalExpr(e.a, ctx) && evalExpr(e.b, ctx) ? 1 : 0;
+      if (e.op === 'or') return evalExpr(e.a, ctx) || evalExpr(e.b, ctx) ? 1 : 0;
+      const a = evalExpr(e.a, ctx);
+      const b = evalExpr(e.b, ctx);
+      switch (e.op) {
+        case '+': return a + b;
+        case '-': return a - b;
+        case '*': return a * b;
+        case '/': return a / b;
+        case '%': return a % b;
+        case '^': return a ** b;
+        case '==': return a === b ? 1 : 0;
+        case '!=': return a !== b ? 1 : 0;
+        case '<': return a < b ? 1 : 0;
+        case '<=': return a <= b ? 1 : 0;
+        case '>': return a > b ? 1 : 0;
+        case '>=': return a >= b ? 1 : 0;
+      }
+      throw new Error('operador desconhecido');
+    }
+    case 'call': {
+      const name = (i: number) => (e.args[i] as { name: string }).name;
+      switch (e.fn) {
+        case 'NQ': return ctx.nq(name(0));
+        case 'NR': return ctx.nr(name(0));
+        case 'MR': return ctx.mr(name(0));
+        case 'livres': return ctx.mr(name(0)) - ctx.nr(name(0));
+        case 'if': return evalExpr(e.args[0], ctx) ? evalExpr(e.args[1], ctx) : evalExpr(e.args[2], ctx);
+      }
+      const v = e.args.map((a) => evalExpr(a, ctx));
+      switch (e.fn) {
+        case 'min': return Math.min(...v);
+        case 'max': return Math.max(...v);
+        case 'abs': return Math.abs(v[0]);
+        case 'floor': return Math.floor(v[0]);
+        case 'ceil': return Math.ceil(v[0]);
+        case 'round': return Math.round(v[0]);
+        case 'sqrt': return Math.sqrt(v[0]);
+        case 'exp': return Math.exp(v[0]);
+        case 'ln': return Math.log(v[0]);
+        case 'log10': return Math.log10(v[0]);
+        case 'UNIF':
+        case 'EXPO':
+        case 'NORM':
+        case 'TRIA':
+          return ctx.random(e.fn, v);
+      }
+      throw new Error(`função desconhecida ${e.fn}`);
+    }
+  }
+}

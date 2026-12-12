@@ -1,0 +1,114 @@
+import type { Model } from '../model/types';
+import { toIdentifier, uniqueId } from '../model/factory';
+import { Field, NumberInput, TextInput } from './fields';
+
+interface Props {
+  model: Model;
+  onChange: (m: Model, coalesceKey?: string) => void;
+}
+
+/** Painel mostrado quando nenhum bloco está selecionado: dados globais do modelo. */
+export function ModelPanel({ model, onChange }: Props) {
+  const s = model.settings;
+  const setSettings = (patch: Partial<Model['settings']>) => onChange({ ...model, settings: { ...s, ...patch } }, 'settings');
+
+  const renameResourceId = (oldId: string, raw: string) => {
+    const newId = raw.trim();
+    onChange(
+      {
+        ...model,
+        resources: model.resources.map((r) => (r.id === oldId ? { ...r, id: newId } : r)),
+        blocks: model.blocks.map((b) => ('resourceId' in b && b.resourceId === oldId ? { ...b, resourceId: newId } : b)),
+      },
+      `res-id:${oldId}`,
+    );
+  };
+
+  const listEditor = (kind: 'variables' | 'attributes', title: string, hint: string) => {
+    const items = model[kind];
+    const set = (next: typeof items) => onChange({ ...model, [kind]: next }, kind);
+    return (
+      <fieldset>
+        <legend>{title}</legend>
+        <p className="panel-desc">{hint}</p>
+        {items.length > 0 && <div className="table-row head"><span>Nome</span><span>Valor inicial</span><span /></div>}
+        {items.map((v, i) => (
+          <div className="table-row" key={i}>
+            <TextInput value={v.name} onChange={(name) => set(items.map((x, j) => (j === i ? { ...x, name } : x)))} />
+            <NumberInput value={v.initial} onChange={(initial) => set(items.map((x, j) => (j === i ? { ...x, initial } : x)))} />
+            <button className="icon-btn" title="Remover" onClick={() => set(items.filter((_, j) => j !== i))}>✕</button>
+          </div>
+        ))}
+        <button
+          className="small-btn"
+          onClick={() =>
+            onChange({
+              ...model,
+              [kind]: [...items, { name: uniqueId(kind === 'variables' ? 'Var' : 'Atrib', [...model.variables, ...model.attributes].map((x) => x.name)), initial: 0 }],
+            })
+          }
+        >
+          + {kind === 'variables' ? 'variável' : 'atributo'}
+        </button>
+      </fieldset>
+    );
+  };
+
+  return (
+    <div className="panel">
+      <div className="panel-title">Modelo</div>
+      <p className="panel-desc">Clique num bloco para editar as suas propriedades.</p>
+      <Field label="Nome do modelo">
+        <TextInput value={model.name} onChange={(name) => onChange({ ...model, name }, 'name')} />
+      </Field>
+      <Field label="Descrição">
+        <textarea value={model.description ?? ''} rows={2} onChange={(e) => onChange({ ...model, description: e.target.value }, 'desc')} />
+      </Field>
+
+      <fieldset>
+        <legend>Simulação</legend>
+        <div className="grid2">
+          <Field label="Duração de cada replicação"><NumberInput value={s.runLength} onChange={(runLength) => setSettings({ runLength })} /></Field>
+          <Field label="Unidade de tempo"><TextInput value={s.timeUnit} onChange={(timeUnit) => setSettings({ timeUnit })} /></Field>
+          <Field label="Warm-up"><NumberInput value={s.warmUp} onChange={(warmUp) => setSettings({ warmUp })} /></Field>
+          <Field label="Replicações"><NumberInput value={s.replications} onChange={(replications) => setSettings({ replications })} integer /></Field>
+          <Field label="Nível de confiança"><NumberInput value={s.confidenceLevel} onChange={(confidenceLevel) => setSettings({ confidenceLevel })} /></Field>
+          <Field label="Semente"><NumberInput value={s.seed} onChange={(seed) => setSettings({ seed })} integer /></Field>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Recursos</legend>
+        <p className="panel-desc">O identificador é usado nas expressões, ex.: <code>livres(forno)</code>.</p>
+        {model.resources.length > 0 && <div className="table-row res head"><span>Nome</span><span>Identificador</span><span>Capac.</span><span /></div>}
+        {model.resources.map((r, i) => (
+          <div className="table-row res" key={i}>
+            <TextInput value={r.name} onChange={(name) => onChange({ ...model, resources: model.resources.map((x, j) => (j === i ? { ...x, name } : x)) }, `res-name:${i}`)} />
+            <TextInput value={r.id} onChange={(id) => renameResourceId(r.id, id)} />
+            <NumberInput value={r.capacity} integer onChange={(capacity) => onChange({ ...model, resources: model.resources.map((x, j) => (j === i ? { ...x, capacity } : x)) }, `res-cap:${i}`)} />
+            <button
+              className="icon-btn"
+              title="Remover"
+              onClick={() => onChange({ ...model, resources: model.resources.filter((_, j) => j !== i) })}
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+        <button
+          className="small-btn"
+          onClick={() => {
+            const name = uniqueId('Recurso ', model.resources.map((r) => r.name));
+            const id = uniqueId(`${toIdentifier(name).replace(/_?\d+$/, '')}_`, model.resources.map((r) => r.id));
+            onChange({ ...model, resources: [...model.resources, { id, name, capacity: 1 }] });
+          }}
+        >
+          + recurso
+        </button>
+      </fieldset>
+
+      {listEditor('variables', 'Variáveis globais', 'Partilhadas por todo o modelo.')}
+      {listEditor('attributes', 'Atributos das entidades', 'Cada entidade tem a sua cópia. createTime e entityType existem sempre.')}
+    </div>
+  );
+}
