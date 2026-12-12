@@ -348,3 +348,7 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
   .expr-backdrop { padding: 8px; padding-top: calc(8px + env(safe-area-inset-top)); }
   .modal.expr-dialog { max-height: 92vh; }
 }
+.expr-digits { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; margin-bottom: 4px; }
+.expr-digit { background: #f3f4f6; font-size: 15px; }
+@media (pointer: coarse) { .expr-digit { padding: 9px 0; font-size: 17px; } }
+@media (max-width: 700px) { .expr-digits { grid-template-columns: repeat(6, 1fr); } }
