@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { APP_VERSION, checkForUpdates } from '../updates';
+import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../theme';
 
-/** Menu de definições: versão instalada e procura de atualizações. */
+/** Menu de definições: aspeto, versão instalada e procura de atualizações. */
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [state, setState] = useState<'idle' | 'checking' | 'done'>('idle');
   const [msg, setMsg] = useState('');
+  const [theme, setTheme] = useState<ThemeChoice>(getThemeChoice);
+  const chooseTheme = (t: ThemeChoice) => { setTheme(t); setThemeChoice(t); };
 
   const check = async () => {
     setState('checking');
@@ -23,6 +26,15 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           Definições
           <button className="icon-btn close" onClick={onClose} title="Fechar">✕</button>
         </div>
+        <fieldset>
+          <legend>Aspeto</legend>
+          <div className="segmented" role="radiogroup" aria-label="Aspeto">
+            {([['light', '☀ Claro'], ['dark', '☾ Escuro'], ['auto', '◐ Automático']] as const).map(([v, label]) => (
+              <button key={v} role="radio" aria-checked={theme === v} className={theme === v ? 'active' : ''} onClick={() => chooseTheme(v)}>{label}</button>
+            ))}
+          </div>
+          <p className="panel-desc">Automático segue o modo claro/escuro do iPad ou iPhone.</p>
+        </fieldset>
         <fieldset>
           <legend>Atualizações</legend>
           <p>Versão instalada: <strong>v{APP_VERSION}</strong></p>
