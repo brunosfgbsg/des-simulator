@@ -59,7 +59,8 @@ function EditorInner() {
   const [issuesOpen, setIssuesOpen] = useState(!phone);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [modelsOpen, setModelsOpen] = useState(false);
-  const [runModel, setRunModel] = useState<Model | null>(null);
+  const [results, setResults] = useState<{ mode: 'run' | 'view'; key: number } | null>(null);
+  const runSimulationNow = () => setResults((r) => ({ mode: 'run', key: (r?.key ?? 0) + 1 }));
   const [snap, setSnap] = useState(() => localStorage.getItem(SNAP_KEY) !== '0');
   const [selectMode, setSelectMode] = useState(false);
   const [clip, setClip] = useState<Clip | null>(null);
@@ -327,7 +328,7 @@ function EditorInner() {
           <span className="sep" />
           <button
             className="run-btn"
-            onClick={() => setRunModel(structuredClone(model))}
+            onClick={runSimulationNow}
             disabled={issues.length > 0}
             title={issues.length ? 'Corrija os problemas do modelo para poder simular' : 'Correr a simulação'}
           >
@@ -358,7 +359,17 @@ function EditorInner() {
           onNotice={setNotice}
         />
       )}
-      {runModel && <SimulationPanel model={runModel} onClose={() => setRunModel(null)} />}
+      {results && (
+        <SimulationPanel
+          key={results.key}
+          model={model}
+          modelId={modelId}
+          mode={results.mode}
+          canRun={issues.length === 0}
+          onRerun={runSimulationNow}
+          onClose={() => setResults(null)}
+        />
+      )}
       {notice && (
         <div className="notice" onClick={() => setNotice(null)}>{notice} <span className="dismiss">✕</span></div>
       )}
@@ -383,6 +394,18 @@ function EditorInner() {
               </div>
             );
           })}
+          <div className="palette-title palette-sep">Análise</div>
+          <div
+            className="palette-item results-item"
+            role="button"
+            tabIndex={0}
+            title="Ver os últimos resultados deste modelo, sem simular de novo"
+            onClick={() => setResults((r) => ({ mode: 'view', key: (r?.key ?? 0) + 1 }))}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setResults((r) => ({ mode: 'view', key: (r?.key ?? 0) + 1 })); } }}
+          >
+            <span className="palette-icon results-icon">📊</span>
+            Resultados
+          </div>
           <p className="palette-help">Arraste um bloco para o fluxograma (ou toque para o pôr ao centro). Para ligar, arraste da saída (direita) até outro bloco, ou toque na saída e depois na entrada.</p>
         </nav>
         <main className="canvas" ref={canvasRef}>

@@ -101,3 +101,4 @@ html[data-theme='dark'] .expr-fn .sigla { color: #c7d2fe; }
 html[data-theme='dark'] .expr-fn .fn-title { color: #9ca3af; }
 html[data-theme='dark'] .expr-fn.active { background: #4f46e5; border-color: #4f46e5; }
 html[data-theme='dark'] .expr-fn.active .sigla, html[data-theme='dark'] .expr-fn.active .fn-title { color: #fff; }
+html[data-theme='dark'] .stale-warning { background: #422006; border-color: #a16207; color: #fde68a; }

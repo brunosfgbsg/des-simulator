@@ -3,6 +3,13 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.1.9 (2026-12-12)
+- Bloco "Resultados" na paleta (secção Análise, não se arrasta): abre os
+  últimos resultados do modelo sem voltar a simular
+- Os resultados ficam guardados por modelo no dispositivo
+- Aviso quando o modelo foi alterado depois da última simulação, com botão
+  para simular de novo (mover blocos ou mudar o nome não conta como alteração)
+
 ## v0.1.8 (2026-12-12)
 - Definições → Aspeto: modo Claro, Escuro ou Automático (segue o iPad/iPhone)
 

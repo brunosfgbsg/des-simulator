@@ -1,5 +1,6 @@
 import type { Model } from '../model/types';
 import { migrateModel } from '../model/migrate';
+import { deleteResults } from '../run/lastResults';
 
 /**
  * Biblioteca de modelos guardados no próprio dispositivo (localStorage), para
@@ -51,6 +52,7 @@ export function loadFromLibrary(id: string): Model | null {
 
 export function deleteFromLibrary(id: string) {
   localStorage.removeItem(MODEL_KEY(id));
+  deleteResults(id);
   writeIndex(listModels().filter((e) => e.id !== id));
 }
 

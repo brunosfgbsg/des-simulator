@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Model } from '../model/types';
 import type { ReportRow, SimulationReport } from '../engine/runner';
 import type { WorkerOut } from '../engine/worker';
+import { loadResults, modelFingerprint, saveResults } from './lastResults';
 
 const fmt = (v: number | undefined, unit?: ReportRow['unit']) => {
   if (v === undefined || !Number.isFinite(v)) return '–';
@@ -20,31 +21,49 @@ function toCsv(r: SimulationReport): string {
   return lines.map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
 }
 
-/** Janela que corre a simulação num Web Worker e mostra o relatório. */
-export function SimulationPanel({ model, onClose }: { model: Model; onClose: () => void }) {
+interface Props {
+  /** Modelo atual. */
+  model: Model;
+  /** Identificador do modelo na biblioteca (para guardar/ler os últimos resultados). */
+  modelId: string;
+  /** "run": corre a simulação agora; "view": mostra os últimos resultados guardados. */
+  mode: 'run' | 'view';
+  /** Pode simular (o modelo não tem problemas). */
+  canRun: boolean;
+  onRerun: () => void;
+  onClose: () => void;
+}
+
+/** Janela que corre a simulação num Web Worker (ou mostra a última) e apresenta o relatório. */
+export function SimulationPanel({ model, modelId, mode, canRun, onRerun, onClose }: Props) {
+  const [stored] = useState(() => (mode === 'view' ? loadResults(modelId) : null));
   const [progress, setProgress] = useState<{ replication: number; replications: number; fraction: number } | null>(null);
-  const [report, setReport] = useState<SimulationReport | null>(null);
+  const [report, setReport] = useState<SimulationReport | null>(stored?.report ?? null);
   const [error, setError] = useState<string | null>(null);
   const [showReps, setShowReps] = useState(false);
   const workerRef = useRef<Worker | null>(null);
+  const [runModel] = useState(() => structuredClone(model));
 
   useEffect(() => {
+    if (mode !== 'run') return;
     const w = new Worker(new URL('../engine/worker.ts', import.meta.url), { type: 'module' });
     workerRef.current = w;
     w.onmessage = (e: MessageEvent<WorkerOut>) => {
       const m = e.data;
       if (m.type === 'progress') setProgress(m);
-      else if (m.type === 'done') setReport(m.report);
-      else setError(m.message);
+      else if (m.type === 'done') {
+        setReport(m.report);
+        saveResults(modelId, runModel, m.report);
+      } else setError(m.message);
     };
     w.onerror = (e) => setError(e.message || 'erro no motor de simulação');
-    w.postMessage({ model });
+    w.postMessage({ model: runModel });
     return () => w.terminate();
-  }, [model]);
+  }, [mode, modelId, runModel]);
 
   const exportCsv = () => {
     if (!report) return;
-    const blob = new Blob(['﻿' + toCsv(report)], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob(['\ufeff' + toCsv(report)], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${report.modelName || 'resultados'} - resultados.csv`;
@@ -52,24 +71,48 @@ export function SimulationPanel({ model, onClose }: { model: Model; onClose: () 
     URL.revokeObjectURL(a.href);
   };
 
-  const s = model.settings;
-  const running = !report && !error;
+  const s = mode === 'view' && report
+    ? { replications: report.replications, runLength: report.runLength, warmUp: report.warmUp, timeUnit: report.timeUnit, confidenceLevel: report.confidenceLevel, seed: model.settings.seed }
+    : runModel.settings;
+  const running = mode === 'run' && !report && !error;
   const ciLabel = `IC ${Math.round(s.confidenceLevel * 100)}%`;
+  const stale = mode === 'view' && stored !== null && stored.fingerprint !== modelFingerprint(model);
+  const savedAt = stored ? new Date(stored.savedAt).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : '';
 
   return (
     <div className="modal-backdrop">
       <div className="modal results" role="dialog" aria-label="Resultados da simulação">
         <div className="panel-title">
-          {running ? 'A simular…' : error ? 'Erro na simulação' : 'Resultados'}
+          {running ? 'A simular…' : error ? 'Erro na simulação' : mode === 'view' ? 'Últimos resultados' : 'Resultados'}
           <span className="results-actions">
             {report && <button className="small-btn" onClick={exportCsv}>Exportar CSV</button>}
             <button className="icon-btn close" onClick={() => { workerRef.current?.terminate(); onClose(); }} title={running ? 'Cancelar' : 'Fechar'}>✕</button>
           </span>
         </div>
-        <p className="panel-desc">
-          {model.name}: {s.replications} replicação(ões) de {fmt(s.runLength)} {s.timeUnit}
-          {s.warmUp > 0 ? `, warm-up ${fmt(s.warmUp)} ${s.timeUnit}` : ''}, semente {s.seed}.
-        </p>
+
+        {mode === 'view' && !stored && (
+          <div className="results-empty">
+            <p>Este modelo ainda não tem resultados guardados.</p>
+            <button className="primary-btn" onClick={onRerun} disabled={!canRun}>▶ Simular agora</button>
+            {!canRun && <p className="panel-desc">Corrija primeiro os problemas do modelo.</p>}
+          </div>
+        )}
+
+        {stale && (
+          <div className="stale-warning">
+            <strong>Atenção:</strong> o modelo foi alterado depois desta simulação ({savedAt}). Estes resultados já não
+            representam a versão atual do modelo.
+            <button className="primary-btn" onClick={onRerun} disabled={!canRun} title={canRun ? '' : 'Corrija os problemas do modelo'}>▶ Simular de novo</button>
+          </div>
+        )}
+
+        {(mode === 'run' || report) && (
+          <p className="panel-desc">
+            {report?.modelName ?? model.name}: {s.replications} replicação(ões) de {fmt(s.runLength)} {s.timeUnit}
+            {s.warmUp > 0 ? `, warm-up ${fmt(s.warmUp)} ${s.timeUnit}` : ''}
+            {mode === 'view' && stored ? `. Simulado em ${savedAt}${stale ? '' : ' (modelo sem alterações desde então)'}.` : `, semente ${s.seed}.`}
+          </p>
+        )}
 
         {running && (
           <div className="progress">
@@ -88,9 +131,9 @@ export function SimulationPanel({ model, onClose }: { model: Model; onClose: () 
               {report.replications < 2 && ' Com uma só replicação não há intervalo de confiança.'}
               {' '}Tempos em {report.timeUnit}.
             </p>
-            <label className="inline-check">
+            {report.raw.length > 0 && <label className="inline-check">
               <input type="checkbox" checked={showReps} onChange={(e) => setShowReps(e.target.checked)} /> Mostrar valores por replicação
-            </label>
+            </label>}
             {report.sections.map((sec) => (
               <section key={sec.title} className="results-section">
                 <h3>{sec.title}</h3>

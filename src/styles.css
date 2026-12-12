@@ -255,3 +255,12 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 .expr-fn.active { background: #4f46e5; border-color: #4f46e5; }
 .expr-fn.active .sigla, .expr-fn.active .fn-title { color: #fff; }
 @media (pointer: coarse) { .expr-fn { padding: 8px 10px; } .expr-fn .sigla { font-size: 16px; } .expr-fn .fn-title { font-size: 12px; } }
+
+/* Bloco Resultados na paleta e avisos */
+.palette-sep { margin-top: 12px; }
+.results-item { border-style: dashed; cursor: pointer; }
+.results-icon { background: #0f766e; }
+.stale-warning { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; border-radius: 6px; padding: 8px 10px; margin: 8px 0; font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.stale-warning .primary-btn { margin-left: auto; }
+.results-empty { text-align: center; padding: 20px 0; }
+@media (max-width: 700px) { .results-item { margin-left: 10px !important; } }
