@@ -56,7 +56,7 @@ function EditorInner() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedEdges, setSelectedEdges] = useState<Set<string>>(new Set());
-  const phone = useMediaQuery('(max-width: 700px)');
+  const phone = useMediaQuery('(max-width: 700px), (max-height: 500px)');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [issuesOpen, setIssuesOpen] = useState(!phone);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -335,7 +335,7 @@ function EditorInner() {
   const showBlockTab = !!selectedBlock && sideTab === 'block';
 
   return (
-    <div className="app">
+    <div className={`app ${flowCheck ? 'flow-on' : ''}`}>
       <header className="topbar">
         <strong className="brand">DES Simulator</strong>
         <button className="model-name" onClick={() => setModelsOpen(true)} title="Modelos guardados">{model.name} ▾</button>
@@ -365,11 +365,11 @@ function EditorInner() {
           <button onClick={() => setSettingsOpen(true)} title="Definições e atualizações">⚙<span className="lbl"> Definições</span></button>
         </div>
         <button className={issues.length ? 'status bad' : 'status ok'} onClick={() => setIssuesOpen((o) => !o)} title="Mostrar ou esconder a lista de problemas">
-          {issues.length ? `${issues.length} problema(s)` : 'Modelo válido'}
+          {phone ? (issues.length ? `⚠ ${issues.length}` : '✓ válido') : issues.length ? `${issues.length} problema(s)` : 'Modelo válido'}
         </button>
         {phone && (
           <button className="sheet-toggle" onClick={() => setSheetOpen((o) => !o)}>
-            {sheetOpen ? 'Fechar painel' : selectedBlock ? 'Propriedades' : 'Modelo'}
+            {sheetOpen ? (phone ? 'Fechar' : 'Fechar painel') : selectedBlock ? (phone ? 'Bloco' : 'Propriedades') : 'Modelo'}
           </button>
         )}
       </header>

@@ -3,6 +3,14 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.2.7 (2026-12-12)
+- iPhone ao alto: janelas em ecrã quase inteiro e sempre dentro do ecrã;
+  barra de cima numa só linha
+- iPhone deitado: barra de cima compacta, paleta só com ícones à esquerda e
+  painel como gaveta à direita; janelas cabem na altura
+- Altura da app acompanha as barras do Safari (100dvh) e o entalhe
+- Verificar fluxo no iPhone: esconde a paleta para dar espaço
+
 ## v0.2.6 (2026-12-12)
 - Verificar fluxo: as entidades deslocam-se ao longo do traçado das
   ligações/setas (incluindo as curvas), em vez de em linha reta
