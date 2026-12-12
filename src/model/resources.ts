@@ -1,0 +1,56 @@
+import type { Model } from './types';
+import { mapExprs } from './queues';
+
+/** Funções de expressão cujo argumento é um recurso. */
+const RESOURCE_FNS = ['NRO', 'NRL', 'CR', 'NMO', 'NXO', 'TUR', 'NR', 'livres', 'MR'];
+
+/** Identificador derivado do nome do recurso ("Forno a lenha" → Forno_a_lenha). */
+export function resourceIdFor(name: string): string {
+  const s = name
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Za-z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  if (!s) return 'Recurso';
+  return /^[A-Za-z_]/.test(s) ? s : `R_${s}`;
+}
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Substitui o recurso `from` por `to` nas funções de recursos de uma expressão. */
+export function renameResourceInExpr(expr: string, from: string, to: string): string {
+  return expr.replace(new RegExp(`(\\b(?:${RESOURCE_FNS.join('|')})\\s*\\(\\s*)${escapeRe(from)}(\\s*\\))`, 'g'), `$1${to}$2`);
+}
+
+/**
+ * Garante que o identificador de cada recurso deriva do seu nome (únicos,
+ * com sufixo _2, _3... se houver nomes iguais) e atualiza os blocos e as
+ * expressões que usavam o identificador antigo. Devolve o mesmo objeto se
+ * nada mudou.
+ */
+export function syncResourceIds(m: Model): Model {
+  const taken = new Set<string>();
+  const renames: [string, string][] = [];
+  const resources = m.resources.map((r) => {
+    const base = resourceIdFor(r.name);
+    let id = base;
+    for (let i = 2; taken.has(id); i++) id = `${base}_${i}`;
+    taken.add(id);
+    if (id !== r.id) renames.push([r.id, id]);
+    return id === r.id ? r : { ...r, id };
+  });
+  if (!renames.length) return m;
+  const map = new Map(renames);
+  let next: Model = {
+    ...m,
+    resources,
+    blocks: m.blocks.map((b) => ('resourceId' in b && b.resourceId && map.has(b.resourceId) ? { ...b, resourceId: map.get(b.resourceId)! } : b)),
+  };
+  // Passo intermédio evita colisões quando dois recursos trocam de identificador.
+  const tmp = renames.map((_, i) => `__rec_tmp_${i}__`);
+  next = mapExprs(next, (e) => renames.reduce((acc, [from], i) => renameResourceInExpr(acc, from, tmp[i]), e));
+  next = mapExprs(next, (e) => renames.reduce((acc, [, to], i) => renameResourceInExpr(acc, tmp[i], to), e));
+  return next;
+}

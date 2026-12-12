@@ -3,6 +3,13 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.2.9 (2026-12-12)
+- O identificador dos recursos passa a ser gerado a partir do nome (sem
+  espaços nem acentos, ex.: "Forno a lenha" → Forno_a_lenha) e deixa de ser
+  editável; ao mudar o nome, os blocos e as expressões (NRO, NRL, CR, NMO,
+  NXO, TUR) são atualizados automaticamente
+- Os modelos existentes são convertidos ao abrir
+
 ## v0.2.8 (2026-12-12)
 - iPhone: a paleta de blocos volta a deslizar (ao alto para os lados, deitado
   para cima e para baixo); arrastar um bloco é o gesto na outra direção

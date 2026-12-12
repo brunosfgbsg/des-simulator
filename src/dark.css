@@ -122,3 +122,4 @@ html[data-theme='dark'] .expr-group, html[data-theme='dark'] .expr-fn-help { col
 html[data-theme='dark'] .fx-title { color: #93c5fd; }
 html[data-theme='dark'] .expr-digit { background: #273244; }
 html[data-theme='dark'] .side.sheet { border-color: #374151; }
+html[data-theme='dark'] .res-id { color: #9ca3af; }

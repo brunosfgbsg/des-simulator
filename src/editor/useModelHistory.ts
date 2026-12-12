@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Model } from '../model/types';
 import { migrateModel } from '../model/migrate';
 import { syncQueueNames } from '../model/queues';
+import { syncResourceIds } from '../model/resources';
 import { getCurrentId, loadFromLibrary, newLibraryId, saveToLibrary, setCurrentId } from './modelLibrary';
 
 /** Chave usada pelas versões ≤ 0.1.1 (um só modelo). */
@@ -32,7 +33,7 @@ export function loadInitialModel(fallback: () => Model): { id: string; model: Mo
 export function useModelHistory(initial: () => Model) {
   const [state, setState] = useState(() => {
     const { id, model } = loadInitialModel(initial);
-    return { id, past: [] as Model[], present: model, future: [] as Model[] };
+    return { id, past: [] as Model[], present: migrateModel(model), future: [] as Model[] };
   });
   const lastKey = useRef<string | null>(null);
 
@@ -46,7 +47,7 @@ export function useModelHistory(initial: () => Model) {
 
   const update = useCallback((fn: (m: Model) => Model, coalesceKey?: string) => {
     setState((s) => {
-      const next = syncQueueNames(fn(s.present));
+      const next = syncResourceIds(syncQueueNames(fn(s.present)));
       if (next === s.present) return s;
       const coalesce = coalesceKey !== undefined && coalesceKey === lastKey.current;
       lastKey.current = coalesceKey ?? null;
@@ -65,7 +66,7 @@ export function useModelHistory(initial: () => Model) {
   /** Abre outro modelo da biblioteca (ou um novo, sem id), com histórico limpo. */
   const open = useCallback((m: Model, id?: string) => {
     lastKey.current = null;
-    setState({ id: id ?? newLibraryId(), past: [], present: syncQueueNames(migrateModel(m)), future: [] });
+    setState({ id: id ?? newLibraryId(), past: [], present: migrateModel(m), future: [] });
   }, []);
 
   const undo = useCallback(() => {

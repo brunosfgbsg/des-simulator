@@ -1,6 +1,7 @@
 import type { Model } from '../model/types';
 import { blockHasQueue } from '../model/queues';
-import { toIdentifier, uniqueId } from '../model/factory';
+import { uniqueId } from '../model/factory';
+import { resourceIdFor } from '../model/resources';
 import { ExprInput, Field, NumberInput, TextInput } from './fields';
 
 interface Props {
@@ -18,17 +19,6 @@ export function ModelPanel({ model, onChange, onSelectBlock }: Props) {
   const usage = (id: string) => model.blocks.filter((b) => 'resourceId' in b && b.resourceId === id).length;
   const setSettings = (patch: Partial<Model['settings']>) => onChange({ ...model, settings: { ...s, ...patch } }, 'settings');
 
-  const renameResourceId = (oldId: string, raw: string) => {
-    const newId = raw.trim();
-    onChange(
-      {
-        ...model,
-        resources: model.resources.map((r) => (r.id === oldId ? { ...r, id: newId } : r)),
-        blocks: model.blocks.map((b) => ('resourceId' in b && b.resourceId === oldId ? { ...b, resourceId: newId } : b)),
-      },
-      `res-id:${oldId}`,
-    );
-  };
 
   const listEditor = (kind: 'variables' | 'attributes', title: string, hint: string) => {
     const items = model[kind];
@@ -89,12 +79,12 @@ export function ModelPanel({ model, onChange, onSelectBlock }: Props) {
 
       <fieldset>
         <legend>Recursos</legend>
-        <p className="panel-desc">O identificador é usado nas expressões, ex.: <code>NRL(forno)</code>.</p>
+        <p className="panel-desc">O identificador é gerado a partir do nome (sem espaços nem acentos) e é o que se usa nas expressões, ex.: <code>NRL(Forno)</code>. Ao mudar o nome, as expressões são atualizadas.</p>
         {model.resources.length > 0 && <div className="table-row res head"><span>Nome</span><span>Identificador</span><span>Capac.</span><span /></div>}
         {model.resources.map((r, i) => (
           <div className="table-row res" key={i}>
             <TextInput value={r.name} onChange={(name) => onChange({ ...model, resources: model.resources.map((x, j) => (j === i ? { ...x, name } : x)) }, `res-name:${i}`)} />
-            <TextInput value={r.id} onChange={(id) => renameResourceId(r.id, id)} />
+            <code className="res-id" title={`Gerado a partir do nome; é o que se usa nas expressões, ex.: NRL(${r.id})`}>{r.id}</code>
             <NumberInput value={r.capacity} integer onChange={(capacity) => onChange({ ...model, resources: model.resources.map((x, j) => (j === i ? { ...x, capacity } : x)) }, `res-cap:${i}`)} />
             <button
               className="icon-btn"
@@ -109,7 +99,7 @@ export function ModelPanel({ model, onChange, onSelectBlock }: Props) {
           className="small-btn"
           onClick={() => {
             const name = uniqueId('Recurso ', model.resources.map((r) => r.name));
-            const id = uniqueId(`${toIdentifier(name).replace(/_?\d+$/, '')}_`, model.resources.map((r) => r.id));
+            const id = resourceIdFor(name);
             onChange({ ...model, resources: [...model.resources, { id, name, capacity: 1 }] });
           }}
         >
