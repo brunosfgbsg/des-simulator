@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { initServiceWorker } from './updates';
 import App from './App';
 import './styles.css';
+import './dark.css';
+import { initTheme } from './theme';
+
+initTheme();
 
 // Regista o service worker para a app funcionar offline.
 initServiceWorker();

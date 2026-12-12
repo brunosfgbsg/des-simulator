@@ -3,6 +3,9 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.1.8 (2026-12-12)
+- Definições → Aspeto: modo Claro, Escuro ou Automático (segue o iPad/iPhone)
+
 ## v0.1.7 (2026-12-12)
 - "Fluxo aleatório" escondido nas distribuições; pode ser ativado nas
   definições do modelo (Avançado: mostrar fluxos aleatórios)

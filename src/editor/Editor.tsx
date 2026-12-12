@@ -35,6 +35,7 @@ import { SimulationPanel } from '../run/SimulationPanel';
 import { usePaletteDrag } from './usePaletteDrag';
 import { copyBlocks, pasteClip, type Clip } from './clipboard';
 import { autoLayout } from './layout';
+import { useTheme } from '../theme';
 
 const nodeTypes = { block: BlockNode };
 const example = () => structuredClone(pizzaria) as Model;
@@ -49,6 +50,7 @@ function EditorInner() {
   const { model, modelId, update, open, undo, redo, canUndo, canRedo } = useModelHistory(example);
   const issues = useMemo(() => validateModel(model), [model]);
   const flow = useReactFlow();
+  const theme = useTheme();
   const canvasRef = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedEdges, setSelectedEdges] = useState<Set<string>>(new Set());
@@ -402,11 +404,11 @@ function EditorInner() {
             selectionOnDrag={selectMode}
             panOnDrag={!selectMode}
             selectionMode={SelectionMode.Partial}
-            forceColorMode="light"
+            forceColorMode={theme}
           >
-            <Background variant={snap ? BackgroundVariant.Lines : BackgroundVariant.Dots} gap={20} lineWidth={0.5} color={snap ? '#f1f2f5' : '#e5e7eb'} />
+            <Background variant={snap ? BackgroundVariant.Lines : BackgroundVariant.Dots} gap={20} lineWidth={0.5} color={theme === 'dark' ? (snap ? '#1c2230' : '#2a3140') : snap ? '#f1f2f5' : '#e5e7eb'} />
             <Controls showInteractive={false} />
-            {!phone && <MiniMap pannable zoomable />}
+            {!phone && <MiniMap pannable zoomable bgColor={theme === 'dark' ? '#111827' : undefined} maskColor={theme === 'dark' ? 'rgba(0,0,0,0.5)' : undefined} />}
           </ReactFlow>
           <div className="canvas-tools">
             {tool('Selecionar', '⬚', () => { setSelectMode((s) => !s); }, { active: selectMode, title: 'Modo de seleção: arraste para selecionar vários blocos; toque para acrescentar' })}
