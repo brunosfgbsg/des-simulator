@@ -119,3 +119,4 @@ html[data-theme='dark'] .flow-badge.queue.busy { background: #3b2f0a; }
 html[data-theme='dark'] .flow-badge.res { color: #a7f3d0; background: linear-gradient(90deg, #065f46 var(--pct), #1f2937 var(--pct)); }
 html[data-theme='dark'] .flow-badge.res.full { color: #fecaca; background: #7f1d1d; }
 html[data-theme='dark'] .expr-group, html[data-theme='dark'] .expr-fn-help { color: #9ca3af; }
+html[data-theme='dark'] .fx-title { color: #93c5fd; }

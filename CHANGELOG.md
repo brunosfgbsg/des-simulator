@@ -3,6 +3,10 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.2.4 (2026-12-12)
+- Ajudante de expressões (ƒx) abre numa janela centrada, com a expressão em
+  cima e botão Concluído; já não estica o painel nem sai do ecrã
+
 ## v0.2.3 (2026-12-12)
 - Novas funções de estatística nas expressões (acumuladas desde o início ou
   o fim do warm-up): filas TMF (tempo médio), TXF (tempo máximo), NMF (número
