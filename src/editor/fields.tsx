@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ExprHelper, type Snippet } from './ExprHelper';
 import { ExprError, parseExpr } from '../model/expr';
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
@@ -44,8 +45,10 @@ export function TextInput({ value, onChange, placeholder }: { value: string; onC
   return <input type="text" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
 }
 
-/** Campo de expressão com verificação de sintaxe imediata. */
+/** Campo de expressão com verificação de sintaxe imediata e ajudante (botão ƒx). */
 export function ExprInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  const [helper, setHelper] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
   let error: string | null = null;
   if (value.trim()) {
     try {
@@ -54,17 +57,44 @@ export function ExprInput({ value, onChange, placeholder }: { value: string; onC
       error = e instanceof ExprError ? e.message : String(e);
     }
   }
+  const insert = (s: Snippet) => {
+    const el = ref.current;
+    const start = el?.selectionStart ?? value.length;
+    const end = el?.selectionEnd ?? value.length;
+    const next = value.slice(0, start) + s.text + value.slice(end);
+    onChange(next);
+    const pos = start + (s.cursor ?? s.text.length);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(pos, pos);
+    });
+  };
   return (
     <>
-      <input
-        type="text"
-        className={`expr ${error ? 'invalid' : ''}`}
-        value={value}
-        placeholder={placeholder}
-        spellCheck={false}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      <div className="expr-wrap">
+        <input
+          ref={ref}
+          type="text"
+          className={`expr ${error ? 'invalid' : ''}`}
+          value={value}
+          placeholder={placeholder}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button
+          type="button"
+          className={`fx-btn ${helper ? 'active' : ''}`}
+          title="Ajudante de expressões"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setHelper((h) => !h)}
+        >
+          ƒx
+        </button>
+      </div>
       {error && <span className="field-error">{error}</span>}
+      {helper && <ExprHelper onInsert={insert} />}
     </>
   );
 }

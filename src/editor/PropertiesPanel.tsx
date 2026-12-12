@@ -149,19 +149,43 @@ export function PropertiesPanel({ block, model, onChange, onDelete, onRemovePort
           <Field label="O que registar">
             <Select
               value={block.kind}
-              onChange={(kind) => set({ kind })}
+              onChange={(kind) => set({ kind, since: kind === 'interval' ? (block.since ?? 'createTime') : block.since })}
               options={[
-                { value: 'timeInSystem', label: 'Tempo no sistema (TNOW − createTime)' },
-                { value: 'count', label: 'Contagem de passagens' },
+                { value: 'interval', label: 'Intervalo: TNOW − instante guardado' },
+                { value: 'timeBetween', label: 'Tempo entre passagens (tempo de ciclo)' },
                 { value: 'expression', label: 'Valor de uma expressão' },
+                { value: 'count', label: 'Contagem de passagens' },
               ]}
             />
           </Field>
+          {block.kind === 'interval' && (
+            <Field label="Instante de referência" hint="Atributo ou variável com o instante de início. createTime dá o tempo no sistema.">
+              <Select
+                value={block.since ?? ''}
+                onChange={(since) => set({ since })}
+                options={[
+                  { value: '', label: '(escolha)' },
+                  { value: 'createTime', label: 'createTime (criação da entidade)' },
+                  ...model.attributes.map((a) => ({ value: a.name, label: `${a.name} (atributo)` })),
+                  ...model.variables.map((v) => ({ value: v.name, label: `${v.name} (variável)` })),
+                ]}
+              />
+            </Field>
+          )}
           {block.kind === 'expression' && (
             <Field label="Expressão">
               <ExprInput value={block.expression ?? ''} onChange={(expression) => set({ expression })} />
             </Field>
           )}
+          <p className="panel-desc">
+            {{
+              interval: 'Regista TNOW − instante de referência em cada passagem. Para marcar um início, use antes um bloco Atribuir com, por exemplo, inicio = TNOW.',
+              timeBetween: 'Regista o tempo desde a passagem anterior de uma entidade por este bloco.',
+              expression: 'Regista o valor da expressão em cada passagem.',
+              count: 'Conta as entidades que passam (total e por unidade de tempo).',
+            }[block.kind]}{' '}
+            O relatório mostra média, desvio padrão, mínimo, máximo e número de observações.
+          </p>
         </>
       )}
     </div>

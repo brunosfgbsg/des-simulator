@@ -27,7 +27,7 @@ classe BSF do VBA, mas montado automaticamente a partir dos blocos.
 | Esperar | `delay` | Atraso com duração aleatória | `duration` (distribuição) |
 | Atribuir | `assign` | Calcula variáveis globais e atributos da entidade | lista de `{ target, name, expression }` |
 | Decidir | `decide` | Escolhe o caminho por probabilidade ou por condição | `mode`, `branches`, `elsePort` |
-| Registar | `record` | Estatística do utilizador (tempo no sistema, contagem, expressão) | `statistic`, `kind`, `expression` |
+| Registar | `record` | Estatística de observação: intervalo desde um instante guardado, tempo entre passagens, valor de expressão, contagem | `statistic`, `kind` (`interval`, `timeBetween`, `expression`, `count`), `since`, `expression` |
 | Eliminar | `dispose` | Saída do sistema | nenhuma |
 
 Cada bloco que ocupa recursos (**Ocupar recurso**, ou **Processo** com ação de
@@ -40,7 +40,16 @@ segura o recurso durante vários passos.
 
 - Filas: comprimento médio, tempo médio de espera, máximo, número de entidades.
 - Recursos: utilização percentual (média de unidades ocupadas / capacidade).
-- Blocos Registar: média, desvio padrão, mínimo e máximo.
+- Blocos Registar: média, desvio padrão, mínimo, máximo e número de observações.
+  - `interval`: TNOW − valor de um atributo/variável (`since`). Com `createTime`
+    dá o tempo no sistema; com um atributo marcado antes (`inicio = TNOW` num
+    Atribuir) dá o tempo entre dois pontos do fluxograma.
+  - `timeBetween`: tempo entre passagens consecutivas (tempo de ciclo).
+- Blocos Registar usam a média aritmética das observações.
+- Estatísticas contínuas (`timeStatistics`): estado do sistema ao longo do
+  tempo, com média no tempo (cada valor pesa o tempo que durou, como o Av-len
+  do BSF), mínimo e máximo, ex.: `NQ(Fila_forno) + NR(forno)`. O comprimento
+  das filas e a utilização dos recursos usam o mesmo cálculo.
 - Com várias replicações: média entre replicações e intervalo de confiança
   (t de Student, nível em `settings.confidenceLevel`, 95% por omissão).
 - O warm-up (`settings.warmUp`) reinicia as estatísticas nesse instante.
@@ -72,6 +81,9 @@ equivalente às sementes separadas do VBA.
   (`+ - * / % ^`), comparações (`== != < <= > >=`, também `=` e `<>`), lógica
   (`and or not`), funções (`min max abs floor ceil round sqrt exp ln log10
   if(c,a,b)`), `TNOW` (tempo atual) e números aleatórios (`UNIF EXPO NORM TRIA`).
+- **Ajudante de expressões**: o botão ƒx ao lado de cada campo de expressão
+  mostra operadores (incluindo `<=`, `>=`, `and`, `or`, `not`), atributos,
+  variáveis, filas, recursos e funções, e insere-os onde está o cursor.
 - **Estado do sistema** nas decisões: `NQ(fila)` entidades à espera,
   `NR(recurso)` unidades ocupadas, `MR(recurso)` capacidade e
   `livres(recurso)` unidades livres. Ex.: `NQ(Fila_balcao) >= 5`.

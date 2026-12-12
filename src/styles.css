@@ -117,3 +117,22 @@ button.status { border: none; color: #fff; }
   .side.hidden { display: none; }
   .issues { max-height: 35%; }
 }
+
+/* Ajudante de expressões */
+.expr-wrap { display: flex; gap: 4px; }
+.expr-wrap input { flex: 1; }
+.fx-btn { flex: 0 0 auto; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 4px; padding: 0 8px; font-style: italic; font-weight: 600; color: #4b5563; }
+.fx-btn.active, .fx-btn:hover { background: #dbeafe; border-color: #93c5fd; color: #1d4ed8; }
+.expr-helper { border: 1px solid #bfdbfe; background: #f8fbff; border-radius: 6px; padding: 6px; margin-top: 4px; }
+.expr-tabs { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 6px; }
+.expr-tabs button { border: 1px solid #d1d5db; background: #fff; border-radius: 12px; padding: 2px 8px; font-size: 11px; }
+.expr-tabs button.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+.expr-items { display: flex; flex-wrap: wrap; gap: 4px; max-height: 140px; overflow-y: auto; }
+.expr-chip { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; border: 1px solid #c7d2fe; background: #eef2ff; color: #3730a3; border-radius: 4px; padding: 3px 6px; }
+.expr-chip:hover { background: #e0e7ff; }
+.expr-hint { font-size: 11px; color: #6b7280; margin-top: 6px; }
+@media (pointer: coarse) { .expr-chip { padding: 6px 9px; font-size: 14px; } .expr-tabs button { padding: 5px 10px; font-size: 13px; } }
+.expr-ops { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 3px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid #dbeafe; }
+.expr-op { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; font-weight: 600; border: 1px solid #d1d5db; background: #fff; border-radius: 4px; padding: 4px 0; }
+.expr-op:hover { background: #f3f4f6; }
+@media (pointer: coarse) { .expr-op { padding: 8px 0; font-size: 15px; } }

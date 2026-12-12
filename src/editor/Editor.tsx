@@ -18,6 +18,8 @@ import type { Block, BlockType, Model } from '../model/types';
 import { MODEL_FORMAT_VERSION } from '../model/types';
 import { validateModel } from '../model/validate';
 import { createBlock, emptyModel, uniqueId } from '../model/factory';
+import { migrateModel } from '../model/migrate';
+import { ModelContext } from './modelContext';
 import { BlockNode, type BlockNodeType } from './BlockNode';
 import { BLOCK_CATALOG, PALETTE_ORDER, summarizeBlock } from './blockCatalog';
 import { PropertiesPanel } from './PropertiesPanel';
@@ -212,7 +214,7 @@ function EditorInner() {
       const m = JSON.parse(await file.text()) as Model;
       if (m.formatVersion !== MODEL_FORMAT_VERSION || !Array.isArray(m.blocks) || !Array.isArray(m.connections))
         throw new Error('o ficheiro não é um modelo deste simulador');
-      loadModel(m, `Modelo "${m.name}" aberto.`);
+      loadModel(migrateModel(m), `Modelo "${m.name}" aberto.`);
     } catch (e) {
       setNotice(`Não foi possível abrir o ficheiro: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -298,6 +300,7 @@ function EditorInner() {
             </button>
           )}
         </main>
+        <ModelContext.Provider value={model}>
         <aside className={`side ${phone ? 'sheet' : ''} ${phone && !sheetOpen ? 'hidden' : ''}`}>
           {selectedBlock ? (
             <PropertiesPanel
@@ -312,6 +315,7 @@ function EditorInner() {
             <ModelPanel model={model} onChange={(m, key) => update(() => m, key)} />
           )}
         </aside>
+        </ModelContext.Provider>
       </div>
       {issues.length > 0 && issuesOpen && (
         <footer className="issues">

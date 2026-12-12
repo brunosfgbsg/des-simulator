@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Model } from '../model/types';
+import { migrateModel } from '../model/migrate';
 
 const STORAGE_KEY = 'des-simulator:model';
 const MAX_HISTORY = 100;
@@ -7,7 +8,7 @@ const MAX_HISTORY = 100;
 export function loadSavedModel(): Model | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Model) : null;
+    return raw ? migrateModel(JSON.parse(raw) as Model) : null;
   } catch {
     return null;
   }

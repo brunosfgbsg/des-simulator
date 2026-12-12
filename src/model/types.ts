@@ -216,12 +216,25 @@ export interface DecideBlock extends BlockBase {
   stream?: number;
 }
 
-/** Registar uma estatística definida pelo utilizador. */
+export type RecordKind = 'interval' | 'timeBetween' | 'count' | 'expression';
+
+/**
+ * Registar uma estatística de observação. Para todos os tipos o relatório dá
+ * média, desvio padrão, mínimo, máximo e número de observações (e, com várias
+ * replicações, o intervalo de confiança da média).
+ * - interval: TNOW − valor de um atributo/variável com um instante passado
+ *   (ex.: createTime → tempo no sistema; ou um atributo "inicio" marcado antes)
+ * - timeBetween: tempo entre passagens consecutivas de entidades (tempo de ciclo)
+ * - count: número de passagens
+ * - expression: valor de uma expressão no momento da passagem
+ */
 export interface RecordBlock extends BlockBase {
   type: 'record';
   statistic: string;
-  /** "timeInSystem" regista TNOW - createTime; "count" conta passagens. */
-  kind: 'timeInSystem' | 'count' | 'expression';
+  kind: RecordKind;
+  /** Para "interval": atributo ou variável com o instante de referência. */
+  since?: string;
+  /** Para "expression". */
   expression?: string;
 }
 
@@ -252,6 +265,16 @@ export interface Connection {
   to: string;
 }
 
+/**
+ * Estatística contínua no tempo: o valor da expressão é acompanhado durante a
+ * simulação e o relatório dá a média no tempo (cada valor pesa o tempo que durou, como o Av-len do BSF), o mínimo e o máximo
+ * (ex.: "NQ(Fila_forno) + NR(forno)" = pizas no sistema do forno).
+ */
+export interface TimeStatistic {
+  name: string;
+  expression: string;
+}
+
 export interface Model {
   formatVersion: typeof MODEL_FORMAT_VERSION;
   name: string;
@@ -260,6 +283,8 @@ export interface Model {
   resources: Resource[];
   variables: GlobalVariable[];
   attributes: AttributeDef[];
+  /** Estatísticas contínuas no tempo (opcional). */
+  timeStatistics?: TimeStatistic[];
   blocks: Block[];
   connections: Connection[];
 }

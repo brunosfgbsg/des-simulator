@@ -71,7 +71,7 @@ export function createBlock(type: BlockType, position: Position, model: Model): 
     case 'decide':
       return { ...base, type, mode: 'chance', branches: [{ port: 'p1', label: 'Sim', probability: 0.5 }], elsePort: 'senao' };
     case 'record':
-      return { ...base, type, statistic: name, kind: 'timeInSystem' };
+      return { ...base, type, statistic: name, kind: 'interval', since: 'createTime' };
     case 'dispose':
       return { ...base, type };
   }

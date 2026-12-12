@@ -44,6 +44,16 @@
       "initial": 0
     }
   ],
+  "timeStatistics": [
+    {
+      "name": "Pizas no forno e em espera",
+      "expression": "NR(forno) + NQ(Fila_forno)"
+    },
+    {
+      "name": "Estafetas ocupados",
+      "expression": "NR(estafeta)"
+    }
+  ],
   "blocks": [
     {
       "id": "cria_tel",
@@ -237,11 +247,22 @@
       "queueDiscipline": "FIFO"
     },
     {
+      "id": "ciclo_forno",
+      "type": "record",
+      "name": "Tempo entre pizas",
+      "position": {
+        "x": 1150,
+        "y": 130
+      },
+      "statistic": "Tempo entre pizas",
+      "kind": "timeBetween"
+    },
+    {
       "id": "decide_entrega",
       "type": "decide",
       "name": "Para entregar?",
       "position": {
-        "x": 1150,
+        "x": 1380,
         "y": 130
       },
       "mode": "condition",
@@ -259,7 +280,7 @@
       "type": "process",
       "name": "Viagem de ida",
       "position": {
-        "x": 1380,
+        "x": 1610,
         "y": 0
       },
       "action": "seizeDelay",
@@ -279,18 +300,19 @@
       "type": "record",
       "name": "Tempo até entrega",
       "position": {
-        "x": 1610,
+        "x": 1840,
         "y": 0
       },
       "statistic": "Tempo até entrega",
-      "kind": "timeInSystem"
+      "kind": "interval",
+      "since": "createTime"
     },
     {
       "id": "volta",
       "type": "process",
       "name": "Viagem de volta",
       "position": {
-        "x": 1840,
+        "x": 2070,
         "y": 0
       },
       "action": "delayRelease",
@@ -310,7 +332,7 @@
       "type": "dispose",
       "name": "Pedido entregue",
       "position": {
-        "x": 2070,
+        "x": 2300,
         "y": 0
       }
     },
@@ -319,18 +341,19 @@
       "type": "record",
       "name": "Tempo no sistema (balcão)",
       "position": {
-        "x": 1380,
+        "x": 1610,
         "y": 260
       },
       "statistic": "Tempo no sistema balcão",
-      "kind": "timeInSystem"
+      "kind": "interval",
+      "since": "createTime"
     },
     {
       "id": "sai_balcao",
       "type": "dispose",
       "name": "Levantado ao balcão",
       "position": {
-        "x": 1610,
+        "x": 1840,
         "y": 260
       }
     }
@@ -400,40 +423,46 @@
       "id": "c11",
       "from": "coze",
       "fromPort": "out",
-      "to": "decide_entrega"
+      "to": "ciclo_forno"
     },
     {
       "id": "c12",
+      "from": "ciclo_forno",
+      "fromPort": "out",
+      "to": "decide_entrega"
+    },
+    {
+      "id": "c13",
       "from": "decide_entrega",
       "fromPort": "sim",
       "to": "ida"
     },
     {
-      "id": "c13",
+      "id": "c14",
       "from": "ida",
       "fromPort": "out",
       "to": "regista"
     },
     {
-      "id": "c14",
+      "id": "c15",
       "from": "regista",
       "fromPort": "out",
       "to": "volta"
     },
     {
-      "id": "c15",
+      "id": "c16",
       "from": "volta",
       "fromPort": "out",
       "to": "sai_entregue"
     },
     {
-      "id": "c16",
+      "id": "c17",
       "from": "decide_entrega",
       "fromPort": "nao",
       "to": "regista_bal"
     },
     {
-      "id": "c17",
+      "id": "c18",
       "from": "regista_bal",
       "fromPort": "out",
       "to": "sai_balcao"

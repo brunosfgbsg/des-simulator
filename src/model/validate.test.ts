@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import pizzaria from './examples/pizzaria.json';
 import type { Model } from './types';
 import { validateDistribution, validateModel } from './validate';
+import { migrateModel } from './migrate';
 
 const base = () => structuredClone(pizzaria) as Model;
 
@@ -35,6 +36,24 @@ describe('modelo da pizaria', () => {
     const msgs = validateModel(m).map((i) => i.message);
     expect(msgs.some((t) => t.includes('a fila "Fila_grelha" não existe'))).toBe(true);
     expect(msgs.some((t) => t.includes('"x" não é uma variável'))).toBe(true);
+  });
+
+  it('valida o instante de referência do Registar e as estatísticas contínuas', () => {
+    const m = base();
+    const r = m.blocks.find((b) => b.id === 'regista');
+    if (r?.type === 'record') r.since = 'inicio';
+    m.timeStatistics = [{ name: 'X', expression: 'NR(grelha)' }];
+    const msgs = validateModel(m).map((i) => i.message);
+    expect(msgs.some((t) => t.includes('instante de referência'))).toBe(true);
+    expect(msgs.some((t) => t.includes('o recurso "grelha" não existe'))).toBe(true);
+  });
+
+  it('migra o tipo antigo timeInSystem', () => {
+    const m = base();
+    const r = m.blocks.find((b) => b.id === 'regista') as unknown as { kind: string; since?: string };
+    r.kind = 'timeInSystem';
+    delete r.since;
+    expect(validateModel(migrateModel(m))).toEqual([]);
   });
 
   it('deteta warm-up inválido', () => {

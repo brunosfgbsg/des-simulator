@@ -1,6 +1,6 @@
 import type { Model } from '../model/types';
 import { toIdentifier, uniqueId } from '../model/factory';
-import { Field, NumberInput, TextInput } from './fields';
+import { ExprInput, Field, NumberInput, TextInput } from './fields';
 
 interface Props {
   model: Model;
@@ -109,6 +109,33 @@ export function ModelPanel({ model, onChange }: Props) {
 
       {listEditor('variables', 'Variáveis globais', 'Partilhadas por todo o modelo.')}
       {listEditor('attributes', 'Atributos das entidades', 'Cada entidade tem a sua cópia. createTime e entityType existem sempre.')}
+
+      <fieldset>
+        <legend>Estatísticas contínuas no tempo</legend>
+        <p className="panel-desc">
+          Medem um estado do sistema ao longo do tempo (não valores de entidades) e dão a média no tempo, o mínimo e o máximo.
+          Ex.: <code>NQ(Fila_forno) + NR(forno)</code>. Se o valor for 0 durante 90 min e 10 durante 10 min, a média no
+          tempo é 1 (como o Av-len do BSF). O comprimento das filas e a utilização dos recursos já são calculados automaticamente.
+        </p>
+        {(model.timeStatistics ?? []).map((t, i, arr) => (
+          <div className="branch" key={i}>
+            <div className="assign-row">
+              <TextInput value={t.name} placeholder="nome" onChange={(name) => onChange({ ...model, timeStatistics: arr.map((x, j) => (j === i ? { ...x, name } : x)) }, `ts:${i}`)} />
+              <button className="icon-btn" title="Remover" onClick={() => onChange({ ...model, timeStatistics: arr.filter((_, j) => j !== i) })}>✕</button>
+            </div>
+            <ExprInput value={t.expression} placeholder="expressão" onChange={(expression) => onChange({ ...model, timeStatistics: arr.map((x, j) => (j === i ? { ...x, expression } : x)) }, `ts:${i}`)} />
+          </div>
+        ))}
+        <button
+          className="small-btn"
+          onClick={() => {
+            const arr = model.timeStatistics ?? [];
+            onChange({ ...model, timeStatistics: [...arr, { name: uniqueId('Estatística ', arr.map((x) => x.name)), expression: '' }] });
+          }}
+        >
+          + estatística contínua
+        </button>
+      </fieldset>
     </div>
   );
 }

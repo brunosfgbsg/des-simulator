@@ -220,10 +220,22 @@ export function validateModel(model: Model): ValidationIssue[] {
       }
       case 'record':
         if (!b.statistic.trim()) add(`${where}: falta o nome da estatística`, b.id);
+        if (b.kind === 'interval' && !(b.since === 'createTime' || (b.since && (attributes.has(b.since) || variables.has(b.since)))))
+          add(`${where}: escolha o atributo ou variável com o instante de referência`, b.id);
         if (b.kind === 'expression' && !b.expression?.trim()) add(`${where}: falta a expressão`, b.id);
         if (b.kind === 'expression') checkExpr(b.expression, where, b.id);
         break;
     }
+  }
+
+  // --- Estatísticas contínuas
+  const tsNames = new Set<string>();
+  for (const t of model.timeStatistics ?? []) {
+    if (!t.name.trim()) add('estatística contínua sem nome');
+    if (tsNames.has(t.name)) add(`estatística contínua repetida: "${t.name}"`);
+    tsNames.add(t.name);
+    if (!t.expression.trim()) add(`estatística contínua "${t.name}": falta a expressão`);
+    else checkExpr(t.expression, `estatística contínua "${t.name}"`, `ts:${t.name}`);
   }
 
   // --- Ligações
