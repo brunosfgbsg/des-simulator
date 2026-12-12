@@ -128,7 +128,7 @@ function ExprDialog({ value, onChange, placeholder, onClose }: { value: string; 
             type="text"
             className={`expr ${error ? 'invalid' : ''}`}
             value={value}
-            placeholder={placeholder ?? 'expressão'}
+            placeholder={placeholder}
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"

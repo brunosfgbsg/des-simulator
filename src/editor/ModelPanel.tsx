@@ -79,7 +79,7 @@ export function ModelPanel({ model, onChange, onSelectBlock }: Props) {
 
       <fieldset>
         <legend>Recursos</legend>
-        <p className="panel-desc">O identificador é gerado a partir do nome (sem espaços nem acentos) e é o que se usa nas expressões, ex.: <code>NRL(Forno)</code>. Ao mudar o nome, as expressões são atualizadas.</p>
+        <p className="panel-desc">O identificador é gerado a partir do nome (sem espaços nem acentos) e é o que se usa nas expressões, ex.: <code>NRL(Recurso_1)</code>. Ao mudar o nome, as expressões são atualizadas.</p>
         {model.resources.length > 0 && <div className="table-row res head"><span>Nome</span><span>Identificador</span><span>Capac.</span><span /></div>}
         {model.resources.map((r, i) => (
           <div className="table-row res" key={i}>
@@ -127,16 +127,16 @@ export function ModelPanel({ model, onChange, onSelectBlock }: Props) {
         <legend>Estatísticas contínuas no tempo</legend>
         <p className="panel-desc">
           Medem um estado do sistema ao longo do tempo (não valores de entidades) e dão a média no tempo, o mínimo e o máximo.
-          Ex.: <code>NEF(Fila_Cozer_piza) + NRO(forno)</code>. Se o valor for 0 durante 90 min e 10 durante 10 min, a média no
+          Ex.: <code>NEF(Fila_Processo_1) + NRO(Recurso_1)</code>. Se o valor for 0 durante 90 min e 10 durante 10 min, a média no
           tempo é 1 (como o Av-len do BSF). O comprimento das filas e a utilização dos recursos já são calculados automaticamente.
         </p>
         {(model.timeStatistics ?? []).map((t, i, arr) => (
           <div className="branch" key={i}>
             <div className="assign-row">
-              <TextInput value={t.name} placeholder="nome" onChange={(name) => onChange({ ...model, timeStatistics: arr.map((x, j) => (j === i ? { ...x, name } : x)) }, `ts:${i}`)} />
+              <TextInput value={t.name} onChange={(name) => onChange({ ...model, timeStatistics: arr.map((x, j) => (j === i ? { ...x, name } : x)) }, `ts:${i}`)} />
               <button className="icon-btn" title="Remover" onClick={() => onChange({ ...model, timeStatistics: arr.filter((_, j) => j !== i) })}>✕</button>
             </div>
-            <ExprInput value={t.expression} placeholder="expressão" onChange={(expression) => onChange({ ...model, timeStatistics: arr.map((x, j) => (j === i ? { ...x, expression } : x)) }, `ts:${i}`)} />
+            <ExprInput value={t.expression} onChange={(expression) => onChange({ ...model, timeStatistics: arr.map((x, j) => (j === i ? { ...x, expression } : x)) }, `ts:${i}`)} />
           </div>
         ))}
         <button

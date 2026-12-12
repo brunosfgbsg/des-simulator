@@ -78,7 +78,7 @@ export function DistributionEditor({ value, onChange }: { value: Distribution; o
         {d.type === 'weibull' && [num('shape', 'Forma'), num('scale', 'Escala')]}
       </div>
       {d.type === 'expression' && (
-        <Field label="Expressão" hint="Ex.: UNIF(2, 4) + 0.5 * entrega">
+        <Field label="Expressão" hint="Ex.: UNIF(2, 4) + 0.5 * NEF(Fila_Processo_1)">
           <ExprInput value={d.expr} onChange={(expr) => set({ expr })} />
         </Field>
       )}

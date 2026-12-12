@@ -136,10 +136,10 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
       {block.type === 'hold' && (
         <>
           <Field label="Deixar passar quando" hint="Condição lógica. Enquanto for verdadeira, as entidades passam uma de cada vez; caso contrário esperam na fila.">
-            <ExprInput value={block.condition} onChange={(condition) => set({ condition })} placeholder="ex.: NRL(Forno) >= 1" />
+            <ExprInput value={block.condition} onChange={(condition) => set({ condition })} />
           </Field>
-          <Field label="Entidades a libertar" hint="Quantas saem de cada vez que a condição é verdadeira (número ou expressão, ex.: NRL(Forno)). Se forem mais do que as que estão na fila, saem todas.">
-            <ExprInput value={block.releaseCount ?? '1'} onChange={(releaseCount) => set({ releaseCount })} placeholder="1" />
+          <Field label="Entidades a libertar" hint="Quantas saem de cada vez que a condição é verdadeira (número ou expressão, ex.: NRL(Recurso_1)). Se forem mais do que as que estão na fila, saem todas.">
+            <ExprInput value={block.releaseCount ?? '1'} onChange={(releaseCount) => set({ releaseCount })} />
           </Field>
           {queueFields(block)}
           <p className="panel-desc">
@@ -228,7 +228,7 @@ function AssignEditor({ block, model, onChange }: { block: { assignments: Assign
           />
           <Select value={r.name} onChange={(name) => upd(i, { name })} options={[{ value: '', label: '(escolha)' }, ...namesFor(r.target).map((n) => ({ value: n, label: n }))]} />
           <span>=</span>
-          <div className="grow"><ExprInput value={r.expression} onChange={(expression) => upd(i, { expression })} placeholder="expressão" /></div>
+          <div className="grow"><ExprInput value={r.expression} onChange={(expression) => upd(i, { expression })} /></div>
           <button className="icon-btn" title="Remover" onClick={() => onChange(rows.filter((_, j) => j !== i))}>✕</button>
         </div>
       ))}
@@ -271,7 +271,7 @@ function DecideEditor({ block, onChange, onRemovePort }: { block: DecideBlock; o
         {block.branches.map((b, i) => (
           <div className="branch" key={b.port}>
             <div className="assign-row">
-              <TextInput value={b.label} onChange={(label) => upd(i, { label })} placeholder="nome do ramo" />
+              <TextInput value={b.label} onChange={(label) => upd(i, { label })} />
               {block.mode === 'chance' && (
                 <NumberInput value={b.probability} onChange={(probability) => upd(i, { probability })} />
               )}
@@ -288,7 +288,7 @@ function DecideEditor({ block, onChange, onRemovePort }: { block: DecideBlock; o
               </button>
             </div>
             {block.mode === 'condition' && (
-              <ExprInput value={b.condition ?? ''} onChange={(condition) => upd(i, { condition })} placeholder="ex.: NEF(Fila_Cozer_piza) > 3 and entrega == 1" />
+              <ExprInput value={b.condition ?? ''} onChange={(condition) => upd(i, { condition })} />
             )}
           </div>
         ))}
