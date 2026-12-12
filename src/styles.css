@@ -332,3 +332,19 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 .flow-badge.res.full { color: #7f1d1d; border-color: #ef4444; background: #fecaca; }
 .expr-group { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #6b7280; margin: 4px 0 2px; }
 .expr-fn-help { font-size: 12px; color: #374151; margin: 2px 0 6px; }
+
+/* Ajudante de expressões em janela centrada (v0.2.4) */
+.expr-backdrop { z-index: 150; align-items: center; }
+.modal.expr-dialog { max-width: 640px; width: 100%; max-height: min(86vh, 760px); display: flex; flex-direction: column; overflow: hidden; padding-bottom: 10px; }
+.expr-dialog .panel-title { flex-shrink: 0; }
+.fx-title { font-style: italic; color: #1d4ed8; }
+.expr-done { margin-left: auto; padding: 6px 14px; }
+.expr-preview { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-shrink: 0; }
+.expr-preview input { flex: 1; font-size: 16px; padding: 8px 10px; }
+.expr-dialog-body { flex: 1; min-height: 0; overflow-y: auto; margin-top: 6px; -webkit-overflow-scrolling: touch; }
+.expr-dialog .expr-helper { margin-top: 0; border: none; background: transparent; padding: 0; }
+.expr-dialog .expr-items { max-height: none; }
+@media (max-width: 700px) {
+  .expr-backdrop { padding: 8px; padding-top: calc(8px + env(safe-area-inset-top)); }
+  .modal.expr-dialog { max-height: 92vh; }
+}

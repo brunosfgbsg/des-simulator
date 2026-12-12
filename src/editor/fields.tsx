@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ExprHelper, type Snippet } from './ExprHelper';
 import { ExprError, parseExpr } from '../model/expr';
@@ -45,35 +46,28 @@ export function TextInput({ value, onChange, placeholder }: { value: string; onC
   return <input type="text" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
 }
 
-/** Campo de expressão com verificação de sintaxe imediata e ajudante (botão ƒx). */
+function exprError(value: string): string | null {
+  if (!value.trim()) return null;
+  try {
+    parseExpr(value);
+    return null;
+  } catch (e) {
+    return e instanceof ExprError ? e.message : String(e);
+  }
+}
+
+/**
+ * Campo de expressão com verificação de sintaxe imediata. O botão ƒx abre o
+ * ajudante numa janela centrada no ecrã (não altera o tamanho do painel) que
+ * fecha com "Concluído".
+ */
 export function ExprInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   const [helper, setHelper] = useState(false);
-  const ref = useRef<HTMLInputElement>(null);
-  let error: string | null = null;
-  if (value.trim()) {
-    try {
-      parseExpr(value);
-    } catch (e) {
-      error = e instanceof ExprError ? e.message : String(e);
-    }
-  }
-  const insert = (s: Snippet) => {
-    const el = ref.current;
-    const start = el?.selectionStart ?? value.length;
-    const end = el?.selectionEnd ?? value.length;
-    const next = value.slice(0, start) + s.text + value.slice(end);
-    onChange(next);
-    const pos = start + (s.cursor ?? s.text.length);
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(pos, pos);
-    });
-  };
+  const error = exprError(value);
   return (
     <>
       <div className="expr-wrap">
         <input
-          ref={ref}
           type="text"
           className={`expr ${error ? 'invalid' : ''}`}
           value={value}
@@ -83,19 +77,75 @@ export function ExprInput({ value, onChange, placeholder }: { value: string; onC
           autoCorrect="off"
           onChange={(e) => onChange(e.target.value)}
         />
-        <button
-          type="button"
-          className={`fx-btn ${helper ? 'active' : ''}`}
-          title="Ajudante de expressões"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => setHelper((h) => !h)}
-        >
+        <button type="button" className={`fx-btn ${helper ? 'active' : ''}`} title="Ajudante de expressões" onClick={() => setHelper(true)}>
           ƒx
         </button>
       </div>
       {error && <span className="field-error">{error}</span>}
-      {helper && <ExprHelper onInsert={insert} />}
+      {helper && <ExprDialog value={value} onChange={onChange} placeholder={placeholder} onClose={() => setHelper(false)} />}
     </>
+  );
+}
+
+function ExprDialog({ value, onChange, placeholder, onClose }: { value: string; onChange: (v: string) => void; placeholder?: string; onClose: () => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  // Última posição do cursor no campo; os elementos são inseridos aí sem
+  // focar o campo (no iPad/iPhone isso abriria o teclado e mexeria no ecrã).
+  const sel = useRef<[number, number]>([value.length, value.length]);
+  const error = exprError(value);
+  const remember = () => {
+    const el = ref.current;
+    if (el) sel.current = [el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length];
+  };
+  const insert = (s: Snippet) => {
+    const [start, end] = sel.current;
+    const a = Math.min(start, value.length);
+    const b = Math.min(end, value.length);
+    const next = value.slice(0, a) + s.text + value.slice(b);
+    onChange(next);
+    const pos = a + (s.cursor ?? s.text.length);
+    sel.current = [pos, pos];
+    requestAnimationFrame(() => {
+      const el = ref.current;
+      if (el && document.activeElement === el) el.setSelectionRange(pos, pos);
+    });
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return createPortal(
+    <div className="modal-backdrop expr-backdrop" onClick={onClose}>
+      <div className="modal expr-dialog" role="dialog" aria-label="Ajudante de expressões" onClick={(e) => e.stopPropagation()}>
+        <div className="panel-title">
+          <span className="fx-title">ƒx</span> Construir expressão
+          <button className="primary-btn expr-done" onClick={onClose}>Concluído</button>
+        </div>
+        <div className="expr-preview">
+          <input
+            ref={ref}
+            type="text"
+            className={`expr ${error ? 'invalid' : ''}`}
+            value={value}
+            placeholder={placeholder ?? 'expressão'}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            onChange={(e) => { onChange(e.target.value); remember(); }}
+            onSelect={remember}
+            onKeyUp={remember}
+            onClick={remember}
+          />
+          <button type="button" className="icon-btn" title="Apagar tudo" onClick={() => { onChange(''); sel.current = [0, 0]; }}>⌫</button>
+        </div>
+        {error ? <span className="field-error">{error}</span> : <span className="field-hint">{value.trim() ? 'Expressão válida.' : 'Toque nos elementos abaixo para construir a expressão.'}</span>}
+        <div className="expr-dialog-body">
+          <ExprHelper onInsert={insert} />
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
