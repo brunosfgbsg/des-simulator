@@ -1,0 +1,508 @@
+{
+  "formatVersion": 1,
+  "name": "Pizaria",
+  "description": "Modelo de referência convertido do exercício VBA (grupo 1): pedidos por telefone, internet e balcão, forno com 3 lugares e estafetas para as entregas.",
+  "settings": {
+    "runLength": 100000,
+    "warmUp": 0,
+    "replications": 10,
+    "seed": 12345,
+    "confidenceLevel": 0.95,
+    "timeUnit": "min"
+  },
+  "resources": [
+    {
+      "id": "telefone",
+      "name": "Telefone",
+      "capacity": 1
+    },
+    {
+      "id": "balcao",
+      "name": "Balcão",
+      "capacity": 1
+    },
+    {
+      "id": "forno",
+      "name": "Forno",
+      "capacity": 3
+    },
+    {
+      "id": "estafeta",
+      "name": "Estafeta",
+      "capacity": 3
+    }
+  ],
+  "variables": [],
+  "attributes": [
+    {
+      "name": "entrega",
+      "initial": 0
+    }
+  ],
+  "blocks": [
+    {
+      "id": "cria_tel",
+      "type": "create",
+      "name": "Chegada telefone",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "entityType": "Pedido",
+      "interarrival": {
+        "type": "uniform",
+        "min": 1,
+        "max": 30,
+        "stream": 1
+      },
+      "firstArrival": 1
+    },
+    {
+      "id": "tipo_tel",
+      "type": "assign",
+      "name": "Marcar entrega",
+      "position": {
+        "x": 230,
+        "y": 0
+      },
+      "assignments": [
+        {
+          "target": "attribute",
+          "name": "entrega",
+          "expression": "1"
+        }
+      ]
+    },
+    {
+      "id": "ocupa_tel",
+      "type": "seize",
+      "name": "Ocupar telefone",
+      "position": {
+        "x": 460,
+        "y": 0
+      },
+      "resourceId": "telefone",
+      "quantity": 1,
+      "queueDiscipline": "FIFO"
+    },
+    {
+      "id": "chamada",
+      "type": "delay",
+      "name": "Atender chamada",
+      "position": {
+        "x": 690,
+        "y": 0
+      },
+      "duration": {
+        "type": "uniform",
+        "min": 1,
+        "max": 2,
+        "stream": 3
+      }
+    },
+    {
+      "id": "liberta_tel",
+      "type": "release",
+      "name": "Libertar telefone",
+      "position": {
+        "x": 920,
+        "y": 0
+      },
+      "resourceId": "telefone",
+      "quantity": 1
+    },
+    {
+      "id": "cria_net",
+      "type": "create",
+      "name": "Chegada internet",
+      "position": {
+        "x": 0,
+        "y": 130
+      },
+      "entityType": "Pedido",
+      "interarrival": {
+        "type": "uniform",
+        "min": 5,
+        "max": 120,
+        "stream": 2
+      },
+      "firstArrival": 2
+    },
+    {
+      "id": "tipo_net",
+      "type": "assign",
+      "name": "Marcar entrega",
+      "position": {
+        "x": 230,
+        "y": 130
+      },
+      "assignments": [
+        {
+          "target": "attribute",
+          "name": "entrega",
+          "expression": "1"
+        }
+      ]
+    },
+    {
+      "id": "cria_bal",
+      "type": "create",
+      "name": "Chegada balcão",
+      "position": {
+        "x": 0,
+        "y": 260
+      },
+      "entityType": "Pedido",
+      "interarrival": {
+        "type": "uniform",
+        "min": 1,
+        "max": 10,
+        "stream": 7
+      },
+      "firstArrival": 4
+    },
+    {
+      "id": "tipo_bal",
+      "type": "assign",
+      "name": "Sem entrega",
+      "position": {
+        "x": 230,
+        "y": 260
+      },
+      "assignments": [
+        {
+          "target": "attribute",
+          "name": "entrega",
+          "expression": "0"
+        }
+      ]
+    },
+    {
+      "id": "ocupa_bal",
+      "type": "seize",
+      "name": "Ocupar balcão",
+      "position": {
+        "x": 460,
+        "y": 260
+      },
+      "resourceId": "balcao",
+      "quantity": 1,
+      "queueDiscipline": "FIFO"
+    },
+    {
+      "id": "atend_bal",
+      "type": "delay",
+      "name": "Atender ao balcão",
+      "position": {
+        "x": 690,
+        "y": 260
+      },
+      "duration": {
+        "type": "uniform",
+        "min": 1,
+        "max": 3,
+        "stream": 8
+      }
+    },
+    {
+      "id": "liberta_bal",
+      "type": "release",
+      "name": "Libertar balcão",
+      "position": {
+        "x": 920,
+        "y": 260
+      },
+      "resourceId": "balcao",
+      "quantity": 1
+    },
+    {
+      "id": "ocupa_forno",
+      "type": "seize",
+      "name": "Ocupar lugar no forno",
+      "position": {
+        "x": 1150,
+        "y": 130
+      },
+      "resourceId": "forno",
+      "quantity": 1,
+      "queueDiscipline": "FIFO"
+    },
+    {
+      "id": "coze",
+      "type": "delay",
+      "name": "Cozer piza",
+      "position": {
+        "x": 1380,
+        "y": 130
+      },
+      "duration": {
+        "type": "uniform",
+        "min": 7,
+        "max": 12,
+        "stream": 4
+      }
+    },
+    {
+      "id": "liberta_forno",
+      "type": "release",
+      "name": "Libertar forno",
+      "position": {
+        "x": 1610,
+        "y": 130
+      },
+      "resourceId": "forno",
+      "quantity": 1
+    },
+    {
+      "id": "decide_entrega",
+      "type": "decide",
+      "name": "Para entregar?",
+      "position": {
+        "x": 1840,
+        "y": 130
+      },
+      "mode": "condition",
+      "branches": [
+        {
+          "port": "sim",
+          "label": "Sim",
+          "condition": "entrega == 1"
+        }
+      ],
+      "elsePort": "nao"
+    },
+    {
+      "id": "ocupa_est",
+      "type": "seize",
+      "name": "Ocupar estafeta",
+      "position": {
+        "x": 2070,
+        "y": 0
+      },
+      "resourceId": "estafeta",
+      "quantity": 1,
+      "queueDiscipline": "FIFO"
+    },
+    {
+      "id": "ida",
+      "type": "delay",
+      "name": "Viagem de ida",
+      "position": {
+        "x": 2300,
+        "y": 0
+      },
+      "duration": {
+        "type": "uniform",
+        "min": 5,
+        "max": 15,
+        "stream": 5
+      }
+    },
+    {
+      "id": "regista",
+      "type": "record",
+      "name": "Tempo até entrega",
+      "position": {
+        "x": 2530,
+        "y": 0
+      },
+      "statistic": "Tempo até entrega",
+      "kind": "timeInSystem"
+    },
+    {
+      "id": "volta",
+      "type": "delay",
+      "name": "Viagem de volta",
+      "position": {
+        "x": 2070,
+        "y": -130
+      },
+      "duration": {
+        "type": "uniform",
+        "min": 5,
+        "max": 15,
+        "stream": 6
+      }
+    },
+    {
+      "id": "liberta_est",
+      "type": "release",
+      "name": "Libertar estafeta",
+      "position": {
+        "x": 2300,
+        "y": -130
+      },
+      "resourceId": "estafeta",
+      "quantity": 1
+    },
+    {
+      "id": "sai_entregue",
+      "type": "dispose",
+      "name": "Pedido entregue",
+      "position": {
+        "x": 2530,
+        "y": -130
+      }
+    },
+    {
+      "id": "regista_bal",
+      "type": "record",
+      "name": "Tempo no sistema (balcão)",
+      "position": {
+        "x": 2070,
+        "y": 260
+      },
+      "statistic": "Tempo no sistema balcão",
+      "kind": "timeInSystem"
+    },
+    {
+      "id": "sai_balcao",
+      "type": "dispose",
+      "name": "Levantado ao balcão",
+      "position": {
+        "x": 2300,
+        "y": 260
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "c1",
+      "from": "cria_tel",
+      "fromPort": "out",
+      "to": "tipo_tel"
+    },
+    {
+      "id": "c2",
+      "from": "tipo_tel",
+      "fromPort": "out",
+      "to": "ocupa_tel"
+    },
+    {
+      "id": "c3",
+      "from": "ocupa_tel",
+      "fromPort": "out",
+      "to": "chamada"
+    },
+    {
+      "id": "c4",
+      "from": "chamada",
+      "fromPort": "out",
+      "to": "liberta_tel"
+    },
+    {
+      "id": "c5",
+      "from": "liberta_tel",
+      "fromPort": "out",
+      "to": "ocupa_forno"
+    },
+    {
+      "id": "c6",
+      "from": "cria_net",
+      "fromPort": "out",
+      "to": "tipo_net"
+    },
+    {
+      "id": "c7",
+      "from": "tipo_net",
+      "fromPort": "out",
+      "to": "ocupa_forno"
+    },
+    {
+      "id": "c8",
+      "from": "cria_bal",
+      "fromPort": "out",
+      "to": "tipo_bal"
+    },
+    {
+      "id": "c9",
+      "from": "tipo_bal",
+      "fromPort": "out",
+      "to": "ocupa_bal"
+    },
+    {
+      "id": "c10",
+      "from": "ocupa_bal",
+      "fromPort": "out",
+      "to": "atend_bal"
+    },
+    {
+      "id": "c11",
+      "from": "atend_bal",
+      "fromPort": "out",
+      "to": "liberta_bal"
+    },
+    {
+      "id": "c12",
+      "from": "liberta_bal",
+      "fromPort": "out",
+      "to": "ocupa_forno"
+    },
+    {
+      "id": "c13",
+      "from": "ocupa_forno",
+      "fromPort": "out",
+      "to": "coze"
+    },
+    {
+      "id": "c14",
+      "from": "coze",
+      "fromPort": "out",
+      "to": "liberta_forno"
+    },
+    {
+      "id": "c15",
+      "from": "liberta_forno",
+      "fromPort": "out",
+      "to": "decide_entrega"
+    },
+    {
+      "id": "c16",
+      "from": "decide_entrega",
+      "fromPort": "sim",
+      "to": "ocupa_est"
+    },
+    {
+      "id": "c17",
+      "from": "ocupa_est",
+      "fromPort": "out",
+      "to": "ida"
+    },
+    {
+      "id": "c18",
+      "from": "ida",
+      "fromPort": "out",
+      "to": "regista"
+    },
+    {
+      "id": "c19",
+      "from": "regista",
+      "fromPort": "out",
+      "to": "volta"
+    },
+    {
+      "id": "c20",
+      "from": "volta",
+      "fromPort": "out",
+      "to": "liberta_est"
+    },
+    {
+      "id": "c21",
+      "from": "liberta_est",
+      "fromPort": "out",
+      "to": "sai_entregue"
+    },
+    {
+      "id": "c22",
+      "from": "decide_entrega",
+      "fromPort": "nao",
+      "to": "regista_bal"
+    },
+    {
+      "id": "c23",
+      "from": "regista_bal",
+      "fromPort": "out",
+      "to": "sai_balcao"
+    }
+  ]
+}

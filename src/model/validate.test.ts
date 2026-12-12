@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import pizzaria from './examples/pizzaria.json';
+import type { Model } from './types';
+import { validateDistribution, validateModel } from './validate';
+
+const base = () => structuredClone(pizzaria) as Model;
+
+describe('modelo da pizaria', () => {
+  it('é válido', () => {
+    expect(validateModel(base())).toEqual([]);
+  });
+
+  it('deteta uma saída por ligar', () => {
+    const m = base();
+    m.connections = m.connections.filter((c) => c.from !== 'coze');
+    const msgs = validateModel(m).map((i) => i.message);
+    expect(msgs.some((t) => t.includes('"Cozer piza": a saída "out" não está ligada'))).toBe(true);
+    expect(msgs.some((t) => t.includes('não é alcançável'))).toBe(true);
+  });
+
+  it('deteta recurso inexistente e atributo por declarar', () => {
+    const m = base();
+    m.attributes = [];
+    const seize = m.blocks.find((b) => b.id === 'ocupa_forno');
+    if (seize?.type === 'seize') seize.resourceId = 'grelhador';
+    const msgs = validateModel(m).map((i) => i.message);
+    expect(msgs.some((t) => t.includes('recurso "grelhador" não existe'))).toBe(true);
+    expect(msgs.some((t) => t.includes('atributo "entrega" não está declarado'))).toBe(true);
+  });
+
+  it('deteta warm-up inválido', () => {
+    const m = base();
+    m.settings.warmUp = m.settings.runLength;
+    expect(validateModel(m).some((i) => i.message.includes('warm-up'))).toBe(true);
+  });
+});
+
+describe('distribuições', () => {
+  it('aceita parâmetros válidos', () => {
+    expect(validateDistribution({ type: 'triangular', min: 1, mode: 2, max: 5 })).toEqual([]);
+    expect(validateDistribution({ type: 'discrete', values: [{ value: 1, prob: 0.3 }, { value: 2, prob: 0.7 }] })).toEqual([]);
+  });
+  it('rejeita parâmetros inválidos', () => {
+    expect(validateDistribution({ type: 'uniform', min: 5, max: 1 })).toHaveLength(1);
+    expect(validateDistribution({ type: 'exponential', mean: 0 })).toHaveLength(1);
+    expect(validateDistribution({ type: 'discrete', values: [{ value: 1, prob: 0.5 }] })).toHaveLength(1);
+  });
+});
