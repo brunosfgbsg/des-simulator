@@ -146,9 +146,12 @@ button.status { border: none; color: #fff; }
 
 /* App instalada no iPad: deixa espaço para a barra de estado e para os
    botões de janela do iPadOS (canto superior esquerdo). */
-@media (display-mode: standalone) and (pointer: coarse) and (min-width: 701px) {
-  .app { padding-top: max(env(safe-area-inset-top), 0px); }
-  .topbar { padding-left: max(76px, env(safe-area-inset-left)); min-height: 44px; }
+/* iPad (ecrã tátil largo): reserva sempre espaço no topo para a barra de estado
+   e à esquerda para os botões de janela do iPadOS, quer na app do ecrã
+   principal quer no Safari, mesmo que o iPadOS não indique a margem segura. */
+@media (pointer: coarse) and (min-width: 701px) {
+  .app { padding-top: max(env(safe-area-inset-top), 24px); }
+  .topbar { padding-left: max(84px, calc(env(safe-area-inset-left) + 12px)); min-height: 46px; }
 }
 /* Resultados da simulação */
 .modal.results { max-width: 980px; max-height: 92%; }
