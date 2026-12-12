@@ -403,7 +403,7 @@ function EditorInner() {
             panOnDrag={!selectMode}
             selectionMode={SelectionMode.Partial}
           >
-            <Background variant={snap ? BackgroundVariant.Lines : BackgroundVariant.Dots} gap={snap ? 20 : 20} color={snap ? '#eef0f3' : undefined} />
+            <Background variant={snap ? BackgroundVariant.Lines : BackgroundVariant.Dots} gap={20} lineWidth={0.5} color={snap ? '#f1f2f5' : '#e5e7eb'} />
             <Controls showInteractive={false} />
             {!phone && <MiniMap pannable zoomable />}
           </ReactFlow>
