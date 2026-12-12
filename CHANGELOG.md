@@ -3,6 +3,10 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.2.8 (2026-12-12)
+- iPhone: a paleta de blocos volta a deslizar (ao alto para os lados, deitado
+  para cima e para baixo); arrastar um bloco é o gesto na outra direção
+
 ## v0.2.7 (2026-12-12)
 - iPhone ao alto: janelas em ecrã quase inteiro e sempre dentro do ecrã;
   barra de cima numa só linha
