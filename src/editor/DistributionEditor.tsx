@@ -1,6 +1,7 @@
 import type { Distribution, DistributionType } from '../model/types';
 import { validateDistribution } from '../model/validate';
 import { ExprInput, Field, NumberInput, Select } from './fields';
+import { useModel } from './modelContext';
 
 const LABELS: Record<DistributionType, string> = {
   constant: 'Constante',
@@ -48,6 +49,7 @@ function approxMean(d: Distribution): number {
 }
 
 export function DistributionEditor({ value, onChange }: { value: Distribution; onChange: (d: Distribution) => void }) {
+  const showStreams = useModel().settings.showStreams ?? false;
   const d = value;
   const set = (patch: Record<string, unknown>) => onChange({ ...d, ...patch } as Distribution);
   const num = (key: string, label: string, integer = false) => (
@@ -93,9 +95,11 @@ export function DistributionEditor({ value, onChange }: { value: Distribution; o
           <button className="small-btn" onClick={() => set({ values: [...d.values, { value: 0, prob: 0 }] })}>+ valor</button>
         </div>
       )}
-      <Field label="Fluxo aleatório" hint="Opcional. Fluxos diferentes são independentes.">
-        <NumberInput value={d.stream} onChange={(v) => set({ stream: v })} integer />
-      </Field>
+      {showStreams && (
+        <Field label="Fluxo aleatório" hint="Opcional. Use 1, 2, 3… um número diferente por distribuição. Vazio = automático.">
+          <NumberInput value={d.stream} onChange={(v) => set({ stream: v })} integer />
+        </Field>
+      )}
       {errors.map((e) => <div key={e} className="field-error">{e}</div>)}
     </div>
   );

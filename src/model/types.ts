@@ -83,6 +83,11 @@ export interface SimulationSettings {
   confidenceLevel: number;
   /** Apenas um rótulo para os relatórios: "min", "h", "s", ... */
   timeUnit: string;
+  /**
+   * Opção avançada: mostra o campo "fluxo aleatório" nas distribuições.
+   * Mesmo escondido, os fluxos já definidos continuam a ser usados.
+   */
+  showStreams?: boolean;
 }
 
 // ---------------------------------------------------------------------------

@@ -81,6 +81,10 @@ export function ModelPanel({ model, onChange, onSelectBlock }: Props) {
           <Field label="Nível de confiança"><NumberInput value={s.confidenceLevel} onChange={(confidenceLevel) => setSettings({ confidenceLevel })} /></Field>
           <Field label="Semente"><NumberInput value={s.seed} onChange={(seed) => setSettings({ seed })} integer /></Field>
         </div>
+        <label className="inline-check" title="Mostra o campo &quot;Fluxo aleatório&quot; nas distribuições, para controlar as sequências de números aleatórios (como as sementes do VBA).">
+          <input type="checkbox" checked={s.showStreams ?? false} onChange={(e) => setSettings({ showStreams: e.target.checked })} />
+          Avançado: mostrar fluxos aleatórios nas distribuições
+        </label>
       </fieldset>
 
       <fieldset>

@@ -3,6 +3,10 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.1.7 (2026-12-12)
+- "Fluxo aleatório" escondido nas distribuições; pode ser ativado nas
+  definições do modelo (Avançado: mostrar fluxos aleatórios)
+
 ## v0.1.6 (2026-12-12)
 - Funções de estado com siglas em português: NEF (Número de Entidades na
   Fila), NRO (Número de Recursos Ocupados), NRL (Número de Recursos Livres),
