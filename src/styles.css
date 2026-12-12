@@ -150,3 +150,21 @@ button.status { border: none; color: #fff; }
   .app { padding-top: max(env(safe-area-inset-top), 0px); }
   .topbar { padding-left: max(76px, env(safe-area-inset-left)); min-height: 44px; }
 }
+/* Resultados da simulação */
+.modal.results { max-width: 980px; max-height: 92%; }
+.results-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.progress { position: relative; height: 26px; background: #e5e7eb; border-radius: 6px; overflow: hidden; margin: 10px 0; }
+.progress-bar { position: absolute; inset: 0 auto 0 0; background: #60a5fa; transition: width 0.2s; }
+.progress span { position: relative; display: block; text-align: center; line-height: 26px; font-size: 13px; }
+.results-section h3 { font-size: 14px; margin: 14px 0 4px; }
+.table-scroll { overflow-x: auto; }
+.results-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.results-table th { text-align: left; font-weight: 600; color: #374151; border-bottom: 2px solid #e5e7eb; padding: 4px 8px; white-space: nowrap; }
+.results-table td { border-bottom: 1px solid #f3f4f6; padding: 4px 8px; white-space: nowrap; }
+.results-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.results-table td.strong { font-weight: 600; }
+.inline-check { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.inline-check input { width: auto; }
+.field-error.big { font-size: 14px; }
+.run-btn { background: #059669 !important; border-color: #047857 !important; }
+.run-btn:disabled { background: #374151 !important; }

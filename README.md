@@ -10,7 +10,7 @@ modelos ficam guardados localmente, com exportação e importação em JSON.
 |---|---|---|
 | 1 | Fundações: formato JSON do modelo, catálogo de blocos, modelo da pizaria, projeto base | feito |
 | 2 | Editor gráfico: paleta, ligações, painel de propriedades, validação, guardar/abrir | feito |
-| 3 | Motor de simulação (planeamento de acontecimentos), replicações, warm-up, IC 95% | a seguir |
+| 3 | Motor de simulação (planeamento de acontecimentos), replicações, warm-up, IC 95% | feito ([docs/motor.md](docs/motor.md)) |
 | 4 | Correr a partir do editor, relatório de resultados, versão de demonstração | |
 | 5 | (opcional) Motor alternativo em Python via Pyodide | |
 | futuro | Versão com blocos de planeamento de acontecimentos (planear acontecimento, inserir/remover da fila), útil para ensino | ideia |
