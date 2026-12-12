@@ -3,6 +3,11 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.3.4 (2026-12-12)
+- Bloco Reter: novo parâmetro "Entidades a libertar" (número ou expressão,
+  por omissão 1). Quando a condição é verdadeira saem até esse número de
+  entidades de uma vez, por ordem da fila; se a fila tiver menos, saem todas
+
 ## v0.3.3 (2026-12-12)
 - Botão Verificar fluxo em amarelo torrado suave
 

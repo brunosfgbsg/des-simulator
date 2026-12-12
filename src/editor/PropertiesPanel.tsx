@@ -138,10 +138,13 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
           <Field label="Deixar passar quando" hint="Condição lógica. Enquanto for verdadeira, as entidades passam uma de cada vez; caso contrário esperam na fila.">
             <ExprInput value={block.condition} onChange={(condition) => set({ condition })} placeholder="ex.: NRL(Forno) >= 1" />
           </Field>
+          <Field label="Entidades a libertar" hint="Quantas saem de cada vez que a condição é verdadeira (número ou expressão, ex.: NRL(Forno)). Se forem mais do que as que estão na fila, saem todas.">
+            <ExprInput value={block.releaseCount ?? '1'} onChange={(releaseCount) => set({ releaseCount })} placeholder="1" />
+          </Field>
           {queueFields(block)}
           <p className="panel-desc">
             A condição é testada quando a entidade chega e de novo sempre que algo muda no sistema (outra entidade chega ou sai, um
-            recurso é libertado, uma variável muda...). Usa os atributos da primeira entidade da fila.
+            recurso é libertado, uma variável muda...). Usa os atributos da primeira entidade da fila. Com 1 entidade a libertar, a condição volta a ser testada antes de cada uma; com N, saem até N de uma vez, por ordem da fila.
           </p>
         </>
       )}

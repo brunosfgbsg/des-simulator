@@ -235,3 +235,22 @@ describe('funções estatísticas nas expressões', () => {
     expect(r.records['TMF(Fila)'].mean).toBeGreaterThan(0);
   });
 });
+
+describe('bloco Reter com várias entidades a libertar', () => {
+  it('liberta N de uma vez, mesmo que a condição deixe de ser verdadeira', () => {
+    // Depois de passar, cada entidade fecha o portão; com N = 4 saem 4.
+    const m = gate([{ name: 'Aberto', expression: '0' }]);
+    (m.blocks.find((b) => b.id === 'h') as { releaseCount?: string }).releaseCount = '4';
+    const r = runReplication(m, 1);
+    expect(r.records.Espera.n).toBe(4);
+    expect(r.queues.Fila_Portao.length.final).toBe(6);
+  });
+  it('se N for maior que a fila, saem todas as da fila', () => {
+    const m = gate([{ name: 'Aberto', expression: '0' }]);
+    (m.blocks.find((b) => b.id === 'h') as { releaseCount?: string }).releaseCount = '50';
+    const r = runReplication(m, 1);
+    // Em t = 5,5 estão 6 na fila e saem todas; as seguintes encontram o portão fechado.
+    expect(r.records.Espera.n).toBe(6);
+    expect(r.queues.Fila_Portao.length.final).toBe(4);
+  });
+});

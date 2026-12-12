@@ -229,6 +229,8 @@ export function validateModel(model: Model): ValidationIssue[] {
       case 'hold':
         if (!b.condition.trim()) add(`${where}: falta a condição para deixar passar`, b.id);
         else checkExpr(b.condition, where, b.id);
+        if (b.releaseCount !== undefined && !b.releaseCount.trim()) add(`${where}: falta o número de entidades a libertar`, b.id);
+        else checkExpr(b.releaseCount, `${where}, entidades a libertar`, b.id);
         if (b.queueDiscipline === 'lowestAttribute' || b.queueDiscipline === 'highestAttribute') {
           if (!b.priorityAttribute || !attributes.has(b.priorityAttribute))
             add(`${where}: a disciplina por atributo exige um atributo declarado`, b.id);

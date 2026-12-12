@@ -181,6 +181,11 @@ export interface HoldBlock extends BlockBase, QueueProps {
   type: 'hold';
   /** Expressão lógica, ex.: "NRL(Forno) >= 2" ou "Aberto == 1". */
   condition: string;
+  /**
+   * Quantas entidades sair de cada vez que a condição é verdadeira (expressão,
+   * por omissão "1"). Se for maior que a fila, saem todas as da fila.
+   */
+  releaseCount?: string;
 }
 
 /** Libertar recurso: devolve unidades e serve a próxima entidade em espera. */

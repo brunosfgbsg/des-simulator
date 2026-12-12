@@ -16,7 +16,7 @@ export const BLOCK_CATALOG: Record<BlockType, BlockInfo> = {
   delay: { label: 'Esperar', color: '#7c3aed', icon: '⏱', description: 'Atraso com duração aleatória' },
   assign: { label: 'Atribuir', color: '#0891b2', icon: '=', description: 'Calcula variáveis globais ou atributos' },
   decide: { label: 'Decidir', color: '#db2777', icon: '◇', description: 'Escolhe o caminho por probabilidade ou condição' },
-  hold: { label: 'Reter', color: '#0d9488', icon: '✋', description: 'Retém as entidades numa fila até uma condição ser verdadeira; depois passam uma a uma' },
+  hold: { label: 'Reter', color: '#0d9488', icon: '✋', description: 'Retém as entidades numa fila até uma condição ser verdadeira; depois liberta o número de entidades indicado' },
   record: { label: 'Registar', color: '#4b5563', icon: '✎', description: 'Regista uma estatística definida pelo utilizador' },
   dispose: { label: 'Eliminar', color: '#dc2626', icon: '■', description: 'Saída das entidades do sistema' },
 };
@@ -64,7 +64,7 @@ export function summarizeBlock(b: Block, resourceName: (id: string) => string): 
       return b.mode === 'chance'
         ? b.branches.map((br) => `${br.label} ${pct(br.probability ?? 0)}`).join(' · ') + ` · senão ${pct(elseProbability(b))}`
         : `por condição (${b.branches.length + 1} saídas)`;
-    case 'hold': return b.condition ? `até ${b.condition}` : '(sem condição)';
+    case 'hold': return (b.condition ? `até ${b.condition}` : '(sem condição)') + (b.releaseCount && b.releaseCount.trim() !== '1' ? ` · liberta ${b.releaseCount}` : '');
     case 'record': return b.statistic;
     case 'dispose': return '';
   }

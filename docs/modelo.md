@@ -27,7 +27,7 @@ classe BSF do VBA, mas montado automaticamente a partir dos blocos.
 | Esperar | `delay` | Atraso com duração aleatória | `duration` (distribuição) |
 | Atribuir | `assign` | Calcula variáveis globais e atributos da entidade | lista de `{ target, name, expression }` |
 | Decidir | `decide` | Escolhe o caminho por probabilidade ou por condição | `mode`, `branches`, `elsePort` |
-| Reter | `hold` | Retém as entidades numa fila própria até a condição ser verdadeira; depois passam uma de cada vez (a condição é testada antes de cada uma, e de novo após cada acontecimento) | `condition`, `queueName`, `queueDiscipline` |
+| Reter | `hold` | Retém as entidades numa fila própria até a condição ser verdadeira (testada à chegada e após cada acontecimento); nessa altura liberta até `releaseCount` entidades de uma vez (expressão, por omissão 1; limitado ao tamanho da fila) | `condition`, `releaseCount`, `queueName`, `queueDiscipline` |
 | Registar | `record` | Estatística de observação: intervalo desde um instante guardado, tempo entre passagens, valor de expressão, contagem | `statistic`, `kind` (`interval`, `timeBetween`, `expression`, `count`), `since`, `expression` |
 | Eliminar | `dispose` | Saída do sistema | nenhuma |
 

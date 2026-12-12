@@ -443,7 +443,7 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
   const tryHold = (entity: Entity, b: HoldBlock): boolean => {
     const q = queues.get(b.id)!;
     if (q.items.length === 0) {
-      const ok = !!evaluate(b.condition, entity);
+      const ok = !!evaluate(b.condition, entity) && Math.floor(evaluate(b.releaseCount?.trim() || '1', entity)) >= 1;
       if (ok) {
         q.entered++;
         q.wait.add(0);
@@ -471,9 +471,20 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
         const q = queues.get(b.id)!;
         const head = q.items[0];
         if (!head || !evaluate(b.condition, head.entity)) continue;
-        if (T) tr(head.entity, 'leaveQueue', b.id, `condição verdadeira: sai da fila ${q.name} após esperar ${fmt(tnow - head.enterTime)}`, { details: [explainCondition(b.condition, head.entity, true)] });
-        q.shift(tnow);
-        ready.push({ entity: head.entity, blockId: b.id, phase: 1 });
+        // Quantas libertar: o valor pedido, limitado ao tamanho da fila.
+        const want = Math.floor(evaluate(b.releaseCount?.trim() || '1', head.entity));
+        const n = Math.min(q.items.length, want);
+        if (!(n >= 1)) continue;
+        const inQueue = q.items.length;
+        for (let i = 0; i < n; i++) {
+          const w = q.shift(tnow);
+          if (T) {
+            const details = [explainCondition(b.condition, head.entity, true)];
+            if (want !== 1) details.push(`liberta ${n} de uma vez (pedidas ${want}, estavam ${inQueue} na fila); esta é a ${i + 1}.ª`);
+            tr(w.entity, 'leaveQueue', b.id, `condição verdadeira: sai da fila ${q.name} após esperar ${fmt(tnow - w.enterTime)}`, { details });
+          }
+          ready.push({ entity: w.entity, blockId: b.id, phase: 1 });
+        }
         drainReady();
         released = true;
         break;

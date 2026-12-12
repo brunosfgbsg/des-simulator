@@ -95,7 +95,7 @@ export function createBlock(type: BlockType, position: Position, model: Model): 
     case 'decide':
       return { ...base, type, mode: 'chance', branches: [{ port: 'p1', label: 'Sim', probability: 0.5 }], elsePort: 'senao' };
     case 'hold':
-      return { ...base, type, condition: '', queueName: queueName(), queueDiscipline: 'FIFO' };
+      return { ...base, type, condition: '', releaseCount: '1', queueName: queueName(), queueDiscipline: 'FIFO' };
     case 'record':
       return { ...base, type, statistic: name, kind: 'interval', since: 'createTime' };
     case 'dispose':

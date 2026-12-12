@@ -41,7 +41,7 @@ export function mapExprs(m: Model, fn: (e: string) => string): Model {
         case 'delay': return { ...b, duration: dist(b.duration) };
         case 'assign': return { ...b, assignments: b.assignments.map((a) => ({ ...a, expression: fn(a.expression) })) };
         case 'decide': return { ...b, branches: b.branches.map((br) => (br.condition === undefined ? br : { ...br, condition: fn(br.condition) })) };
-        case 'hold': return { ...b, condition: fn(b.condition) };
+        case 'hold': return { ...b, condition: fn(b.condition), ...(b.releaseCount === undefined ? {} : { releaseCount: fn(b.releaseCount) }) };
         case 'record': return b.expression === undefined ? b : { ...b, expression: fn(b.expression) };
         default: return b;
       }
