@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ExprError, collectRefs, evalExpr, parseExpr, type EvalContext } from './expr';
+import { ExprError, collectRefs, evalExpr, parseExpr, renameLegacyFunctions, type EvalContext } from './expr';
 
 const ctx: EvalContext = {
   value: (n) => ({ x: 2, y: 3, TNOW: 10, createTime: 4 })[n] ?? NaN,
@@ -25,12 +25,16 @@ describe('expressões', () => {
     expect(ev('if(x < y, 10, 20)')).toBe(10);
   });
   it('funções de estado', () => {
-    expect(ev('NQ(Fila_forno)')).toBe(4);
-    expect(ev('livres(forno)')).toBe(1);
-    expect(ev('NR(forno) < MR(forno)')).toBe(1);
+    expect(ev('NEF(Fila_forno)')).toBe(4);
+    expect(ev('NRL(forno)')).toBe(1);
+    expect(ev('NRO(forno) < CR(forno)')).toBe(1);
+  });
+  it('aceita os nomes antigos e converte-os', () => {
+    expect(ev('NQ(Fila_forno) + livres(forno) + NR(forno) + MR(forno)')).toBe(4 + 1 + 2 + 3);
+    expect(renameLegacyFunctions('NQ(F) > 2 and livres( r ) < MR(r) + NR (r) + NRX(1)')).toBe('NEF(F) > 2 and NRL( r ) < CR(r) + NRO (r) + NRX(1)');
   });
   it('referências', () => {
-    const r = collectRefs(parseExpr('NQ(Fila_forno) > x + livres(forno)'));
+    const r = collectRefs(parseExpr('NEF(Fila_forno) > x + NRL(forno)'));
     expect([...r.names]).toEqual(['x']);
     expect([...r.queues]).toEqual(['Fila_forno']);
     expect([...r.resources]).toEqual(['forno']);
@@ -38,7 +42,7 @@ describe('expressões', () => {
   it('erros', () => {
     expect(() => parseExpr('1 +')).toThrow(ExprError);
     expect(() => parseExpr('foo(1)')).toThrow(/função desconhecida/);
-    expect(() => parseExpr('NQ(1)')).toThrow(/fila/);
+    expect(() => parseExpr('NEF(1)')).toThrow(/fila/);
     expect(() => parseExpr('x $ 2')).toThrow(/carácter/);
   });
 });

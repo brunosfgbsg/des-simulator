@@ -47,11 +47,11 @@
   "timeStatistics": [
     {
       "name": "Pizas no forno e em espera",
-      "expression": "NR(forno) + NQ(Fila_Cozer_piza)"
+      "expression": "NRO(forno) + NEF(Fila_Cozer_piza)"
     },
     {
       "name": "Estafetas ocupados",
-      "expression": "NR(estafeta)"
+      "expression": "NRO(estafeta)"
     }
   ],
   "blocks": [
@@ -192,7 +192,7 @@
         {
           "port": "sim",
           "label": "Sim",
-          "condition": "NQ(Fila_Atender_ao_balcao) >= 5"
+          "condition": "NEF(Fila_Atender_ao_balcao) >= 5"
         }
       ],
       "elsePort": "nao"

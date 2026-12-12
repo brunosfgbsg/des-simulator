@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { blockQueueName } from '../model/validate';
+import { STATE_FUNCTIONS } from '../model/expr';
 import { useModel } from './modelContext';
 
 export interface Snippet {
@@ -43,7 +44,8 @@ const RANDOM: Snippet[] = [
   fn('TRIA', 'mín, moda, máx', 'número aleatório triangular'),
 ];
 
-type Tab = 'entidade' | 'variaveis' | 'filas' | 'recursos' | 'funcoes';
+type Tab = 'estado' | 'entidade' | 'variaveis' | 'funcoes';
+type StateFn = (typeof STATE_FUNCTIONS)[number];
 
 /**
  * Ajudante de expressões: lista tudo o que pode ser usado numa expressão
@@ -52,11 +54,13 @@ type Tab = 'entidade' | 'variaveis' | 'filas' | 'recursos' | 'funcoes';
  */
 export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
   const model = useModel();
-  const [tab, setTab] = useState<Tab>('entidade');
+  const [tab, setTab] = useState<Tab>('estado');
+  const [stateFn, setStateFn] = useState<StateFn | null>(null);
   const [hint, setHint] = useState<string>('Toque num elemento para o inserir na expressão.');
 
   const queues = model.blocks.map(blockQueueName).filter((q): q is string => !!q);
   const groups: Record<Tab, { title: string; items: Snippet[]; empty: string }> = {
+    estado: { title: 'Estado do sistema', items: [], empty: '' },
     entidade: {
       title: 'Atributos',
       items: [
@@ -73,20 +77,6 @@ export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
         { text: 'TNOW', help: 'tempo atual da simulação' },
       ],
       empty: '',
-    },
-    filas: {
-      title: 'Filas',
-      items: queues.map((q) => ({ text: `NQ(${q})`, help: `número de entidades à espera na fila ${q}` })),
-      empty: 'Ainda não há filas. Elas aparecem quando um bloco ocupa um recurso.',
-    },
-    recursos: {
-      title: 'Recursos',
-      items: model.resources.flatMap((r) => [
-        { text: `NR(${r.id})`, help: `unidades ocupadas de ${r.name}` },
-        { text: `livres(${r.id})`, help: `unidades livres de ${r.name}` },
-        { text: `MR(${r.id})`, help: `capacidade de ${r.name} (${r.capacity})` },
-      ]),
-      empty: 'Ainda não há recursos. Crie-os no painel do modelo.',
     },
     funcoes: { title: 'Funções', items: [...FUNCTIONS, ...RANDOM], empty: '' },
   };
@@ -106,8 +96,43 @@ export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
           <button key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)}>{groups[t].title}</button>
         ))}
       </div>
+      {tab === 'estado' && (
+        <div className="expr-state">
+          <div className="expr-step">1. Escolha a função</div>
+          <div className="expr-fns">
+            {STATE_FUNCTIONS.map((f) => (
+              <button
+                key={f.name}
+                className={`expr-fn ${stateFn?.name === f.name ? 'active' : ''}`}
+                onClick={() => { setStateFn(f); setHint(`${f.name}: ${f.title}, ${f.help}.`); }}
+              >
+                <span className="sigla">{f.name}</span>
+                <span className="fn-title">{f.title}</span>
+              </button>
+            ))}
+          </div>
+          {stateFn && (
+            <>
+              <div className="expr-step">2. Escolha {stateFn.arg === 'queue' ? 'a fila' : 'o recurso'}</div>
+              <div className="expr-items">
+                {(stateFn.arg === 'queue' ? queues.map((q) => ({ id: q, label: q })) : model.resources.map((r) => ({ id: r.id, label: `${r.name} (${r.id})` }))).map((p) => (
+                  <button
+                    key={p.id}
+                    className="expr-chip"
+                    onClick={() => { onInsert({ text: `${stateFn.name}(${p.id})`, help: '' }); setHint(`${stateFn.name}(${p.id}): ${stateFn.title.toLowerCase()} ${p.label}.`); }}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+                {stateFn.arg === 'queue' && queues.length === 0 && <span className="panel-desc">Ainda não há filas. Aparecem quando um bloco ocupa um recurso.</span>}
+                {stateFn.arg === 'resource' && model.resources.length === 0 && <span className="panel-desc">Ainda não há recursos. Crie-os no painel do modelo.</span>}
+              </div>
+            </>
+          )}
+        </div>
+      )}
       <div className="expr-items">
-        {g.items.length === 0 && <span className="panel-desc">{g.empty}</span>}
+        {tab !== 'estado' && g.items.length === 0 && <span className="panel-desc">{g.empty}</span>}
         {g.items.map((s) => (
           <button
             key={s.label ?? s.text}

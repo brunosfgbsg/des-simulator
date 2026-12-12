@@ -3,6 +3,13 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.1.6 (2026-12-12)
+- Funções de estado com siglas em português: NEF (Número de Entidades na
+  Fila), NRO (Número de Recursos Ocupados), NRL (Número de Recursos Livres),
+  CR (Capacidade do Recurso). Os nomes antigos são convertidos sozinhos.
+- Ajudante de expressões modular: separador "Estado do sistema" onde se
+  escolhe primeiro a função e depois a fila ou o recurso
+
 ## v0.1.5 (2026-12-12)
 - iPad (app instalada): barra superior desce para baixo da faixa translúcida
   do iPadOS

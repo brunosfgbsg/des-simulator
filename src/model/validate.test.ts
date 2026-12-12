@@ -32,7 +32,7 @@ describe('modelo da pizaria', () => {
   it('deteta referências inválidas em expressões', () => {
     const m = base();
     const d = m.blocks.find((b) => b.id === 'fila_cheia');
-    if (d?.type === 'decide') d.branches[0].condition = 'NQ(Fila_grelha) > x';
+    if (d?.type === 'decide') d.branches[0].condition = 'NEF(Fila_grelha) > x';
     const msgs = validateModel(m).map((i) => i.message);
     expect(msgs.some((t) => t.includes('a fila "Fila_grelha" não existe'))).toBe(true);
     expect(msgs.some((t) => t.includes('"x" não é uma variável'))).toBe(true);
@@ -42,7 +42,7 @@ describe('modelo da pizaria', () => {
     const m = base();
     const r = m.blocks.find((b) => b.id === 'regista');
     if (r?.type === 'record') r.since = 'inicio';
-    m.timeStatistics = [{ name: 'X', expression: 'NR(grelha)' }];
+    m.timeStatistics = [{ name: 'X', expression: 'NRO(grelha)' }];
     const msgs = validateModel(m).map((i) => i.message);
     expect(msgs.some((t) => t.includes('instante de referência'))).toBe(true);
     expect(msgs.some((t) => t.includes('o recurso "grelha" não existe'))).toBe(true);

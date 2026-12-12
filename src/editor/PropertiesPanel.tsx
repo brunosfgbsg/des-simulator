@@ -44,7 +44,7 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
       <div className="field">
         <span className="field-label">Nome da fila</span>
         <code className="queue-name">{b.queueName}</code>
-        <span className="field-hint">Automático, a partir do nome do bloco. Use em expressões: NQ({b.queueName})</span>
+        <span className="field-hint">Automático, a partir do nome do bloco. Use em expressões: NEF({b.queueName})</span>
       </div>
       <Field label="Disciplina">
         <Select value={b.queueDiscipline} onChange={(queueDiscipline) => set({ queueDiscipline } as Partial<Block>)} options={DISCIPLINES} />
@@ -272,7 +272,7 @@ function DecideEditor({ block, onChange, onRemovePort }: { block: DecideBlock; o
               </button>
             </div>
             {block.mode === 'condition' && (
-              <ExprInput value={b.condition ?? ''} onChange={(condition) => upd(i, { condition })} placeholder="ex.: NQ(Fila_Cozer_piza) > 3 and entrega == 1" />
+              <ExprInput value={b.condition ?? ''} onChange={(condition) => upd(i, { condition })} placeholder="ex.: NEF(Fila_Cozer_piza) > 3 and entrega == 1" />
             )}
           </div>
         ))}
@@ -295,8 +295,8 @@ function DecideEditor({ block, onChange, onRemovePort }: { block: DecideBlock; o
       </fieldset>
       {block.mode === 'condition' && (
         <p className="panel-desc">
-          Funções de estado: <code>NQ(fila)</code> entidades na fila, <code>NR(recurso)</code> unidades ocupadas,{' '}
-          <code>MR(recurso)</code> capacidade, <code>livres(recurso)</code>. Também: atributos, variáveis, <code>TNOW</code>,{' '}
+          Funções de estado (use o botão ƒx): <code>NEF(fila)</code> número de entidades na fila,{' '}
+          <code>NRO(recurso)</code> recursos ocupados, <code>NRL(recurso)</code> recursos livres, <code>CR(recurso)</code> capacidade. Também: atributos, variáveis, <code>TNOW</code>,{' '}
           <code>and</code>, <code>or</code>, <code>not</code>.
         </p>
       )}

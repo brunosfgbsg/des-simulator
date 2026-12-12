@@ -24,12 +24,12 @@ function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Substitui NQ(antigo) por NQ(novo) numa expressão. */
+/** Substitui NEF(antigo) por NEF(novo) numa expressão (aceita também o nome antigo NQ). */
 export function renameQueueInExpr(expr: string, from: string, to: string): string {
-  return expr.replace(new RegExp(`(\\bNQ\\s*\\(\\s*)${escapeRe(from)}(\\s*\\))`, 'g'), `$1${to}$2`);
+  return expr.replace(new RegExp(`(\\b(?:NEF|NQ)\\s*\\(\\s*)${escapeRe(from)}(\\s*\\))`, 'g'), `$1${to}$2`);
 }
 
-function mapExprs(m: Model, fn: (e: string) => string): Model {
+export function mapExprs(m: Model, fn: (e: string) => string): Model {
   const dist = <T extends { type: string }>(d: T): T => (d.type === 'expression' ? { ...d, expr: fn((d as unknown as { expr: string }).expr) } : d);
   return {
     ...m,
@@ -50,7 +50,7 @@ function mapExprs(m: Model, fn: (e: string) => string): Model {
 
 /**
  * Garante que cada fila tem o nome derivado do seu bloco e atualiza as
- * expressões que usavam o nome antigo (NQ(...)). Devolve o mesmo objeto se
+ * expressões que usavam o nome antigo (NEF(...)). Devolve o mesmo objeto se
  * nada mudou.
  */
 export function syncQueueNames(m: Model): Model {

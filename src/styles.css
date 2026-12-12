@@ -247,3 +247,11 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
   .brand { display: none; }
   button.model-name { max-width: 28vw; font-size: 12px; }
 }
+.expr-step { font-size: 11px; font-weight: 600; color: #374151; margin: 4px 0; }
+.expr-fns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; margin-bottom: 6px; }
+.expr-fn { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; border: 1px solid #c7d2fe; background: #fff; border-radius: 6px; padding: 4px 8px; text-align: left; }
+.expr-fn .sigla { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; color: #3730a3; font-size: 14px; }
+.expr-fn .fn-title { font-size: 11px; color: #4b5563; }
+.expr-fn.active { background: #4f46e5; border-color: #4f46e5; }
+.expr-fn.active .sigla, .expr-fn.active .fn-title { color: #fff; }
+@media (pointer: coarse) { .expr-fn { padding: 8px 10px; } .expr-fn .sigla { font-size: 16px; } .expr-fn .fn-title { font-size: 12px; } }

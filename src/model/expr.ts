@@ -9,10 +9,11 @@
  *   comparações        == != < <= > >=   ("=" e "<>" também são aceites)
  *   lógica             and or not        ("&&", "||", "!" também são aceites)
  *   funções            min max abs floor ceil round sqrt exp ln log10 if(c, a, b)
- *   estado do sistema  NQ(fila)       entidades à espera na fila
- *                      NR(recurso)    unidades ocupadas do recurso
- *                      MR(recurso)    capacidade do recurso
- *                      livres(recurso) unidades livres (MR - NR)
+ *   estado do sistema  NEF(fila)      Número de Entidades na Fila
+ *                      NRO(recurso)   Número de Recursos Ocupados
+ *                      NRL(recurso)   Número de Recursos Livres
+ *                      CR(recurso)    Capacidade do Recurso
+ *   (os nomes antigos NQ, NR, livres e MR continuam a ser aceites)
  *   aleatórias         UNIF(a,b) EXPO(m) NORM(m,dp) TRIA(a,m,b)
  *
  * Valores lógicos são números: verdadeiro = 1, falso = 0.
@@ -52,15 +53,31 @@ export const FUNCTIONS: Record<string, FnSpec> = {
   ln: { min: 1, max: 1, arg: 'expr' },
   log10: { min: 1, max: 1, arg: 'expr' },
   if: { min: 3, max: 3, arg: 'expr' },
-  NQ: { min: 1, max: 1, arg: 'queue' },
-  NR: { min: 1, max: 1, arg: 'resource' },
-  MR: { min: 1, max: 1, arg: 'resource' },
-  livres: { min: 1, max: 1, arg: 'resource' },
+  NEF: { min: 1, max: 1, arg: 'queue' },
+  NRO: { min: 1, max: 1, arg: 'resource' },
+  NRL: { min: 1, max: 1, arg: 'resource' },
+  CR: { min: 1, max: 1, arg: 'resource' },
   UNIF: { min: 2, max: 2, arg: 'expr' },
   EXPO: { min: 1, max: 1, arg: 'expr' },
   NORM: { min: 2, max: 2, arg: 'expr' },
   TRIA: { min: 3, max: 3, arg: 'expr' },
 };
+
+/** Nomes antigos (em inglês) ainda aceites, convertidos para os atuais. */
+export const FUNCTION_ALIASES: Record<string, string> = { NQ: 'NEF', NR: 'NRO', livres: 'NRL', MR: 'CR' };
+
+/** Funções de estado do sistema, para o ajudante de expressões. */
+export const STATE_FUNCTIONS = [
+  { name: 'NEF', arg: 'queue', title: 'Número de Entidades na Fila', help: 'quantas entidades estão à espera na fila' },
+  { name: 'NRO', arg: 'resource', title: 'Número de Recursos Ocupados', help: 'unidades do recurso ocupadas neste instante' },
+  { name: 'NRL', arg: 'resource', title: 'Número de Recursos Livres', help: 'unidades do recurso livres neste instante' },
+  { name: 'CR', arg: 'resource', title: 'Capacidade do Recurso', help: 'número total de unidades do recurso' },
+] as const;
+
+/** Converte os nomes antigos das funções de estado numa expressão (NQ( → NEF( ...). */
+export function renameLegacyFunctions(src: string): string {
+  return src.replace(/\b(NQ|NR|livres|MR)(\s*\()/g, (_, f: string, par: string) => FUNCTION_ALIASES[f] + par);
+}
 
 // ---------------------------------------------------------------------------
 // Análise léxica
@@ -210,13 +227,14 @@ export function parseExpr(src: string): Expr {
           }
         }
         expectOp(')');
-        const spec = FUNCTIONS[t.v];
+        const fnName = FUNCTION_ALIASES[t.v] ?? t.v;
+        const spec = FUNCTIONS[fnName];
         if (!spec) throw new ExprError(`função desconhecida "${t.v}"`, t.pos);
         if (args.length < spec.min || args.length > spec.max)
           throw new ExprError(`"${t.v}" recebe ${spec.min === spec.max ? spec.min : `${spec.min} ou mais`} argumento(s)`, t.pos);
         if (spec.arg !== 'expr' && args.some((a) => a.k !== 'id'))
-          throw new ExprError(`"${t.v}" recebe o nome de ${spec.arg === 'queue' ? 'uma fila' : 'um recurso'}`, t.pos);
-        return { k: 'call', fn: t.v, args };
+          throw new ExprError(`"${fnName}" recebe o nome de ${spec.arg === 'queue' ? 'uma fila' : 'um recurso'}`, t.pos);
+        return { k: 'call', fn: fnName, args };
       }
       return { k: 'id', name: t.v };
     }
@@ -315,10 +333,10 @@ export function evalExpr(e: Expr, ctx: EvalContext): number {
     case 'call': {
       const name = (i: number) => (e.args[i] as { name: string }).name;
       switch (e.fn) {
-        case 'NQ': return ctx.nq(name(0));
-        case 'NR': return ctx.nr(name(0));
-        case 'MR': return ctx.mr(name(0));
-        case 'livres': return ctx.mr(name(0)) - ctx.nr(name(0));
+        case 'NEF': return ctx.nq(name(0));
+        case 'NRO': return ctx.nr(name(0));
+        case 'CR': return ctx.mr(name(0));
+        case 'NRL': return ctx.mr(name(0)) - ctx.nr(name(0));
         case 'if': return evalExpr(e.args[0], ctx) ? evalExpr(e.args[1], ctx) : evalExpr(e.args[2], ctx);
       }
       const v = e.args.map((a) => evalExpr(a, ctx));

@@ -1,14 +1,17 @@
 import type { Model } from './types';
-import { syncQueueNames } from './queues';
+import { renameLegacyFunctions } from './expr';
+import { mapExprs, syncQueueNames } from './queues';
 
 /** Atualiza modelos gravados com versões anteriores do editor. */
 export function migrateModel(m: Model): Model {
-  return syncQueueNames({
+  const withKinds: Model = {
     ...m,
     blocks: m.blocks.map((b) => {
       const kind = (b as { kind?: string }).kind;
       if (b.type === 'record' && kind === 'timeInSystem') return { ...b, kind: 'interval', since: 'createTime' };
       return b;
     }),
-  });
+  };
+  // Funções de estado com nomes em português: NQ → NEF, NR → NRO, livres → NRL, MR → CR.
+  return syncQueueNames(mapExprs(withKinds, renameLegacyFunctions));
 }
