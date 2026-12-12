@@ -1,11 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { registerSW } from 'virtual:pwa-register';
+import { initServiceWorker } from './updates';
 import App from './App';
 import './styles.css';
 
 // Regista o service worker para a app funcionar offline.
-registerSW({ immediate: true });
+initServiceWorker();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

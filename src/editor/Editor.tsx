@@ -26,6 +26,7 @@ import { PropertiesPanel } from './PropertiesPanel';
 import { ModelPanel } from './ModelPanel';
 import { loadSavedModel, useModelHistory } from './useModelHistory';
 import { useMediaQuery } from './useMediaQuery';
+import { SettingsDialog } from './SettingsDialog';
 
 const nodeTypes = { block: BlockNode };
 const DRAG_MIME = 'application/des-block';
@@ -47,6 +48,7 @@ function EditorInner() {
   const phone = useMediaQuery('(max-width: 700px)');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [issuesOpen, setIssuesOpen] = useState(!phone);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // --- Nós: o modelo é a fonte de verdade; o estado local guarda medidas e seleção.
   const [nodes, setNodes] = useState<BlockNodeType[]>([]);
@@ -233,6 +235,8 @@ function EditorInner() {
           <span className="sep" />
           <button onClick={undo} disabled={!canUndo} title="Desfazer (Ctrl+Z)">↶</button>
           <button onClick={redo} disabled={!canRedo} title="Refazer (Ctrl+Y)">↷</button>
+          <span className="sep" />
+          <button onClick={() => setSettingsOpen(true)} title="Definições e atualizações">⚙<span className="lbl"> Definições</span></button>
         </div>
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ''; }} />
         <button className={issues.length ? 'status bad' : 'status ok'} onClick={() => setIssuesOpen((o) => !o)} title="Mostrar ou esconder a lista de problemas">
@@ -244,6 +248,7 @@ function EditorInner() {
           </button>
         )}
       </header>
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {notice && (
         <div className="notice" onClick={() => setNotice(null)}>{notice} <span className="dismiss">✕</span></div>
       )}

@@ -1,0 +1,44 @@
+import { useState } from 'react';
+import { APP_VERSION, checkForUpdates } from '../updates';
+
+/** Menu de definições: versão instalada e procura de atualizações. */
+export function SettingsDialog({ onClose }: { onClose: () => void }) {
+  const [state, setState] = useState<'idle' | 'checking' | 'done'>('idle');
+  const [msg, setMsg] = useState('');
+
+  const check = async () => {
+    setState('checking');
+    setMsg('A procurar atualizações…');
+    const r = await checkForUpdates();
+    setState('done');
+    if (r.status === 'offline') setMsg('Sem ligação à internet. A app continua a funcionar offline; tente mais tarde.');
+    else if (r.status === 'latest') setMsg(`Já tem a versão mais recente (v${r.latest}).`);
+    else setMsg(`A instalar a versão v${r.latest}… A app vai recarregar. O seu modelo fica guardado.`);
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Definições">
+        <div className="panel-title">
+          Definições
+          <button className="icon-btn close" onClick={onClose} title="Fechar">✕</button>
+        </div>
+        <fieldset>
+          <legend>Atualizações</legend>
+          <p>Versão instalada: <strong>v{APP_VERSION}</strong></p>
+          <button className="primary-btn" onClick={check} disabled={state === 'checking'}>
+            Procurar atualizações
+          </button>
+          {msg && <p className="panel-desc">{msg}</p>}
+        </fieldset>
+        <fieldset>
+          <legend>Sobre</legend>
+          <p className="panel-desc">
+            DES Simulator: simulação de eventos discretos com editor gráfico de blocos. Funciona offline; os modelos ficam
+            guardados neste dispositivo. Use Exportar para guardar uma cópia em ficheiro.
+          </p>
+        </fieldset>
+      </div>
+    </div>
+  );
+}
