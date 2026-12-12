@@ -36,6 +36,8 @@ export function usePaletteDrag(opts: {
     touch: boolean;
     timer?: ReturnType<typeof setTimeout>;
     cancelled: boolean;
+    /** Eixo em que a paleta desliza: um toque nesse eixo é deslizar, não arrastar. */
+    scrollAxis: 'x' | 'y';
   } | null>(null);
 
   const finish = useCallback(() => {
@@ -51,9 +53,16 @@ export function usePaletteDrag(opts: {
       if (!s || e.pointerId !== s.pointerId) return;
       const dx = e.clientX - s.x0;
       const dy = e.clientY - s.y0;
+      if (s.cancelled) return;
       if (!s.dragging) {
         if (Math.hypot(dx, dy) < MOVE_THRESHOLD) return;
         if (s.timer) clearTimeout(s.timer);
+        if (s.touch) {
+          // Movimento ao longo da paleta: deixa o iOS deslizá-la.
+          const along = s.scrollAxis === 'x' ? Math.abs(dx) : Math.abs(dy);
+          const across = s.scrollAxis === 'x' ? Math.abs(dy) : Math.abs(dx);
+          if (along >= across) { s.cancelled = true; return; }
+        }
         s.dragging = true;
       }
       setGhost({ type: s.type, x: e.clientX, y: e.clientY, overCanvas: optsRef.current.isOverCanvas(e.clientX, e.clientY) });
@@ -95,10 +104,12 @@ export function usePaletteDrag(opts: {
     const touch = e.pointerType !== 'mouse';
     // Liberta a captura implícita do toque para recebermos os movimentos na janela.
     if (touch && (e.target as Element).hasPointerCapture?.(e.pointerId)) (e.target as Element).releasePointerCapture(e.pointerId);
-    const s = { type, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, dragging: false, touch, cancelled: false } as NonNullable<typeof st.current>;
+    const pal = (e.currentTarget as HTMLElement).parentElement;
+    const scrollAxis: 'x' | 'y' = pal && pal.clientWidth > pal.clientHeight ? 'x' : 'y';
+    const s = { type, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, dragging: false, touch, cancelled: false, scrollAxis } as NonNullable<typeof st.current>;
     if (touch) {
       s.timer = setTimeout(() => {
-        if (st.current !== s) return;
+        if (st.current !== s || s.cancelled) return;
         s.dragging = true;
         navigator.vibrate?.(10);
         setGhost({ type, x: s.x0, y: s.y0, overCanvas: false });
