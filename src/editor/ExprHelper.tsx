@@ -23,6 +23,9 @@ const OPERATORS: Snippet[] = [
   { text: 'not ', label: 'not', help: 'negação' },
 ];
 
+/** Teclado numérico, para não ter de abrir o teclado do iPad/iPhone. */
+const DIGITS: Snippet[] = [...'1234567890'.split('').map((d) => ({ text: d, label: d, help: `algarismo ${d}` })), { text: '.', label: '.', help: 'ponto decimal' }];
+
 const FUNCTIONS: Snippet[] = [
   fn('if', 'condição, valor se sim, valor se não', 'escolhe um valor conforme a condição'),
   fn('min', 'a, b, …', 'menor dos valores'),
@@ -89,6 +92,13 @@ export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
 
   return (
     <div className="expr-helper" onMouseDown={(e) => e.preventDefault() /* mantém o foco no campo */}>
+      <div className="expr-digits">
+        {DIGITS.map((s) => (
+          <button key={s.label} className="expr-op expr-digit" title={s.help} onClick={() => { onInsert(s); setHint(`${s.label}: ${s.help}`); }}>
+            {s.label}
+          </button>
+        ))}
+      </div>
       <div className="expr-ops">
         {OPERATORS.map((s) => (
           <button key={s.label} className="expr-op" title={s.help} onClick={() => { onInsert(s); setHint(`${s.label}: ${s.help}`); }}>

@@ -120,3 +120,4 @@ html[data-theme='dark'] .flow-badge.res { color: #a7f3d0; background: linear-gra
 html[data-theme='dark'] .flow-badge.res.full { color: #fecaca; background: #7f1d1d; }
 html[data-theme='dark'] .expr-group, html[data-theme='dark'] .expr-fn-help { color: #9ca3af; }
 html[data-theme='dark'] .fx-title { color: #93c5fd; }
+html[data-theme='dark'] .expr-digit { background: #273244; }
