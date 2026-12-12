@@ -27,6 +27,7 @@ import { ModelPanel } from './ModelPanel';
 import { loadSavedModel, useModelHistory } from './useModelHistory';
 import { useMediaQuery } from './useMediaQuery';
 import { SettingsDialog } from './SettingsDialog';
+import { SimulationPanel } from '../run/SimulationPanel';
 
 const nodeTypes = { block: BlockNode };
 const DRAG_MIME = 'application/des-block';
@@ -49,6 +50,7 @@ function EditorInner() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [issuesOpen, setIssuesOpen] = useState(!phone);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [runModel, setRunModel] = useState<Model | null>(null);
 
   // --- Nós: o modelo é a fonte de verdade; o estado local guarda medidas e seleção.
   const [nodes, setNodes] = useState<BlockNodeType[]>([]);
@@ -236,6 +238,15 @@ function EditorInner() {
           <button onClick={undo} disabled={!canUndo} title="Desfazer (Ctrl+Z)">↶</button>
           <button onClick={redo} disabled={!canRedo} title="Refazer (Ctrl+Y)">↷</button>
           <span className="sep" />
+          <button
+            className="run-btn"
+            onClick={() => setRunModel(structuredClone(model))}
+            disabled={issues.length > 0}
+            title={issues.length ? 'Corrija os problemas do modelo para poder simular' : 'Correr a simulação'}
+          >
+            ▶<span className="lbl"> Simular</span>
+          </button>
+          <span className="sep" />
           <button onClick={() => setSettingsOpen(true)} title="Definições e atualizações">⚙<span className="lbl"> Definições</span></button>
         </div>
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ''; }} />
@@ -249,6 +260,7 @@ function EditorInner() {
         )}
       </header>
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {runModel && <SimulationPanel model={runModel} onClose={() => setRunModel(null)} />}
       {notice && (
         <div className="notice" onClick={() => setNotice(null)}>{notice} <span className="dismiss">✕</span></div>
       )}
