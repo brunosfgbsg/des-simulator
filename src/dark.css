@@ -102,3 +102,15 @@ html[data-theme='dark'] .expr-fn .fn-title { color: #9ca3af; }
 html[data-theme='dark'] .expr-fn.active { background: #4f46e5; border-color: #4f46e5; }
 html[data-theme='dark'] .expr-fn.active .sigla, html[data-theme='dark'] .expr-fn.active .fn-title { color: #fff; }
 html[data-theme='dark'] .stale-warning { background: #422006; border-color: #a16207; color: #fde68a; }
+html[data-theme='dark'] .flow-panel { background: #111827; color: #e5e7eb; border-top-color: #3b82f6; }
+html[data-theme='dark'] .flow-controls { background: #172036; border-color: #1f2937; }
+html[data-theme='dark'] .flow-controls button, html[data-theme='dark'] .flow-view button { background: #1f2937; color: #e5e7eb; border-color: #374151; }
+html[data-theme='dark'] .flow-controls .flow-play, html[data-theme='dark'] .flow-view button.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+html[data-theme='dark'] .flow-clock, html[data-theme='dark'] .flow-txt ul { color: #9ca3af; }
+html[data-theme='dark'] .flow-entities, html[data-theme='dark'] .flow-row { border-color: #1f2937; }
+html[data-theme='dark'] .flow-ent.active { background: #1e3a8a; }
+html[data-theme='dark'] .flow-row.current { background: #3b3410; }
+html[data-theme='dark'] .flow-log-head, html[data-theme='dark'] .flow-who { color: #93c5fd; }
+html[data-theme='dark'] .flow-error { background: #2a1015; color: #fca5a5; border-color: #7f1d1d; }
+html[data-theme='dark'] .flow-note { background: #2a2210; color: #fcd34d; }
+html[data-theme='dark'] .flow-dot { border-color: #111827; }

@@ -135,3 +135,75 @@ describe('motor', () => {
     expect(row(rep, 'Filas de espera', qBalcao, 'Comprimento (média no tempo)').observedMax).toBeLessThanOrEqual(5);
   });
 });
+
+/** Portão: entidades chegam de 1 em 1 (t = 0..9) e ficam retidas até um "abridor" pôr Aberto = 1 em t = 5. */
+function gate(afterHold: { name: string; expression: string }[] = []): Model {
+  const pos = { x: 0, y: 0 };
+  return {
+    formatVersion: 1,
+    name: 'Portão',
+    settings: { runLength: 100, warmUp: 0, replications: 1, seed: 1, confidenceLevel: 0.95, timeUnit: 'min' },
+    resources: [],
+    variables: [{ name: 'Aberto', initial: 0 }],
+    attributes: [],
+    blocks: [
+      { id: 'a', type: 'create', name: 'Chegadas', position: pos, entityType: 'Cliente', interarrival: { type: 'constant', value: 1 }, firstArrival: 0, maxArrivals: 10 },
+      { id: 'h', type: 'hold', name: 'Portao', position: pos, condition: 'Aberto == 1', queueName: 'Fila_Portao', queueDiscipline: 'FIFO' },
+      { id: 's', type: 'assign', name: 'Depois', position: pos, assignments: afterHold.map((x) => ({ target: 'variable' as const, ...x })) },
+      { id: 'r', type: 'record', name: 'Espera', position: pos, statistic: 'Espera', kind: 'interval', since: 'createTime' },
+      { id: 'd', type: 'dispose', name: 'Saída', position: pos },
+      { id: 'o', type: 'create', name: 'Abridor', position: pos, entityType: 'Abridor', interarrival: { type: 'constant', value: 1 }, firstArrival: 5.5, maxArrivals: 1 },
+      { id: 'oa', type: 'assign', name: 'Abrir', position: pos, assignments: [{ target: 'variable', name: 'Aberto', expression: '1' }] },
+      { id: 'od', type: 'dispose', name: 'Fim', position: pos },
+    ],
+    connections: [
+      { id: 'c1', from: 'a', fromPort: 'out', to: 'h' },
+      { id: 'c2', from: 'h', fromPort: 'out', to: afterHold.length ? 's' : 'r' },
+      { id: 'c3', from: 's', fromPort: 'out', to: 'r' },
+      { id: 'c4', from: 'r', fromPort: 'out', to: 'd' },
+      { id: 'c5', from: 'o', fromPort: 'out', to: 'oa' },
+      { id: 'c6', from: 'oa', fromPort: 'out', to: 'od' },
+    ],
+  };
+}
+
+describe('bloco Reter', () => {
+  it('retém até a condição ser verdadeira', () => {
+    const m = gate();
+    expect(validateModel(m).filter((i) => !i.message.includes('Depois'))).toEqual([]);
+    const r = runReplication(m, 1);
+    // t = 0..5 esperam até 5,5; t = 6..9 passam logo.
+    expect(r.records.Espera.n).toBe(10);
+    expect(r.records.Espera.mean).toBeCloseTo((5.5 + 4.5 + 3.5 + 2.5 + 1.5 + 0.5) / 10, 9);
+    expect(r.queues.Fila_Portao.waitingTime.max).toBeCloseTo(5.5, 9);
+  });
+  it('deixa passar uma de cada vez, testando a condição antes de cada uma', () => {
+    // Depois de passar, cada entidade fecha o portão: só uma passa.
+    const r = runReplication(gate([{ name: 'Aberto', expression: '0' }]), 1);
+    expect(r.records.Espera.n).toBe(1);
+    expect(r.queues.Fila_Portao.length.final).toBe(9);
+  });
+});
+
+describe('verificar fluxo', () => {
+  it('regista o percurso das entidades com as verificações', async () => {
+    const { runFlowCheck } = await import('../run/flowCheck');
+    const res = runFlowCheck(pizzaria as Model, 15);
+    expect(res.error).toBeUndefined();
+    const ids = new Set(res.steps.map((s) => s.entity));
+    expect(ids.size).toBe(15);
+    const decide = res.steps.find((s) => s.kind === 'decide' && s.details?.some((d) => d.includes('NEF(')));
+    expect(decide?.details?.[0]).toMatch(/→ (VERDADEIRO|FALSO)/);
+    expect(res.steps.some((s) => s.kind === 'dispose')).toBe(true);
+    // O tempo nunca anda para trás.
+    for (let i = 1; i < res.steps.length; i++) expect(res.steps[i].t).toBeGreaterThanOrEqual(res.steps[i - 1].t);
+  });
+  it('mostra o erro quando uma saída não está ligada', async () => {
+    const { runFlowCheck } = await import('../run/flowCheck');
+    const m = gate();
+    m.connections = m.connections.filter((c) => c.id !== 'c4');
+    const res = runFlowCheck(m);
+    expect(res.error).toMatch(/não está ligada/);
+    expect(res.steps.length).toBeGreaterThan(0);
+  });
+});

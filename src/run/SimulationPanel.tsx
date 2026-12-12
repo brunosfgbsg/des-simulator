@@ -80,8 +80,8 @@ export function SimulationPanel({ model, modelId, mode, canRun, onRerun, onClose
   const savedAt = stored ? new Date(stored.savedAt).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : '';
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal results" role="dialog" aria-label="Resultados da simulação">
+    <div className="modal-backdrop" onClick={() => { workerRef.current?.terminate(); onClose(); }}>
+      <div className="modal results" role="dialog" aria-label="Resultados da simulação" onClick={(e) => e.stopPropagation()}>
         <div className="panel-title">
           {running ? 'A simular…' : error ? 'Erro na simulação' : mode === 'view' ? 'Últimos resultados' : 'Resultados'}
           <span className="results-actions">

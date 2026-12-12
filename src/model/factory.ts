@@ -40,6 +40,7 @@ const NAMES: Record<BlockType, string> = {
   delay: 'Esperar',
   assign: 'Atribuir',
   decide: 'Decidir',
+  hold: 'Reter',
   record: 'Registar',
   dispose: 'Saída',
 };
@@ -69,6 +70,8 @@ export function createBlock(type: BlockType, position: Position, model: Model): 
       return { ...base, type, assignments: [] };
     case 'decide':
       return { ...base, type, mode: 'chance', branches: [{ port: 'p1', label: 'Sim', probability: 0.5 }], elsePort: 'senao' };
+    case 'hold':
+      return { ...base, type, condition: '', queueName: queueName(), queueDiscipline: 'FIFO' };
     case 'record':
       return { ...base, type, statistic: name, kind: 'interval', since: 'createTime' };
     case 'dispose':

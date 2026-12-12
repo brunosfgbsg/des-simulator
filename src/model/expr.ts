@@ -361,3 +361,58 @@ export function evalExpr(e: Expr, ctx: EvalContext): number {
     }
   }
 }
+
+// ---------------------------------------------------------------------------
+// Explicação (usada no modo "Verificar fluxo")
+// ---------------------------------------------------------------------------
+
+const fmtNum = (v: number) => (Number.isInteger(v) ? String(v) : Number(v.toFixed(4)).toString());
+
+/** Escreve a expressão com cada nome e função de estado substituídos pelo seu valor atual. */
+export function substituteExpr(e: Expr, ctx: EvalContext): string {
+  const sub = (x: Expr, parent?: Expr): string => {
+    switch (x.k) {
+      case 'num':
+        return fmtNum(x.v);
+      case 'id':
+        return fmtNum(ctx.value(x.name));
+      case 'un':
+        return x.op === '-' ? `-${sub(x.a, x)}` : `not ${sub(x.a, x)}`;
+      case 'bin': {
+        const s = `${sub(x.a, x)} ${x.op} ${sub(x.b, x)}`;
+        return parent && (parent.k === 'bin' || parent.k === 'un') ? `(${s})` : s;
+      }
+      case 'call':
+        if (FUNCTIONS[x.fn]?.arg !== 'expr') return fmtNum(evalExpr(x, ctx));
+        return `${x.fn}(${x.args.map((a) => sub(a)).join(', ')})`;
+    }
+  };
+  return sub(e);
+}
+
+/** Lista "termo = valor" para os nomes e funções de estado usados na expressão. */
+export function explainTerms(e: Expr, ctx: EvalContext): string[] {
+  const out = new Map<string, string>();
+  const walk = (x: Expr) => {
+    switch (x.k) {
+      case 'id':
+        out.set(x.name, `${x.name} = ${fmtNum(ctx.value(x.name))}`);
+        break;
+      case 'un':
+        walk(x.a);
+        break;
+      case 'bin':
+        walk(x.a);
+        walk(x.b);
+        break;
+      case 'call':
+        if (FUNCTIONS[x.fn]?.arg !== 'expr') {
+          const key = `${x.fn}(${x.args.map((a) => (a.k === 'id' ? a.name : '?')).join(', ')})`;
+          out.set(key, `${key} = ${fmtNum(evalExpr(x, ctx))}`);
+        } else x.args.forEach(walk);
+        break;
+    }
+  };
+  walk(e);
+  return [...out.values()];
+}

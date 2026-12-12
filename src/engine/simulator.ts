@@ -10,9 +10,10 @@
  * (Atribuir, Decidir, Registar, Ocupar com recurso livre, Libertar...) até
  * ficarem numa fila, num atraso, ou saírem do sistema.
  */
-import type { Block, CreateBlock, Distribution, Model, ProcessBlock, QueueDiscipline, SeizeBlock } from '../model/types';
+import type { Block, CreateBlock, Distribution, HoldBlock, Model, ProcessBlock, QueueDiscipline, SeizeBlock } from '../model/types';
 import { processSeizes } from '../model/types';
-import { type EvalContext, type Expr, evalExpr, parseExpr } from '../model/expr';
+import { type EvalContext, type Expr, evalExpr, explainTerms, parseExpr, substituteExpr } from '../model/expr';
+import { describeDistribution } from '../editor/blockCatalog';
 import { blockQueueName } from '../model/validate';
 import { Rng, sample, sampleExpo, sampleNormal, sampleTriangular, sampleUniform } from './rng';
 import { Tally, TimeWeighted } from './stats';
@@ -172,11 +173,50 @@ class ResourceState {
 
 const MAX_STEPS_PER_INSTANT = 1_000_000;
 
+/** Passo do percurso de uma entidade (modo "Verificar fluxo"). */
+export type TraceKind =
+  | 'create'
+  | 'move'
+  | 'assign'
+  | 'decide'
+  | 'seize'
+  | 'queue'
+  | 'leaveQueue'
+  | 'delay'
+  | 'delayEnd'
+  | 'release'
+  | 'record'
+  | 'dispose';
+
+export interface TraceEntry {
+  t: number;
+  entity: number;
+  entityType: string;
+  kind: TraceKind;
+  blockId: string;
+  /** Passagem por uma ligação: bloco de destino e porta de saída. */
+  to?: string;
+  port?: string;
+  /** Fim do atraso planeado (kind = 'delay'). */
+  until?: number;
+  /** Resultado de uma verificação (kind = 'decide'). */
+  result?: boolean;
+  text: string;
+  details?: string[];
+}
+
+/** Lançada pelo callback de trace para parar a simulação mais cedo. */
+export class StopTrace extends Error {}
+
 export interface RunOptions {
   /** Limite de acontecimentos por replicação (proteção contra modelos explosivos). */
   maxEvents?: number;
   /** Chamado periodicamente com a fração do tempo simulado (0..1). */
   onProgress?: (fraction: number) => void;
+  /** Recebe cada passo do percurso das entidades (modo "Verificar fluxo"). */
+  trace?: (e: TraceEntry) => void;
+  /** Deixa de criar entidades depois deste número (modo "Verificar fluxo"). */
+  maxEntities?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -186,6 +226,8 @@ export interface RunOptions {
 export function runReplication(model: Model, replication: number, opts: RunOptions = {}): ReplicationResult {
   const { runLength, warmUp, seed } = model.settings;
   const maxEvents = opts.maxEvents ?? 50_000_000;
+  const T = opts.trace;
+  const fmt = (v: number) => (Number.isInteger(v) ? String(v) : Number(v.toFixed(3)).toString());
 
   // --- Compilação do fluxograma
   const blocks = new Map(model.blocks.map((b) => [b.id, b]));
@@ -248,8 +290,8 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
   for (const b of model.blocks) {
     const qn = blockQueueName(b);
     if (qn === undefined) continue;
-    const sb = b as SeizeBlock | ProcessBlock;
-    const q = new Queue(qn, sb.resourceId ?? '', sb.queueDiscipline, sb.priorityAttribute);
+    const sb = b as SeizeBlock | ProcessBlock | HoldBlock;
+    const q = new Queue(qn, 'resourceId' in sb ? (sb.resourceId ?? '') : '', sb.queueDiscipline, sb.priorityAttribute);
     queues.set(b.id, q);
     queuesByName.set(qn, q);
     resources.get(q.resourceId)?.queues.push(q);
@@ -306,16 +348,21 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
   const draw = (d: Distribution, key: object, entity: Entity | null) =>
     sample(d, rng(streamFor(key, d.stream)), (src) => evaluate(src, entity));
 
+  const tr = (entity: Entity, kind: TraceKind, blockId: string, text: string, extra: Partial<TraceEntry> = {}) =>
+    T!({ t: tnow, entity: entity.id, entityType: entity.type, kind, blockId, text, ...extra });
+  const occupancy = (res: ResourceState) => `${res.name}: ${res.busy} de ${res.capacity} ocupados`;
+
   // --- Recursos
   const seize = (res: ResourceState, qty: number) => {
     res.busy += qty;
     res.seized++;
     res.busyStat.set(tnow, res.busy);
   };
-  const release = (res: ResourceState, qty: number) => {
+  const release = (res: ResourceState, qty: number, by?: Entity, atBlock?: string) => {
     if (res.busy < qty) throw new SimulationError(`o recurso "${res.name}" foi libertado sem estar ocupado (t = ${tnow})`);
     res.busy -= qty;
     res.busyStat.set(tnow, res.busy);
+    if (T && by) tr(by, 'release', atBlock!, `liberta ${qty} × ${res.name}`, { details: [occupancy(res)] });
     // Serve quem espera: a fila cuja primeira entidade espera há mais tempo.
     for (;;) {
       let best: Queue | undefined;
@@ -328,7 +375,13 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
       }
       if (!best) break;
       const w = best.shift(tnow);
-      seize(res, quantityOf(blocks.get(w.blockId)!));
+      const qty = quantityOf(blocks.get(w.blockId)!);
+      seize(res, qty);
+      if (T) {
+        tr(w.entity, 'leaveQueue', w.blockId, `sai da fila ${best.name} após esperar ${fmt(tnow - w.enterTime)}`, {
+          details: [`ocupa ${qty} × ${res.name}`, occupancy(res)],
+        });
+      }
       ready.push({ entity: w.entity, blockId: w.blockId, phase: 1 });
     }
   };
@@ -342,16 +395,74 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
       seize(res, b.quantity);
       q.entered++;
       q.wait.add(0);
+      if (T) tr(entity, 'seize', b.id, `ocupa ${b.quantity} × ${res.name} sem esperar`, { details: [occupancy(res)] });
       return true;
     }
+    const why =
+      q.items.length > 0
+        ? `já há ${q.items.length} entidade(s) à espera na fila`
+        : `precisa de ${b.quantity} e só há ${res.capacity - res.busy} livre(s) (${occupancy(res)})`;
     q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++ }, tnow);
+    if (T) tr(entity, 'queue', b.id, `entra na fila ${q.name} (posição ${q.items.findIndex((w) => w.entity === entity) + 1})`, { details: [`motivo: ${why}`] });
     return false;
+  };
+
+  // --- Reter
+  const holdBlocks = model.blocks.filter((b): b is HoldBlock => b.type === 'hold');
+  const explainCondition = (src: string, entity: Entity, ok: boolean) => {
+    const ctx = ctxFor(entity);
+    const e = compiled(src);
+    const terms = explainTerms(e, ctx);
+    return `${src} → ${substituteExpr(e, ctx)} → ${ok ? 'VERDADEIRO' : 'FALSO'}` + (terms.length ? ` (${terms.join('; ')})` : '');
+  };
+  /** À chegada: passa logo se a fila estiver vazia e a condição for verdadeira. */
+  const tryHold = (entity: Entity, b: HoldBlock): boolean => {
+    const q = queues.get(b.id)!;
+    if (q.items.length === 0) {
+      const ok = !!evaluate(b.condition, entity);
+      if (ok) {
+        q.entered++;
+        q.wait.add(0);
+        if (T) tr(entity, 'seize', b.id, 'condição verdadeira: passa sem esperar', { details: [explainCondition(b.condition, entity, true)] });
+        return true;
+      }
+      q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++ }, tnow);
+      if (T) tr(entity, 'queue', b.id, `fica retida na fila ${q.name} (posição 1)`, { details: [`motivo: ${explainCondition(b.condition, entity, false)}`] });
+      return false;
+    }
+    q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++ }, tnow);
+    if (T) tr(entity, 'queue', b.id, `fica retida na fila ${q.name} (posição ${q.items.findIndex((w) => w.entity === entity) + 1})`, { details: [`motivo: já há ${q.items.length - 1} entidade(s) retida(s) à frente`] });
+    return false;
+  };
+  /**
+   * Depois de cada acontecimento, testa as condições dos blocos Reter e deixa
+   * passar uma entidade de cada vez enquanto forem verdadeiras.
+   */
+  const scanHolds = () => {
+    if (!holdBlocks.length) return;
+    for (let guard = 0; ; guard++) {
+      if (guard > MAX_STEPS_PER_INSTANT) throw new SimulationError(`um bloco Reter deixa passar entidades sem fim no mesmo instante (t = ${tnow})`);
+      let released = false;
+      for (const b of holdBlocks) {
+        const q = queues.get(b.id)!;
+        const head = q.items[0];
+        if (!head || !evaluate(b.condition, head.entity)) continue;
+        if (T) tr(head.entity, 'leaveQueue', b.id, `condição verdadeira: sai da fila ${q.name} após esperar ${fmt(tnow - head.enterTime)}`, { details: [explainCondition(b.condition, head.entity, true)] });
+        q.shift(tnow);
+        ready.push({ entity: head.entity, blockId: b.id, phase: 1 });
+        drainReady();
+        released = true;
+        break;
+      }
+      if (!released) return;
+    }
   };
 
   // --- Movimento das entidades
   const ready: { entity: Entity; blockId: string; phase: number }[] = [];
 
-  const dispose = (entity: Entity) => {
+  const dispose = (entity: Entity, blockId: string) => {
+    if (T) tr(entity, 'dispose', blockId, `sai do sistema; tempo no sistema ${fmt(tnow - entity.createTime)}`);
     const s = typeStats(entity.type);
     s.out++;
     s.tis.add(tnow - entity.createTime);
@@ -363,6 +474,11 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
    * Fases: 0 = entrada no bloco; 1 = recurso obtido; 2 = fim do atraso.
    */
   const advance = (entity: Entity, startBlock: string, startPhase: number) => {
+    const go = (from: string, port = 'out') => {
+      const to = nextOf(from, port);
+      if (T) tr(entity, 'move', from, `segue para ${blocks.get(to)!.name}`, { to, port });
+      return to;
+    };
     let blockId = startBlock;
     let phase = startPhase;
     for (let steps = 0; ; steps++) {
@@ -371,7 +487,7 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
       const b = blocks.get(blockId)!;
       switch (b.type) {
         case 'create':
-          blockId = nextOf(b.id);
+          blockId = go(b.id);
           phase = 0;
           continue;
         case 'assign':
@@ -379,31 +495,54 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
             const v = evaluate(a.expression, entity);
             if (a.target === 'attribute') entity.attrs.set(a.name, v);
             else vars.set(a.name, v);
+            if (T) tr(entity, 'assign', b.id, `${a.target === 'attribute' ? 'atributo' : 'variável'} ${a.name} = ${fmt(v)}`, { details: [`expressão: ${a.expression}`] });
           }
-          blockId = nextOf(b.id);
+          blockId = go(b.id);
           phase = 0;
           continue;
         case 'decide': {
           let port = b.elsePort;
+          const label = (p: string) => b.branches.find((br) => br.port === p)?.label ?? 'Senão';
           if (b.mode === 'chance') {
             const u = rng(streamFor(b, b.stream)).next();
             let acc = 0;
+            const details: string[] = [];
             for (const br of b.branches) {
+              const lo = acc;
               acc += br.probability ?? 0;
+              if (T) details.push(`${br.label}: intervalo [${fmt(lo)}; ${fmt(acc)}[`);
               if (u < acc) {
                 port = br.port;
                 break;
               }
             }
+            if (T) {
+              if (port === b.elsePort) details.push(`Senão: intervalo [${fmt(acc)}; 1[`);
+              tr(entity, 'decide', b.id, `sorteio u = ${fmt(u)} → ${label(port)}`, { details, result: true });
+            }
           } else {
+            const details: string[] = [];
             for (const br of b.branches) {
-              if (evaluate(br.condition ?? '0', entity)) {
+              const src = br.condition ?? '0';
+              const ok = !!evaluate(src, entity);
+              if (T) {
+                const ctx = ctxFor(entity);
+                const terms = explainTerms(compiled(src), ctx);
+                details.push(
+                  `${br.label}: ${src} → ${substituteExpr(compiled(src), ctx)} → ${ok ? 'VERDADEIRO' : 'FALSO'}` + (terms.length ? ` (${terms.join('; ')})` : ''),
+                );
+              }
+              if (ok) {
                 port = br.port;
                 break;
               }
             }
+            if (T) {
+              if (port === b.elsePort) details.push('nenhuma condição verdadeira → Senão');
+              tr(entity, 'decide', b.id, `verificação → ${label(port)}`, { details, result: port !== b.elsePort });
+            }
           }
-          blockId = nextOf(b.id, port);
+          blockId = go(b.id, port);
           phase = 0;
           continue;
         }
@@ -414,39 +553,53 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
             records.set(b.statistic, r);
           }
           r.count++;
+          let note = `contagem ${r.count}`;
           if (b.kind === 'interval') {
             const since = b.since === 'createTime' ? entity.createTime : (entity.attrs.get(b.since ?? '') ?? vars.get(b.since ?? '') ?? 0);
             r.tally.add(tnow - since);
+            note = `intervalo = TNOW − ${b.since ?? 'createTime'} = ${fmt(tnow)} − ${fmt(since)} = ${fmt(tnow - since)}`;
           } else if (b.kind === 'timeBetween') {
             const last = lastPass.get(b.id);
             if (last !== undefined) r.tally.add(tnow - last);
+            note = last === undefined ? 'primeira passagem (sem intervalo)' : `tempo desde a passagem anterior = ${fmt(tnow - last)}`;
             lastPass.set(b.id, tnow);
           } else if (b.kind === 'expression') {
-            r.tally.add(evaluate(b.expression ?? '0', entity));
+            const v = evaluate(b.expression ?? '0', entity);
+            r.tally.add(v);
+            note = `${b.expression} = ${fmt(v)}`;
           }
-          blockId = nextOf(b.id);
+          if (T) tr(entity, 'record', b.id, `regista ${b.statistic}`, { details: [note] });
+          blockId = go(b.id);
           phase = 0;
           continue;
         }
         case 'dispose':
-          dispose(entity);
+          dispose(entity, b.id);
           return;
         case 'seize':
           if (phase === 0 && !trySeize(entity, b)) return;
-          blockId = nextOf(b.id);
+          blockId = go(b.id);
+          phase = 0;
+          continue;
+        case 'hold':
+          if (phase === 0 && !tryHold(entity, b)) return;
+          blockId = go(b.id);
           phase = 0;
           continue;
         case 'release':
-          release(resources.get(b.resourceId)!, b.quantity);
-          blockId = nextOf(b.id);
+          release(resources.get(b.resourceId)!, b.quantity, entity, b.id);
+          blockId = go(b.id);
           phase = 0;
           continue;
         case 'delay': {
           if (phase === 0) {
-            events.push(tnow + draw(b.duration, b.duration, entity), { kind: 'resume', entity, blockId: b.id, phase: 2 });
+            const d = draw(b.duration, b.duration, entity);
+            if (T) tr(entity, 'delay', b.id, `espera ${fmt(d)} (até t = ${fmt(tnow + d)})`, { until: tnow + d, details: [`duração: ${describeDistribution(b.duration)}`] });
+            events.push(tnow + d, { kind: 'resume', entity, blockId: b.id, phase: 2 });
             return;
           }
-          blockId = nextOf(b.id);
+          if (T) tr(entity, 'delayEnd', b.id, 'fim da espera');
+          blockId = go(b.id);
           phase = 0;
           continue;
         }
@@ -456,12 +609,15 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
             phase = 1;
           }
           if (phase === 0 || phase === 1) {
-            events.push(tnow + draw(b.duration, b.duration, entity), { kind: 'resume', entity, blockId: b.id, phase: 2 });
+            const d = draw(b.duration, b.duration, entity);
+            if (T) tr(entity, 'delay', b.id, `processamento de ${fmt(d)} (até t = ${fmt(tnow + d)})`, { until: tnow + d, details: [`duração: ${describeDistribution(b.duration)}`] });
+            events.push(tnow + d, { kind: 'resume', entity, blockId: b.id, phase: 2 });
             return;
           }
           // phase 2: fim do atraso
-          if (b.action === 'seizeDelayRelease' || b.action === 'delayRelease') release(resources.get(b.resourceId ?? '')!, b.quantity);
-          blockId = nextOf(b.id);
+          if (T) tr(entity, 'delayEnd', b.id, 'fim do processamento');
+          if (b.action === 'seizeDelayRelease' || b.action === 'delayRelease') release(resources.get(b.resourceId ?? '')!, b.quantity, entity, b.id);
+          blockId = go(b.id);
           phase = 0;
           continue;
         }
@@ -543,14 +699,21 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
     }
     if (ev.kind === 'arrival') {
       const b = blocks.get(ev.blockId) as CreateBlock;
+      if (opts.maxEntities !== undefined && entitySeq >= opts.maxEntities) continue;
       const n = (arrivalsCount.get(b.id) ?? 0) + 1;
       arrivalsCount.set(b.id, n);
-      for (let i = 0; i < (b.batchSize ?? 1); i++) ready.push({ entity: createEntity(b), blockId: b.id, phase: 0 });
-      if (b.maxArrivals === undefined || n < b.maxArrivals) events.push(tnow + draw(b.interarrival, b.interarrival, null), { kind: 'arrival', blockId: b.id });
+      for (let i = 0; i < (b.batchSize ?? 1); i++) {
+        const e = createEntity(b);
+        if (T) tr(e, 'create', b.id, `criada (${b.entityType} n.º ${e.id})`, { details: [`chegada n.º ${n} do bloco ${b.name}`] });
+        ready.push({ entity: e, blockId: b.id, phase: 0 });
+      }
+      const limitReached = opts.maxEntities !== undefined && entitySeq >= opts.maxEntities;
+      if (!limitReached && (b.maxArrivals === undefined || n < b.maxArrivals)) events.push(tnow + draw(b.interarrival, b.interarrival, null), { kind: 'arrival', blockId: b.id });
     } else {
       ready.push({ entity: ev.entity, blockId: ev.blockId, phase: ev.phase });
     }
     drainReady();
+    scanHolds();
     updateTimeStats();
   }
   tnow = runLength;

@@ -78,7 +78,7 @@ export const IDENTIFIER_RE = /^[A-Za-z_\u00C0-\u024F][A-Za-z0-9_\u00C0-\u024F]*$
 
 /** Nome da fila de um bloco, se o bloco tiver fila. */
 export function blockQueueName(b: Block): string | undefined {
-  if (b.type === 'seize') return b.queueName;
+  if (b.type === 'seize' || b.type === 'hold') return b.queueName;
   if (b.type === 'process' && processSeizes(b)) return b.queueName;
   return undefined;
 }
@@ -226,6 +226,14 @@ export function validateModel(model: Model): ValidationIssue[] {
         }
         break;
       }
+      case 'hold':
+        if (!b.condition.trim()) add(`${where}: falta a condição para deixar passar`, b.id);
+        else checkExpr(b.condition, where, b.id);
+        if (b.queueDiscipline === 'lowestAttribute' || b.queueDiscipline === 'highestAttribute') {
+          if (!b.priorityAttribute || !attributes.has(b.priorityAttribute))
+            add(`${where}: a disciplina por atributo exige um atributo declarado`, b.id);
+        }
+        break;
       case 'record':
         if (!b.statistic.trim()) add(`${where}: falta o nome da estatística`, b.id);
         if (b.kind === 'interval' && !(b.since === 'createTime' || (b.since && (attributes.has(b.since) || variables.has(b.since)))))

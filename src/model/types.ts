@@ -171,6 +171,18 @@ export function processUsesResource(b: ProcessBlock): boolean {
   return b.action !== 'delay';
 }
 
+/**
+ * Reter: as entidades esperam na fila própria deste bloco até a condição ser
+ * verdadeira. Enquanto a condição se verificar, passam uma de cada vez (a
+ * condição é testada de novo antes de cada uma, com os atributos da primeira
+ * da fila).
+ */
+export interface HoldBlock extends BlockBase, QueueProps {
+  type: 'hold';
+  /** Expressão lógica, ex.: "NRL(Forno) >= 2" ou "Aberto == 1". */
+  condition: string;
+}
+
 /** Libertar recurso: devolve unidades e serve a próxima entidade em espera. */
 export interface ReleaseBlock extends BlockBase {
   type: 'release';
@@ -256,6 +268,7 @@ export type Block =
   | DelayBlock
   | AssignBlock
   | DecideBlock
+  | HoldBlock
   | RecordBlock
   | DisposeBlock;
 

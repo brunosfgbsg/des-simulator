@@ -3,6 +3,19 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.2.0 (2026-12-12)
+- Botão "Verificar fluxo" ao lado de Simular: as entidades percorrem o
+  fluxograma animadas, com relógio da simulação, pausa, passo a passo e
+  regulador de velocidade (0,25 a 100 unidades de tempo por segundo)
+- Log organizado por entidade (ou tudo em ordem cronológica): blocos e
+  ligações percorridos, recursos ocupados e libertados, tempos sorteados,
+  filas e motivo da espera, e em cada Decidir a condição testada com os
+  valores e o resultado (VERDADEIRO/FALSO) ou o número sorteado
+- Se o percurso encontrar um problema (ex.: saída não ligada) mostra-o
+- Novo bloco Reter: retém as entidades numa fila própria até uma condição ser
+  verdadeira e deixa-as passar uma de cada vez
+- A janela de resultados fecha ao tocar fora dela
+
 ## v0.1.9 (2026-12-12)
 - Bloco "Resultados" na paleta (secção Análise, não se arrasta): abre os
   últimos resultados do modelo sem voltar a simular

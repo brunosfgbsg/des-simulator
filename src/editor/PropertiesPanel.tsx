@@ -133,6 +133,19 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
         </>
       )}
 
+      {block.type === 'hold' && (
+        <>
+          <Field label="Deixar passar quando" hint="Condição lógica. Enquanto for verdadeira, as entidades passam uma de cada vez; caso contrário esperam na fila.">
+            <ExprInput value={block.condition} onChange={(condition) => set({ condition })} placeholder="ex.: NRL(Forno) >= 1" />
+          </Field>
+          {queueFields(block)}
+          <p className="panel-desc">
+            A condição é testada quando a entidade chega e de novo sempre que algo muda no sistema (outra entidade chega ou sai, um
+            recurso é libertado, uma variável muda...). Usa os atributos da primeira entidade da fila.
+          </p>
+        </>
+      )}
+
       {block.type === 'delay' && (
         <fieldset>
           <legend>Duração</legend>

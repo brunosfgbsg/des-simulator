@@ -32,6 +32,8 @@ import { useMediaQuery } from './useMediaQuery';
 import { SettingsDialog } from './SettingsDialog';
 import { ModelsDialog } from './ModelsDialog';
 import { SimulationPanel } from '../run/SimulationPanel';
+import { runFlowCheck, type FlowCheckResult } from '../run/flowCheck';
+import { FlowCheckPanel, FlowOverlay, useFlowPlayer } from '../run/FlowCheck';
 import { usePaletteDrag } from './usePaletteDrag';
 import { copyBlocks, pasteClip, type Clip } from './clipboard';
 import { autoLayout } from './layout';
@@ -61,6 +63,16 @@ function EditorInner() {
   const [modelsOpen, setModelsOpen] = useState(false);
   const [results, setResults] = useState<{ mode: 'run' | 'view'; key: number } | null>(null);
   const runSimulationNow = () => setResults((r) => ({ mode: 'run', key: (r?.key ?? 0) + 1 }));
+  const [flowCheck, setFlowCheck] = useState<{ result: FlowCheckResult; key: number } | null>(null);
+  const [flowSelected, setFlowSelected] = useState<number | null>(null);
+  const flowPlayer = useFlowPlayer(flowCheck?.result ?? null, flowCheck?.key ?? 0);
+  const startFlowCheck = () => {
+    setFlowSelected(null);
+    setFlowCheck((f) => ({ result: runFlowCheck(model), key: (f?.key ?? 0) + 1 }));
+    if (phone) setSheetOpen(false);
+    // O painel do log ocupa parte do ecrã: reenquadra o fluxograma.
+    setTimeout(() => flow.fitView({ padding: 0.12, duration: 300 }), 80);
+  };
   const [snap, setSnap] = useState(() => localStorage.getItem(SNAP_KEY) !== '0');
   const [selectMode, setSelectMode] = useState(false);
   const [clip, setClip] = useState<Clip | null>(null);
@@ -334,6 +346,14 @@ function EditorInner() {
           >
             ▶<span className="lbl"> Simular</span>
           </button>
+          <button
+            className={`flow-btn ${flowCheck ? 'active' : ''}`}
+            onClick={() => (flowCheck ? setFlowCheck(null) : startFlowCheck())}
+            disabled={!flowCheck && issues.length > 0}
+            title={issues.length ? 'Corrija os problemas do modelo para poder verificar o fluxo' : 'Ver as entidades a percorrer o fluxograma, passo a passo'}
+          >
+            🔍<span className="lbl"> Verificar fluxo</span>
+          </button>
           <span className="sep" />
           <button onClick={() => setSettingsOpen(true)} title="Definições e atualizações">⚙<span className="lbl"> Definições</span></button>
         </div>
@@ -431,7 +451,8 @@ function EditorInner() {
           >
             <Background variant={snap ? BackgroundVariant.Lines : BackgroundVariant.Dots} gap={20} lineWidth={0.5} color={theme === 'dark' ? (snap ? '#1c2230' : '#2a3140') : snap ? '#f1f2f5' : '#e5e7eb'} />
             <Controls showInteractive={false} />
-            {!phone && <MiniMap pannable zoomable bgColor={theme === 'dark' ? '#111827' : undefined} maskColor={theme === 'dark' ? 'rgba(0,0,0,0.5)' : undefined} />}
+            {flowCheck && flowPlayer && <FlowOverlay player={flowPlayer} selected={flowSelected} onSelect={setFlowSelected} />}
+            {!phone && !flowCheck && <MiniMap pannable zoomable bgColor={theme === 'dark' ? '#111827' : undefined} maskColor={theme === 'dark' ? 'rgba(0,0,0,0.5)' : undefined} />}
           </ReactFlow>
           <div className="canvas-tools">
             {tool('Selecionar', '⬚', () => { setSelectMode((s) => !s); }, { active: selectMode, title: 'Modo de seleção: arraste para selecionar vários blocos; toque para acrescentar' })}
@@ -474,7 +495,8 @@ function EditorInner() {
         </aside>
         </ModelContext.Provider>
       </div>
-      {issues.length > 0 && issuesOpen && (
+      {flowCheck && flowPlayer && <FlowCheckPanel player={flowPlayer} model={model} selected={flowSelected} onSelect={setFlowSelected} onClose={() => setFlowCheck(null)} />}
+      {!flowCheck && issues.length > 0 && issuesOpen && (
         <footer className="issues">
           <div className="issues-title">Problemas no modelo ({issues.length}) <button className="icon-btn" onClick={() => setIssuesOpen(false)} title="Esconder">✕</button></div>
           <ul>
