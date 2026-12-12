@@ -3,6 +3,9 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.1.3 (2026-12-12)
+- Grelha do fluxograma muito mais esbatida
+
 ## v0.1.2 (2026-12-12)
 - Arrastar blocos da paleta para o fluxograma também com o dedo (iPhone/iPad);
   tocar continua a pôr o bloco no centro
