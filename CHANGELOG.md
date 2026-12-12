@@ -3,6 +3,9 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.3.3 (2026-12-12)
+- Botão Verificar fluxo em amarelo torrado suave
+
 ## v0.3.2 (2026-12-12)
 - Correção no motor: os acontecimentos que ocorrem exatamente no instante
   final (ex.: um fim de serviço em t = duração, que tira a entidade seguinte
