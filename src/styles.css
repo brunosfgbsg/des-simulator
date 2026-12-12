@@ -270,7 +270,10 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 /* ------------------------------------------------------------------ */
 /* Verificar fluxo                                                     */
 /* ------------------------------------------------------------------ */
-.toolbar .flow-btn.active { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+.toolbar .flow-btn { background: #d9b45a; color: #3b2c08; border-color: #c49a3c; }
+.toolbar .flow-btn:hover:not(:disabled) { background: #cfa84c; }
+.toolbar .flow-btn.active { background: #b8892e; color: #fff; border-color: #a5792a; }
+.toolbar .flow-btn:disabled { background: #374151; color: #fff; border-color: #4b5563; }
 .flow-dot { position: absolute; left: 0; top: 0; width: 16px; height: 16px; border-radius: 50%; color: #fff; font-size: 8px; font-weight: 700; line-height: 16px; text-align: center; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.45); transition-property: transform, opacity; transition-timing-function: ease-in-out; z-index: 10; pointer-events: all; cursor: pointer; }
 .flow-dot.queue { border-color: #f59e0b; }
 .flow-dot.delay { border-radius: 4px; }
