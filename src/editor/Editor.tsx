@@ -282,6 +282,26 @@ function EditorInner() {
   };
   const selectAll = () => selectOnly(model.blocks.map((b) => b.id));
 
+  // Guarda a posição da área do fluxograma em variáveis CSS, para centrar a
+  // janela dos resultados sobre ela (e não sobre a app inteira).
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const root = document.documentElement.style;
+    const upd = () => {
+      const r = el.getBoundingClientRect();
+      root.setProperty('--cv-top', `${r.top}px`);
+      root.setProperty('--cv-left', `${r.left}px`);
+      root.setProperty('--cv-right', `${window.innerWidth - r.right}px`);
+      root.setProperty('--cv-bottom', `${window.innerHeight - r.bottom}px`);
+    };
+    upd();
+    const ro = new ResizeObserver(upd);
+    ro.observe(el);
+    window.addEventListener('resize', upd);
+    return () => { ro.disconnect(); window.removeEventListener('resize', upd); };
+  }, []);
+
   // Reenquadra depois de o layout (paleta, painéis) assentar, útil em ecrãs pequenos.
   useEffect(() => {
     const t = setTimeout(() => flow.fitView({ padding: 0.1 }), 150);

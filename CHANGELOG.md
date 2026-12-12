@@ -3,6 +3,10 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.3.1 (2026-12-12)
+- Janela dos resultados centrada sobre a área do fluxograma (iPad e
+  computador)
+
 ## v0.3.0 (2026-12-12)
 - O modelo da pizaria deixa de vir na app (sai o botão "Exemplo da pizaria")
 - Modelo por omissão (ao abrir pela primeira vez e em "Novo modelo"): Criar

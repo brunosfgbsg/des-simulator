@@ -416,3 +416,13 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 @media (max-width: 700px) { .topbar { flex-wrap: nowrap; } .toolbar button { padding: 4px 7px; } }
 .status, .sheet-toggle { white-space: nowrap; flex-shrink: 0; }
 .res-id { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: #4b5563; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: center; }
+
+/* Resultados centrados sobre a área do fluxograma (ecrãs grandes) */
+@media (min-width: 701px) and (min-height: 501px) {
+  .modal-backdrop:has(> .modal.results) {
+    inset: var(--cv-top, 0) var(--cv-right, 0) var(--cv-bottom, 0) var(--cv-left, 0);
+    padding: 12px;
+    background: rgba(17,24,39,0.25);
+  }
+  .modal.results { max-height: 100%; }
+}
