@@ -323,3 +323,10 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
   .flow-ent span { display: none; }
   .flow-ent.active span { display: inline; }
 }
+.react-flow__node.flow-off { opacity: 0.35; filter: saturate(0.3); transition: opacity 250ms, filter 250ms; }
+.react-flow__node.flow-on { opacity: 1; transition: opacity 250ms, filter 250ms; }
+.flow-badge { position: absolute; left: 0; top: 0; transform-origin: 100% 100%; padding: 0 5px; border-radius: 8px; font-size: 10px; font-weight: 700; line-height: 15px; white-space: nowrap; pointer-events: none; z-index: 9; border: 1px solid; font-variant-numeric: tabular-nums; }
+.flow-badge.queue { background: #fff; color: #92400e; border-color: #f59e0b; }
+.flow-badge.queue.busy { background: #fef3c7; }
+.flow-badge.res { transform-origin: 100% 0; color: #064e3b; border-color: #10b981; background: linear-gradient(90deg, #a7f3d0 var(--pct), #fff var(--pct)); }
+.flow-badge.res.full { color: #7f1d1d; border-color: #ef4444; background: #fecaca; }

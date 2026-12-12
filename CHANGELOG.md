@@ -3,6 +3,14 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.2.1 (2026-12-12)
+- Verificar fluxo: as filas acumulam por cima do bloco respetivo, só até à
+  largura do bloco, com um contador do tamanho da fila em tempo real
+- Recursos ocupados / capacidade por baixo de cada bloco que usa recursos
+  (barra que enche; fica vermelho quando está tudo ocupado)
+- Entidades em processamento aparecem dentro do bloco
+- Os blocos sem entidades ficam esbatidos durante a verificação
+
 ## v0.2.0 (2026-12-12)
 - Botão "Verificar fluxo" ao lado de Simular: as entidades percorrem o
   fluxograma animadas, com relógio da simulação, pausa, passo a passo e

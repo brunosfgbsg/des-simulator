@@ -10,7 +10,8 @@
 import { ViewportPortal, useNodes, useViewport } from '@xyflow/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TraceEntry } from '../engine/simulator';
-import type { Model } from '../model/types';
+import type { Block, Model } from '../model/types';
+import { blockQueueName } from '../model/validate';
 import type { FlowCheckResult } from './flowCheck';
 
 /** Velocidades: unidades de tempo simulado por segundo real. */
@@ -143,8 +144,12 @@ export function useFlowPlayer(result: FlowCheckResult | null, key: number): Flow
 }
 
 /** Estado de cada entidade depois de aplicar os primeiros `cursor` passos. */
-function entityStates(steps: TraceEntry[], cursor: number): { list: EntityState[]; queues: Map<string, number[]>; types: string[] } {
+function entityStates(
+  steps: TraceEntry[],
+  cursor: number,
+): { list: EntityState[]; queues: Map<string, number[]>; types: string[]; busy: Map<string, number> } {
   const ents = new Map<number, EntityState>();
+  const busy = new Map<string, number>();
   const queues = new Map<string, number[]>();
   const types: string[] = [];
   const leaveQueue = (e: EntityState) => {
@@ -153,6 +158,7 @@ function entityStates(steps: TraceEntry[], cursor: number): { list: EntityState[
   };
   for (let i = 0; i < cursor; i++) {
     const s = steps[i];
+    if (s.resId !== undefined) busy.set(s.resId, s.busy ?? 0);
     if (!types.includes(s.entityType)) types.push(s.entityType);
     let e = ents.get(s.entity);
     if (!e) {
@@ -190,7 +196,23 @@ function entityStates(steps: TraceEntry[], cursor: number): { list: EntityState[
         break;
     }
   }
-  return { list: [...ents.values()], queues, types };
+  return { list: [...ents.values()], queues, types, busy };
+}
+
+/** Blocos com entidades neste momento (os outros aparecem esbatidos). */
+export function activeBlockIds(player: FlowPlayer): Set<string> {
+  const { list } = entityStates(player.result.steps, player.cursor);
+  const ids = new Set(list.filter((e) => e.status !== 'gone').map((e) => e.blockId));
+  const cur = player.cursor > 0 ? player.result.steps[player.cursor - 1] : undefined;
+  if (cur) ids.add(cur.kind === 'move' ? cur.to! : cur.blockId);
+  return ids;
+}
+
+/** Recurso usado pelo bloco (para mostrar ocupados / capacidade). */
+function blockResource(b: Block): string | undefined {
+  if (b.type === 'seize' || b.type === 'release') return b.resourceId;
+  if (b.type === 'process' && b.action !== 'delay') return b.resourceId;
+  return undefined;
 }
 
 const colorOf = (types: string[], type: string) => TYPE_COLORS[Math.max(0, types.indexOf(type)) % TYPE_COLORS.length];
@@ -199,13 +221,15 @@ const colorOf = (types: string[], type: string) => TYPE_COLORS[Math.max(0, types
 // Camada sobre o fluxograma
 // ---------------------------------------------------------------------------
 
-export function FlowOverlay({ player, selected, onSelect }: { player: FlowPlayer; selected: number | null; onSelect: (id: number) => void }) {
+export function FlowOverlay({ player, model, selected, onSelect }: { player: FlowPlayer; model: Model; selected: number | null; onSelect: (id: number) => void }) {
   const nodes = useNodes();
   const { zoom } = useViewport();
   /** Com pouco zoom as entidades crescem um pouco para continuarem visíveis. */
-  const k = Math.min(4, Math.max(1, 0.9 / zoom));
+  const k = Math.min(1.6, Math.max(1, 0.8 / zoom));
   const steps = player.result.steps;
-  const { list, queues, types } = useMemo(() => entityStates(steps, player.cursor), [steps, player.cursor]);
+  const { list, queues, types, busy } = useMemo(() => entityStates(steps, player.cursor), [steps, player.cursor]);
+  /** Quantas entidades cabem numa fila desenhada por cima do bloco (o contador fica à direita). */
+  const fitOver = (w: number) => Math.max(1, Math.floor((w - 8 - 64 * k) / (16 * k)));
   const geom = useMemo(() => new Map(nodes.map((n) => [n.id, { x: n.position.x, y: n.position.y, w: n.measured?.width ?? 190, h: n.measured?.height ?? 60 }])), [nodes]);
   const current = player.cursor > 0 ? steps[player.cursor - 1] : undefined;
 
@@ -219,14 +243,18 @@ export function FlowOverlay({ player, selected, onSelect }: { player: FlowPlayer
       let x = g.x + g.w / 2;
       let y = g.y + g.h / 2;
       if (e.status === 'queue') {
+        // Só se desenham as que cabem por cima do bloco; o contador mostra o total.
         const i = (queues.get(e.blockId) ?? []).indexOf(e.id);
-        x = g.x + 12 + (i % 11) * 16 * k;
-        y = g.y - 12 * k - Math.floor(i / 11) * 16 * k;
+        if (i >= fitOver(g.w)) return null;
+        x = g.x + 4 + 8 * k + i * 16 * k;
+        y = g.y - 11 * k;
       } else if (e.status === 'delay') {
         const i = delayIdx.get(e.blockId) ?? 0;
         delayIdx.set(e.blockId, i + 1);
-        x = g.x + 12 + (i % 11) * 16 * k;
-        y = g.y + g.h + 10 * k + Math.floor(i / 11) * 16 * k;
+        // Em processamento: dentro do bloco, junto ao fundo.
+        if (i >= Math.floor((g.w - 8) / (16 * k))) return null;
+        x = g.x + 4 + 8 * k + i * 16 * k;
+        y = g.y + g.h - 9 * k;
       } else {
         const i = inIdx.get(e.blockId) ?? 0;
         inIdx.set(e.blockId, i + 1);
@@ -249,9 +277,51 @@ export function FlowOverlay({ player, selected, onSelect }: { player: FlowPlayer
       );
     });
 
+  // Contadores: tamanho da fila (por cima, à direita) e recurso ocupado / capacidade ou entidades em curso (por baixo, à direita).
+  const inDelay = new Map<string, number>();
+  for (const e of list) if (e.status === 'delay') inDelay.set(e.blockId, (inDelay.get(e.blockId) ?? 0) + 1);
+  const badges = model.blocks.flatMap((b) => {
+    const bg = geom.get(b.id);
+    if (!bg) return [];
+    const out = [];
+    const qn = blockQueueName(b);
+    if (qn) {
+      const n = queues.get(b.id)?.length ?? 0;
+      out.push(
+        <div key={`q-${b.id}`} className={`flow-badge queue ${n ? 'busy' : ''}`} style={{ transform: `translate(${bg.x + bg.w}px, ${bg.y - 3 * k}px) translate(-100%, -100%) scale(${k})` }} title={`${qn}: ${n} entidade(s) na fila`}>
+          fila {n}
+        </div>,
+      );
+    }
+    const rid = blockResource(b);
+    const res = rid ? model.resources.find((r) => r.id === rid) : undefined;
+    if (res) {
+      const used = busy.get(res.id) ?? 0;
+      const pct = Math.round((100 * used) / Math.max(1, res.capacity));
+      out.push(
+        <div
+          key={`r-${b.id}`}
+          className={`flow-badge res ${used >= res.capacity ? 'full' : ''}`}
+          style={{ transform: `translate(${bg.x + bg.w}px, ${bg.y + bg.h + 3 * k}px) translate(-100%, 0) scale(${k})`, ['--pct' as string]: `${pct}%` }}
+          title={`${res.name}: ${used} ocupados de ${res.capacity}`}
+        >
+          {res.name} {used}/{res.capacity}
+        </div>,
+      );
+    } else if ((inDelay.get(b.id) ?? 0) > 0) {
+      out.push(
+        <div key={`d-${b.id}`} className="flow-badge res" style={{ transform: `translate(${bg.x + bg.w}px, ${bg.y + bg.h + 3 * k}px) translate(-100%, 0) scale(${k})`, ['--pct' as string]: '0%' }}>
+          em curso {inDelay.get(b.id)}
+        </div>,
+      );
+    }
+    return out;
+  });
+
   const g = current ? geom.get(current.kind === 'move' ? current.to! : current.blockId) : undefined;
   return (
     <ViewportPortal>
+      {badges}
       {g && <div className="flow-active" style={{ transform: `translate(${g.x - 6}px, ${g.y - 6}px)`, width: g.w + 12, height: g.h + 12 }} />}
       {dots}
     </ViewportPortal>

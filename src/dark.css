@@ -114,3 +114,7 @@ html[data-theme='dark'] .flow-log-head, html[data-theme='dark'] .flow-who { colo
 html[data-theme='dark'] .flow-error { background: #2a1015; color: #fca5a5; border-color: #7f1d1d; }
 html[data-theme='dark'] .flow-note { background: #2a2210; color: #fcd34d; }
 html[data-theme='dark'] .flow-dot { border-color: #111827; }
+html[data-theme='dark'] .flow-badge.queue { background: #1f2937; color: #fcd34d; }
+html[data-theme='dark'] .flow-badge.queue.busy { background: #3b2f0a; }
+html[data-theme='dark'] .flow-badge.res { color: #a7f3d0; background: linear-gradient(90deg, #065f46 var(--pct), #1f2937 var(--pct)); }
+html[data-theme='dark'] .flow-badge.res.full { color: #fecaca; background: #7f1d1d; }

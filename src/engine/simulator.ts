@@ -199,6 +199,9 @@ export interface TraceEntry {
   port?: string;
   /** Fim do atraso planeado (kind = 'delay'). */
   until?: number;
+  /** Recurso cuja ocupação mudou neste passo e unidades ocupadas depois dele. */
+  resId?: string;
+  busy?: number;
   /** Resultado de uma verificação (kind = 'decide'). */
   result?: boolean;
   text: string;
@@ -362,7 +365,7 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
     if (res.busy < qty) throw new SimulationError(`o recurso "${res.name}" foi libertado sem estar ocupado (t = ${tnow})`);
     res.busy -= qty;
     res.busyStat.set(tnow, res.busy);
-    if (T && by) tr(by, 'release', atBlock!, `liberta ${qty} × ${res.name}`, { details: [occupancy(res)] });
+    if (T && by) tr(by, 'release', atBlock!, `liberta ${qty} × ${res.name}`, { details: [occupancy(res)], resId: res.id, busy: res.busy });
     // Serve quem espera: a fila cuja primeira entidade espera há mais tempo.
     for (;;) {
       let best: Queue | undefined;
@@ -380,6 +383,8 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
       if (T) {
         tr(w.entity, 'leaveQueue', w.blockId, `sai da fila ${best.name} após esperar ${fmt(tnow - w.enterTime)}`, {
           details: [`ocupa ${qty} × ${res.name}`, occupancy(res)],
+          resId: res.id,
+          busy: res.busy,
         });
       }
       ready.push({ entity: w.entity, blockId: w.blockId, phase: 1 });
@@ -395,7 +400,7 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
       seize(res, b.quantity);
       q.entered++;
       q.wait.add(0);
-      if (T) tr(entity, 'seize', b.id, `ocupa ${b.quantity} × ${res.name} sem esperar`, { details: [occupancy(res)] });
+      if (T) tr(entity, 'seize', b.id, `ocupa ${b.quantity} × ${res.name} sem esperar`, { details: [occupancy(res)], resId: res.id, busy: res.busy });
       return true;
     }
     const why =

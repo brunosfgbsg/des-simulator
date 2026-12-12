@@ -33,7 +33,7 @@ import { SettingsDialog } from './SettingsDialog';
 import { ModelsDialog } from './ModelsDialog';
 import { SimulationPanel } from '../run/SimulationPanel';
 import { runFlowCheck, type FlowCheckResult } from '../run/flowCheck';
-import { FlowCheckPanel, FlowOverlay, useFlowPlayer } from '../run/FlowCheck';
+import { FlowCheckPanel, FlowOverlay, activeBlockIds, useFlowPlayer } from '../run/FlowCheck';
 import { usePaletteDrag } from './usePaletteDrag';
 import { copyBlocks, pasteClip, type Clip } from './clipboard';
 import { autoLayout } from './layout';
@@ -106,6 +106,13 @@ function EditorInner() {
       }));
     });
   }, [model, issuesByBlock]);
+
+  // No modo "Verificar fluxo" os blocos sem entidades ficam esbatidos.
+  const flowActive = useMemo(() => (flowPlayer ? activeBlockIds(flowPlayer) : null), [flowPlayer]);
+  const shownNodes = useMemo(
+    () => (flowActive ? nodes.map((n) => ({ ...n, className: flowActive.has(n.id) ? 'flow-on' : 'flow-off' })) : nodes),
+    [nodes, flowActive],
+  );
 
   const selectedIds = nodes.filter((n) => n.selected).map((n) => n.id);
   const selectedBlock = selectedIds.length === 1 ? model.blocks.find((b) => b.id === selectedIds[0]) : undefined;
@@ -430,7 +437,7 @@ function EditorInner() {
         </nav>
         <main className="canvas" ref={canvasRef}>
           <ReactFlow
-            nodes={nodes}
+            nodes={shownNodes}
             edges={edges}
             nodeTypes={nodeTypes}
             onNodesChange={onNodesChange}
@@ -451,7 +458,7 @@ function EditorInner() {
           >
             <Background variant={snap ? BackgroundVariant.Lines : BackgroundVariant.Dots} gap={20} lineWidth={0.5} color={theme === 'dark' ? (snap ? '#1c2230' : '#2a3140') : snap ? '#f1f2f5' : '#e5e7eb'} />
             <Controls showInteractive={false} />
-            {flowCheck && flowPlayer && <FlowOverlay player={flowPlayer} selected={flowSelected} onSelect={setFlowSelected} />}
+            {flowCheck && flowPlayer && <FlowOverlay player={flowPlayer} model={model} selected={flowSelected} onSelect={setFlowSelected} />}
             {!phone && !flowCheck && <MiniMap pannable zoomable bgColor={theme === 'dark' ? '#111827' : undefined} maskColor={theme === 'dark' ? 'rgba(0,0,0,0.5)' : undefined} />}
           </ReactFlow>
           <div className="canvas-tools">
