@@ -112,6 +112,15 @@ export function validateModel(model: Model): ValidationIssue[] {
     return seen;
   };
   const blockIds = checkUnique(model.blocks.map((b) => b.id), 'id de bloco');
+  {
+    const seen = new Map<string, string>();
+    for (const b of model.blocks) {
+      const key = b.name.trim().toLowerCase();
+      if (!key) add('há um bloco sem nome', b.id);
+      else if (seen.has(key)) add(`nome de bloco repetido: "${b.name}"`, b.id);
+      seen.set(key, b.id);
+    }
+  }
   checkUnique(model.connections.map((c) => c.id), 'id de ligação');
   const resources = new Map(model.resources.map((r) => [r.id, r]));
   checkUnique(model.resources.map((r) => r.id), 'id de recurso');
@@ -134,8 +143,7 @@ export function validateModel(model: Model): ValidationIssue[] {
   for (const b of model.blocks) {
     const q = blockQueueName(b);
     if (q === undefined) continue;
-    if (!IDENTIFIER_RE.test(q)) add(`bloco "${b.name}": nome da fila "${q}" inválido (letras, números e _, sem espaços)`, b.id);
-    if (queues.has(q)) add(`nome de fila repetido: "${q}"`, b.id);
+    if (queues.has(q)) add(`há dois blocos com fila chamada "${q}": dê nomes diferentes aos blocos`, b.id);
     queues.add(q);
   }
 

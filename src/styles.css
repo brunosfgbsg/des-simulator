@@ -143,3 +143,10 @@ button.status { border: none; color: #fff; }
 .modal .close { margin-left: auto; }
 .primary-btn { background: #2563eb; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; }
 .primary-btn:disabled { opacity: 0.6; }
+
+/* App instalada no iPad: deixa espaço para a barra de estado e para os
+   botões de janela do iPadOS (canto superior esquerdo). */
+@media (display-mode: standalone) and (pointer: coarse) and (min-width: 701px) {
+  .app { padding-top: max(env(safe-area-inset-top), 0px); }
+  .topbar { padding-left: max(76px, env(safe-area-inset-left)); min-height: 44px; }
+}

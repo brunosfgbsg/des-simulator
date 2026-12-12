@@ -120,7 +120,7 @@ export type QueueDiscipline = 'FIFO' | 'LIFO' | 'lowestAttribute' | 'highestAttr
 interface QueueProps {
   /**
    * Nome da fila, único no modelo. É usado nos relatórios e nas expressões,
-   * ex.: NQ(Fila_forno) dá o número de entidades à espera nesta fila.
+   * ex.: NQ(Fila_Cozer_piza) dá o número de entidades à espera nesta fila.
    */
   queueName: string;
   queueDiscipline: QueueDiscipline;
@@ -268,7 +268,7 @@ export interface Connection {
 /**
  * Estatística contínua no tempo: o valor da expressão é acompanhado durante a
  * simulação e o relatório dá a média no tempo (cada valor pesa o tempo que durou, como o Av-len do BSF), o mínimo e o máximo
- * (ex.: "NQ(Fila_forno) + NR(forno)" = pizas no sistema do forno).
+ * (ex.: "NQ(Fila_Cozer_piza) + NR(forno)" = pizas no sistema do forno).
  */
 export interface TimeStatistic {
   name: string;

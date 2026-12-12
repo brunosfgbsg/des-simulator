@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Model } from '../model/types';
 import { migrateModel } from '../model/migrate';
+import { syncQueueNames } from '../model/queues';
 
 const STORAGE_KEY = 'des-simulator:model';
 const MAX_HISTORY = 100;
@@ -30,7 +31,7 @@ export function useModelHistory(initial: () => Model) {
 
   const update = useCallback((fn: (m: Model) => Model, coalesceKey?: string) => {
     setState((s) => {
-      const next = fn(s.present);
+      const next = syncQueueNames(fn(s.present));
       if (next === s.present) return s;
       const coalesce = coalesceKey !== undefined && coalesceKey === lastKey.current;
       lastKey.current = coalesceKey ?? null;

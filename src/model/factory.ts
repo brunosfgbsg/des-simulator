@@ -1,6 +1,6 @@
 import type { Block, BlockType, Model, Position } from './types';
 import { MODEL_FORMAT_VERSION } from './types';
-import { blockQueueName } from './validate';
+import { queueNameFor } from './queues';
 
 export function uniqueId(prefix: string, taken: Iterable<string>): string {
   const set = new Set(taken);
@@ -49,8 +49,7 @@ export function createBlock(type: BlockType, position: Position, model: Model): 
   const id = uniqueId(`${type}_`, model.blocks.map((b) => b.id));
   const name = uniqueId(`${NAMES[type]} `, model.blocks.map((b) => b.name));
   const resourceId = model.resources[0]?.id ?? '';
-  const queueName = () =>
-    uniqueId('Fila_', model.blocks.map((b) => blockQueueName(b)).filter((q): q is string => !!q));
+  const queueName = () => queueNameFor(name);
   const base = { id, name, position };
   switch (type) {
     case 'create':
