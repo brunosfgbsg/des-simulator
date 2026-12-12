@@ -3,6 +3,11 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.2.2 (2026-12-12)
+- Ajudante de expressões: em "Estado do sistema" a função NEF vem escolhida
+  à partida, para a lista de filas aparecer logo; NEF, NRO, NRL e CR também
+  aparecem no separador "Funções"
+
 ## v0.2.1 (2026-12-12)
 - Verificar fluxo: as filas acumulam por cima do bloco respetivo, só até à
   largura do bloco, com um contador do tamanho da fila em tempo real

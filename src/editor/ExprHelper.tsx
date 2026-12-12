@@ -55,7 +55,8 @@ type StateFn = (typeof STATE_FUNCTIONS)[number];
 export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
   const model = useModel();
   const [tab, setTab] = useState<Tab>('estado');
-  const [stateFn, setStateFn] = useState<StateFn | null>(null);
+  // NEF fica escolhida à partida, para as filas aparecerem logo.
+  const [stateFn, setStateFn] = useState<StateFn | null>(STATE_FUNCTIONS[0]);
   const [hint, setHint] = useState<string>('Toque num elemento para o inserir na expressão.');
 
   const queues = model.blocks.map(blockQueueName).filter((q): q is string => !!q);
@@ -78,7 +79,11 @@ export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
       ],
       empty: '',
     },
-    funcoes: { title: 'Funções', items: [...FUNCTIONS, ...RANDOM], empty: '' },
+    funcoes: {
+      title: 'Funções',
+      items: [...STATE_FUNCTIONS.map((f) => fn(f.name, f.arg === 'queue' ? 'fila' : 'recurso', `${f.title}: ${f.help}`)), ...FUNCTIONS, ...RANDOM],
+      empty: '',
+    },
   };
   const g = groups[tab];
 
