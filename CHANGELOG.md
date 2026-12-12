@@ -3,6 +3,12 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.3.2 (2026-12-12)
+- Correção no motor: os acontecimentos que ocorrem exatamente no instante
+  final (ex.: um fim de serviço em t = duração, que tira a entidade seguinte
+  da fila) passam a ser processados antes do fim da simulação. Antes, o fim
+  era processado primeiro e a espera dessa entidade não era registada
+
 ## v0.3.1 (2026-12-12)
 - Janela dos resultados centrada sobre a área do fluxograma (iPad e
   computador)

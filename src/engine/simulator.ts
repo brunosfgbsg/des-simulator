@@ -91,8 +91,9 @@ class EventList {
   get size() {
     return this.h.length;
   }
-  push(time: number, ev: Ev) {
-    const item = { time, seq: this.seq++, ev };
+  /** `last`: no mesmo instante, fica depois de todos os outros (usado no fim da simulação). */
+  push(time: number, ev: Ev, last = false) {
+    const item = { time, seq: last ? Number.MAX_SAFE_INTEGER : this.seq++, ev };
     const h = this.h;
     h.push(item);
     let i = h.length - 1;
@@ -698,7 +699,10 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
     if (b.type === 'create') events.push(b.firstArrival, { kind: 'arrival', blockId: b.id });
   }
   if (warmUp > 0) events.push(warmUp, { kind: 'warmup' });
-  events.push(runLength, { kind: 'end' });
+  // O fim é o último acontecimento do seu instante: os acontecimentos que
+  // ocorrem exatamente em t = duração (ex.: um fim de serviço que liberta o
+  // recurso) ainda são processados e contam nas estatísticas.
+  events.push(runLength, { kind: 'end' }, true);
   updateTimeStats();
 
   // --- Ciclo principal
