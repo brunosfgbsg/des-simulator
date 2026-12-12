@@ -8,6 +8,8 @@ import { ExprInput, Field, NumberInput, Select, TextInput } from './fields';
 interface Props {
   block: Block;
   model: Model;
+  /** Problemas de validação deste bloco. */
+  issues?: string[];
   onChange: (b: Block) => void;
   onDelete: () => void;
   /** Remove as ligações de uma porta que deixou de existir (ramos do Decidir). */
@@ -21,7 +23,7 @@ const DISCIPLINES: { value: QueueDiscipline; label: string }[] = [
   { value: 'highestAttribute', label: 'Maior valor de atributo' },
 ];
 
-export function PropertiesPanel({ block, model, onChange, onDelete, onRemovePort }: Props) {
+export function PropertiesPanel({ block, model, issues = [], onChange, onDelete, onRemovePort }: Props) {
   const info = BLOCK_CATALOG[block.type];
   const set = (patch: Partial<Block>) => onChange({ ...block, ...patch } as Block);
 
@@ -66,7 +68,12 @@ export function PropertiesPanel({ block, model, onChange, onDelete, onRemovePort
         <button className="danger-btn" onClick={onDelete} title="Apagar bloco (tecla Delete)">Apagar</button>
       </div>
       <p className="panel-desc">{info.description}</p>
-      <Field label="Nome">
+      {issues.length > 0 && (
+        <ul className="block-issues">
+          {issues.map((m, i) => <li key={i}>⚠ {m}</li>)}
+        </ul>
+      )}
+      <Field label="Nome" hint={'queueName' in block && block.queueName ? 'O nome da fila acompanha o nome do bloco' : undefined}>
         <TextInput value={block.name} onChange={(name) => set({ name })} />
       </Field>
 

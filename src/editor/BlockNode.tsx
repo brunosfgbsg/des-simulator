@@ -1,40 +1,44 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { Block } from '../model/types';
 import { outputPorts, hasInput } from '../model/types';
-import { BLOCK_CATALOG } from './blockCatalog';
+import { BLOCK_CATALOG, portLabel } from './blockCatalog';
 
-export type BlockNodeData = { block: Block; summary: string; hasIssue: boolean };
+export type BlockNodeData = { block: Block; summary: string; issues: string[]; queueName?: string };
 export type BlockNodeType = Node<BlockNodeData, 'block'>;
 
 export function BlockNode({ data, selected }: NodeProps<BlockNodeType>) {
-  const { block, summary, hasIssue } = data;
+  const { block, summary, issues, queueName } = data;
   const info = BLOCK_CATALOG[block.type];
   const ports = outputPorts(block);
-  const portLabel = (p: string) =>
-    block.type === 'decide' ? (block.branches.find((b) => b.port === p)?.label ?? 'Senão') : '';
+  const bad = issues.length > 0;
 
   return (
     <div
-      className="block-node"
-      style={{ borderColor: hasIssue ? '#dc2626' : info.color, boxShadow: selected ? `0 0 0 2px ${info.color}55` : undefined }}
+      className={`block-node t-${block.type} ${bad ? 'has-issue' : ''} ${selected ? 'selected' : ''}`}
+      style={{ borderColor: bad ? '#dc2626' : info.color, boxShadow: selected ? `0 0 0 3px ${info.color}66` : undefined }}
+      title={bad ? issues.join('\n') : undefined}
     >
-      {hasInput(block) && <Handle type="target" position={Position.Left} />}
+      {hasInput(block) && <Handle type="target" position={Position.Left} className="h-in" />}
       <div className="block-head" style={{ background: info.color }}>
         <span className="block-icon">{info.icon}</span> {info.label}
+        {bad && <span className="issue-badge" aria-label={`${issues.length} problema(s)`}>⚠ {issues.length}</span>}
       </div>
       <div className="block-body">
         <div className="block-name">{block.name}</div>
         {summary && <div className="block-summary">{summary}</div>}
+        {queueName && <div className="block-queue" title="Fila de espera deste bloco">⧗ {queueName}</div>}
       </div>
+      {queueName && <div className="queue-glyph" aria-hidden><i /><i /><i /></div>}
       {ports.map((p, i) => (
         <Handle
           key={p}
           id={p}
           type="source"
           position={Position.Right}
+          className="h-out"
           style={{ top: `${((i + 1) / (ports.length + 1)) * 100}%` }}
         >
-          {block.type === 'decide' && <span className="port-label">{portLabel(p)}</span>}
+          {block.type === 'decide' && <span className="port-label">{portLabel(block, p)}</span>}
         </Handle>
       ))}
     </div>

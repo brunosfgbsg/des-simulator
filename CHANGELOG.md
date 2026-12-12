@@ -3,6 +3,22 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.1.2 (2026-12-12)
+- Arrastar blocos da paleta para o fluxograma também com o dedo (iPhone/iPad);
+  tocar continua a pôr o bloco no centro
+- Filas com nome automático: Fila_<nome do bloco>, não editável; ao mudar o
+  nome do bloco, as expressões NQ(...) são atualizadas. Nomes de bloco únicos
+- Ferramentas do fluxograma: seleção múltipla, selecionar tudo, duplicar,
+  copiar/colar, apagar, alinhamento automático, grelha magnética
+- Ligações: pegas maiores ao toque, etiquetas com a percentagem/condição nas
+  saídas do Decidir
+- Blocos com aviso de problemas, lista de problemas no painel do bloco,
+  indicação da fila; separadores Bloco/Modelo no painel lateral
+- Painel do modelo com a lista de filas de espera
+- Vários modelos guardados no dispositivo (Modelos: novo, abrir, duplicar,
+  apagar, importar, exportar com a folha de partilha do iOS)
+- Barra de cima já não fica tapada pela barra de estado do iPad
+
 ## v0.1.1 (2026-12-12)
 - Motor de simulação por planeamento de acontecimentos, num Web Worker
 - Botão Simular: replicações, warm-up, intervalos de confiança (t de Student)

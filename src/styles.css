@@ -168,3 +168,72 @@ button.status { border: none; color: #fff; }
 .field-error.big { font-size: 14px; }
 .run-btn { background: #059669 !important; border-color: #047857 !important; }
 .run-btn:disabled { background: #374151 !important; }
+
+/* ------------------------------------------------------------------ */
+/* Editor v0.1.2: paleta arrastável, ferramentas do fluxograma, filas   */
+/* ------------------------------------------------------------------ */
+button.model-name { background: none; border: 1px solid transparent; color: #fff; opacity: 0.85; border-radius: 4px; padding: 2px 6px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.model-name:hover { border-color: #4b5563; opacity: 1; }
+
+.palette-item { touch-action: pan-y; -webkit-user-select: none; -webkit-touch-callout: none; }
+.drag-ghost { position: fixed; z-index: 200; pointer-events: none; transform: translate(-50%, -50%) scale(1.05); display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #fff; border: 2px solid; border-radius: 8px; box-shadow: 0 8px 20px rgba(0,0,0,0.25); font-size: 13px; font-weight: 600; opacity: 0.6; }
+.drag-ghost.ok { opacity: 0.95; }
+
+.canvas-tools { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 5; display: flex; gap: 4px; flex-wrap: wrap; pointer-events: none; }
+.canvas-tools button { pointer-events: auto; display: inline-flex; gap: 4px; align-items: center; background: #fff; border: 1px solid #d1d5db; border-radius: 6px; padding: 4px 8px; font-size: 12px; color: #374151; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.canvas-tools button:hover:not(:disabled) { background: #f3f4f6; }
+.canvas-tools button:disabled { opacity: 0.4; cursor: default; }
+.canvas-tools button.active { background: #dbeafe; border-color: #60a5fa; color: #1d4ed8; }
+.canvas-tools .ti { font-size: 13px; }
+
+.side-tabs { display: flex; gap: 4px; padding: 8px 12px 0; }
+.side-tabs button { flex: 1; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 6px; padding: 4px 0; font-size: 13px; }
+.side-tabs button.active { background: #1f2937; color: #fff; border-color: #1f2937; }
+
+.block-node { position: relative; }
+.block-head { display: flex; align-items: center; gap: 4px; }
+.issue-badge { margin-left: auto; background: #fff; color: #b91c1c; border-radius: 8px; padding: 0 5px; font-size: 10px; font-weight: 700; }
+.block-node.has-issue { background: #fffafa; }
+.block-queue { margin-top: 3px; font-size: 11px; color: #92400e; font-family: ui-monospace, Menlo, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue-glyph { position: absolute; left: 8px; top: -9px; display: flex; gap: 2px; }
+.queue-glyph i { width: 6px; height: 8px; background: #fbbf24; border: 1px solid #b45309; border-radius: 1px; }
+.block-node.t-create, .block-node.t-dispose { border-radius: 20px; }
+.block-node.t-create .block-head, .block-node.t-dispose .block-head { border-radius: 17px 17px 0 0; padding-left: 12px; }
+.block-node.t-decide { border-style: dashed; }
+.port-label { left: 12px; top: -9px; background: rgba(255,255,255,0.9); padding: 0 3px; border-radius: 3px; color: #9d174d; font-weight: 600; }
+.react-flow__handle { width: 12px; height: 12px; border: 2px solid #fff; background: #6b7280; }
+.react-flow__handle.h-out { background: #374151; }
+.react-flow__handle.connectingfrom, .react-flow__handle.connectionindicator:hover { background: #2563eb; }
+.react-flow__handle.valid { background: #16a34a; }
+.react-flow__edge.selected .react-flow__edge-path, .react-flow__edge:focus .react-flow__edge-path { stroke: #2563eb; stroke-width: 3; }
+
+.block-issues { margin: 6px 0; padding: 6px 8px 6px 22px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; color: #991b1b; font-size: 12px; list-style: none; padding-left: 8px; }
+.block-issues li { margin: 2px 0; }
+code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 4px; }
+.list-row { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 5px 8px; margin: 4px 0; }
+.list-row:hover { background: #f9fafb; }
+.muted { color: #6b7280; font-size: 12px; }
+.issues-title { display: flex; align-items: center; }
+.issues-title .icon-btn { margin-left: auto; width: 22px; height: 22px; }
+
+.modal.models { max-width: 520px; }
+.models-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.models-actions .small-btn { margin-top: 0; padding: 6px 10px; }
+.models-list { list-style: none; padding: 0; margin: 8px 0 0; }
+.models-list li { display: flex; align-items: center; gap: 4px; border: 1px solid #e5e7eb; border-radius: 8px; margin: 6px 0; padding: 2px 4px 2px 0; }
+.models-list li.current { border-color: #60a5fa; background: #eff6ff; }
+.models-open { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: none; border: none; padding: 6px 10px; text-align: left; }
+
+@media (pointer: coarse) {
+  .react-flow__handle { width: 22px; height: 22px; }
+  .react-flow__handle.h-out { right: -11px; }
+  .react-flow__handle.h-in { left: -11px; }
+  .canvas-tools button { padding: 7px 10px; font-size: 13px; }
+  .side-tabs button { padding: 8px 0; }
+}
+@media (max-width: 1100px) { .canvas-tools .tl { display: none; } .canvas-tools .ti { font-size: 16px; min-width: 18px; } }
+@media (max-width: 700px) {
+  .palette-item { touch-action: pan-x; }
+  .brand { display: none; }
+  button.model-name { max-width: 28vw; font-size: 12px; }
+}

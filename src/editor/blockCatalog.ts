@@ -59,9 +59,37 @@ export function summarizeBlock(b: Block, resourceName: (id: string) => string): 
     case 'release': return `${resourceName(b.resourceId)} ×${b.quantity}`;
     case 'delay': return describeDistribution(b.duration);
     case 'assign': return b.assignments.map((a) => `${a.name} = ${a.expression}`).join('; ');
-    case 'decide': return b.mode === 'chance' ? 'por probabilidade' : 'por condição';
+    case 'decide':
+      return b.mode === 'chance'
+        ? b.branches.map((br) => `${br.label} ${pct(br.probability ?? 0)}`).join(' · ') + ` · senão ${pct(elseProbability(b))}`
+        : `por condição (${b.branches.length + 1} saídas)`;
     case 'record': return b.statistic;
     case 'dispose': return '';
   }
   return '';
+}
+
+function pct(p: number): string {
+  return `${Math.round(p * 1000) / 10}%`;
+}
+
+/** Probabilidade da saída "senão" no modo por probabilidade. */
+export function elseProbability(b: Extract<Block, { type: 'decide' }>): number {
+  return Math.max(0, 1 - b.branches.reduce((s, br) => s + (br.probability ?? 0), 0));
+}
+
+/** Etiqueta mostrada sobre a ligação que sai de uma porta (só no Decidir). */
+export function edgeLabel(b: Block, port: string): string {
+  if (b.type !== 'decide') return '';
+  const br = b.branches.find((x) => x.port === port);
+  if (b.mode === 'chance') return br ? `${br.label} (${pct(br.probability ?? 0)})` : `Senão (${pct(elseProbability(b))})`;
+  return br ? br.label : 'Senão';
+}
+
+/** Etiqueta curta junto à porta de saída do bloco. */
+export function portLabel(b: Block, port: string): string {
+  if (b.type !== 'decide') return '';
+  const br = b.branches.find((x) => x.port === port);
+  if (b.mode === 'chance') return br ? `${br.label} ${pct(br.probability ?? 0)}` : `Senão ${pct(elseProbability(b))}`;
+  return br ? br.label : 'Senão';
 }

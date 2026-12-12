@@ -1,15 +1,21 @@
 import type { Model } from '../model/types';
+import { blockHasQueue } from '../model/queues';
 import { toIdentifier, uniqueId } from '../model/factory';
 import { ExprInput, Field, NumberInput, TextInput } from './fields';
 
 interface Props {
   model: Model;
   onChange: (m: Model, coalesceKey?: string) => void;
+  /** Mostra e seleciona um bloco no fluxograma. */
+  onSelectBlock?: (id: string) => void;
 }
 
 /** Painel mostrado quando nenhum bloco está selecionado: dados globais do modelo. */
-export function ModelPanel({ model, onChange }: Props) {
+export function ModelPanel({ model, onChange, onSelectBlock }: Props) {
   const s = model.settings;
+  const queueBlocks = model.blocks.filter(blockHasQueue);
+  const resName = (id?: string) => model.resources.find((r) => r.id === id)?.name ?? '(sem recurso)';
+  const usage = (id: string) => model.blocks.filter((b) => 'resourceId' in b && b.resourceId === id).length;
   const setSettings = (patch: Partial<Model['settings']>) => onChange({ ...model, settings: { ...s, ...patch } }, 'settings');
 
   const renameResourceId = (oldId: string, raw: string) => {
@@ -57,7 +63,7 @@ export function ModelPanel({ model, onChange }: Props) {
   return (
     <div className="panel">
       <div className="panel-title">Modelo</div>
-      <p className="panel-desc">Clique num bloco para editar as suas propriedades.</p>
+      <p className="panel-desc">Toque num bloco para editar as suas propriedades.</p>
       <Field label="Nome do modelo">
         <TextInput value={model.name} onChange={(name) => onChange({ ...model, name }, 'name')} />
       </Field>
@@ -88,8 +94,8 @@ export function ModelPanel({ model, onChange }: Props) {
             <NumberInput value={r.capacity} integer onChange={(capacity) => onChange({ ...model, resources: model.resources.map((x, j) => (j === i ? { ...x, capacity } : x)) }, `res-cap:${i}`)} />
             <button
               className="icon-btn"
-              title="Remover"
-              onClick={() => onChange({ ...model, resources: model.resources.filter((_, j) => j !== i) })}
+              title={usage(r.id) ? `Remover (usado em ${usage(r.id)} bloco(s))` : 'Remover'}
+              onClick={() => (usage(r.id) === 0 || window.confirm(`O recurso "${r.name}" é usado em ${usage(r.id)} bloco(s). Remover mesmo assim?`)) && onChange({ ...model, resources: model.resources.filter((_, j) => j !== i) })}
             >
               ✕
             </button>
@@ -105,6 +111,19 @@ export function ModelPanel({ model, onChange }: Props) {
         >
           + recurso
         </button>
+      </fieldset>
+
+
+      <fieldset>
+        <legend>Filas de espera</legend>
+        <p className="panel-desc">Criadas automaticamente, uma por cada bloco que ocupa um recurso. O nome vem do nome do bloco. Toque numa fila para ver o bloco.</p>
+        {queueBlocks.length === 0 && <p className="panel-desc">Ainda não há filas.</p>}
+        {queueBlocks.map((b) => (
+          <button key={b.id} className="list-row" onClick={() => onSelectBlock?.(b.id)}>
+            <code>{'queueName' in b ? b.queueName : ''}</code>
+            <span className="muted">{b.name} · {resName('resourceId' in b ? b.resourceId : undefined)}</span>
+          </button>
+        ))}
       </fieldset>
 
       {listEditor('variables', 'Variáveis globais', 'Partilhadas por todo o modelo.')}
