@@ -215,6 +215,12 @@ function blockResource(b: Block): string | undefined {
   return undefined;
 }
 
+/** Traçado SVG da ligação, tal como desenhado no fluxograma (coordenadas do fluxograma). */
+function edgePath(connId: string): string | null {
+  const el = document.querySelector(`.react-flow__edge[data-id="${CSS.escape(connId)}"] path.react-flow__edge-path`);
+  return el?.getAttribute('d') ?? null;
+}
+
 const colorOf = (types: string[], type: string) => TYPE_COLORS[Math.max(0, types.indexOf(type)) % TYPE_COLORS.length];
 
 // ---------------------------------------------------------------------------
@@ -256,6 +262,31 @@ export function FlowOverlay({ player, model, selected, onSelect }: { player: Flo
         x = g.x + 4 + 8 * k + i * 16 * k;
         y = g.y + g.h - 9 * k;
       } else {
+        // Acabou de passar por uma ligação: segue o traçado da seta.
+        const st = steps[e.changedAt];
+        const conn = st.kind === 'move' ? model.connections.find((c) => c.from === st.blockId && c.fromPort === (st.port ?? 'out') && c.to === st.to) : undefined;
+        const d = conn ? edgePath(conn.id) : null;
+        if (d) {
+          return (
+            <div
+              key={`${e.id}-m${e.changedAt}`}
+              className={`flow-dot moving ${selected === e.id ? 'selected' : ''}`}
+              style={{
+                offsetPath: `path('${d}')`,
+                transform: `scale(${k})`,
+                background: colorOf(types, e.type),
+                animationDuration: `${player.playing ? player.moveMs : 350}ms`,
+              }}
+              title={`${e.type} n.º ${e.id}`}
+              onClick={(ev) => {
+                ev.stopPropagation();
+                onSelect(e.id);
+              }}
+            >
+              {e.id}
+            </div>
+          );
+        }
         const i = inIdx.get(e.blockId) ?? 0;
         inIdx.set(e.blockId, i + 1);
         x += i * 6;

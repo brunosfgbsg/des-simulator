@@ -3,6 +3,10 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.2.6 (2026-12-12)
+- Verificar fluxo: as entidades deslocam-se ao longo do traçado das
+  ligações/setas (incluindo as curvas), em vez de em linha reta
+
 ## v0.2.5 (2026-12-12)
 - Ajudante de expressões: teclas 0 a 9 e ponto decimal junto aos operadores
 

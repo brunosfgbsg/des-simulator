@@ -352,3 +352,6 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 .expr-digit { background: #f3f4f6; font-size: 15px; }
 @media (pointer: coarse) { .expr-digit { padding: 9px 0; font-size: 17px; } }
 @media (max-width: 700px) { .expr-digits { grid-template-columns: repeat(6, 1fr); } }
+/* Entidade a percorrer uma ligação: segue o traçado SVG da seta. */
+.flow-dot.moving { transition: none; offset-rotate: 0deg; offset-anchor: center; offset-distance: 100%; animation-name: flow-along; animation-timing-function: ease-in-out; animation-fill-mode: both; }
+@keyframes flow-along { from { offset-distance: 0%; } to { offset-distance: 100%; } }
