@@ -338,6 +338,24 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
     nq: (q) => queuesByName.get(q)?.items.length ?? 0,
     nr: (r) => resources.get(r)?.busy ?? 0,
     mr: (r) => resources.get(r)?.capacity ?? 0,
+    stat(fn, name) {
+      if (fn === 'NMO' || fn === 'NXO' || fn === 'TUR') {
+        const r = resources.get(name);
+        if (!r) return 0;
+        if (fn === 'NXO') return r.busyStat.max;
+        const m = r.busyStat.mean(tnow);
+        return fn === 'NMO' ? m : m / r.capacity;
+      }
+      const q = queuesByName.get(name);
+      if (!q) return 0;
+      switch (fn) {
+        case 'TMF': return q.wait.n ? q.wait.mean : 0;
+        case 'TXF': return q.wait.n ? q.wait.max : 0;
+        case 'NMF': return q.length.mean(tnow);
+        case 'NXF': return q.length.max;
+        case 'NTF': return q.entered;
+      }
+    },
     random(fn, a) {
       switch (fn) {
         case 'UNIF': return sampleUniform(exprRng, a[0], a[1]);

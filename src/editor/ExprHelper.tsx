@@ -104,18 +104,24 @@ export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
       {tab === 'estado' && (
         <div className="expr-state">
           <div className="expr-step">1. Escolha a função</div>
-          <div className="expr-fns">
-            {STATE_FUNCTIONS.map((f) => (
-              <button
-                key={f.name}
-                className={`expr-fn ${stateFn?.name === f.name ? 'active' : ''}`}
-                onClick={() => { setStateFn(f); setHint(`${f.name}: ${f.title}, ${f.help}.`); }}
-              >
-                <span className="sigla">{f.name}</span>
-                <span className="fn-title">{f.title}</span>
-              </button>
-            ))}
-          </div>
+          {(['queue', 'resource'] as const).map((kind) => (
+            <div key={kind}>
+              <div className="expr-group">{kind === 'queue' ? 'Filas de espera' : 'Recursos'}</div>
+              <div className="expr-fns">
+                {STATE_FUNCTIONS.filter((f) => f.arg === kind).map((f) => (
+                  <button
+                    key={f.name}
+                    className={`expr-fn ${stateFn?.name === f.name ? 'active' : ''}`}
+                    onClick={() => { setStateFn(f); setHint(`${f.name}: ${f.title}, ${f.help}.`); }}
+                  >
+                    <span className="sigla">{f.name}</span>
+                    <span className="fn-title">{f.title}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          {stateFn && <p className="expr-fn-help">{stateFn.name}: {stateFn.help}{['TMF', 'TXF', 'NMF', 'NXF', 'NTF', 'NMO', 'NXO', 'TUR'].includes(stateFn.name) ? '. Valor acumulado desde o início (ou desde o fim do warm-up) até ao instante atual.' : '.'}</p>}
           {stateFn && (
             <>
               <div className="expr-step">2. Escolha {stateFn.arg === 'queue' ? 'a fila' : 'o recurso'}</div>

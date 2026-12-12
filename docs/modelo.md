@@ -93,6 +93,12 @@ equivalente às sementes separadas do VBA.
   `NEF(fila)` Número de Entidades na Fila, `NRO(recurso)` Número de Recursos
   Ocupados, `NRL(recurso)` Número de Recursos Livres e `CR(recurso)`
   Capacidade do Recurso. Ex.: `NEF(Fila_Atender_ao_balcao) >= 5`. Os nomes
+  Estatísticas acumuladas (desde o início ou desde o fim do warm-up até ao
+  instante atual): filas `TMF` tempo médio na fila (média aritmética das
+  esperas já terminadas), `TXF` tempo máximo na fila, `NMF` número médio na
+  fila (média no tempo), `NXF` número máximo na fila, `NTF` número total que
+  entrou na fila; recursos `NMO` número médio ocupados (média no tempo), `NXO`
+  número máximo ocupados, `TUR` taxa de utilização (NMO / CR).
   antigos (NQ, NR, livres, MR) são convertidos automaticamente.
 
 ## Exemplo

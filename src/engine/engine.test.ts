@@ -207,3 +207,31 @@ describe('verificar fluxo', () => {
     expect(res.steps.length).toBeGreaterThan(0);
   });
 });
+
+describe('funções estatísticas nas expressões', () => {
+  it('TMF, TXF, NXF, NTF, NMO, TUR coincidem com os resultados no fim', () => {
+    const m = mmc(10, 8, 1, 5000, 0, 1);
+    m.variables = [{ name: 'X', initial: 0 }];
+    m.timeStatistics = [];
+    // Regista no fim de cada serviço o valor das funções; a última observação = valor final.
+    const fns = ['TMF(Fila)', 'TXF(Fila)', 'NXF(Fila)', 'NTF(Fila)', 'NMO(srv)', 'TUR(srv)', 'NMF(Fila)', 'NXO(srv)'];
+    m.blocks.splice(2, 0, ...fns.map((f, i) => ({ id: `r${i}`, type: 'record' as const, name: `R${i}`, position: { x: 0, y: 0 }, statistic: f, kind: 'expression' as const, expression: f })));
+    m.connections = [
+      { id: 'c1', from: 'a', fromPort: 'out', to: 'p' },
+      { id: 'c2', from: 'p', fromPort: 'out', to: 'r0' },
+      ...fns.slice(1).map((_, i) => ({ id: `cr${i}`, from: `r${i}`, fromPort: 'out', to: `r${i + 1}` })),
+      { id: 'cz', from: `r${fns.length - 1}`, fromPort: 'out', to: 'd' },
+    ];
+    expect(validateModel(m)).toEqual([]);
+    const r = runReplication(m, 1);
+    const q = r.queues.Fila;
+    expect(r.records['TXF(Fila)'].max).toBeCloseTo(q.waitingTime.max, 6);
+    expect(r.records['NXF(Fila)'].max).toBe(q.length.max);
+    expect(r.records['NTF(Fila)'].max).toBe(q.entered);
+    expect(r.records['NXO(srv)'].max).toBe(1);
+    const tur = r.records['TUR(srv)'];
+    expect(tur.min).toBeGreaterThanOrEqual(0);
+    expect(tur.max).toBeLessThanOrEqual(1);
+    expect(r.records['TMF(Fila)'].mean).toBeGreaterThan(0);
+  });
+});

@@ -13,6 +13,7 @@
  *                      NRO(recurso)   Número de Recursos Ocupados
  *                      NRL(recurso)   Número de Recursos Livres
  *                      CR(recurso)    Capacidade do Recurso
+ *   estatísticas       TMF TXF NMF NXF NTF (filas), NMO NXO TUR (recursos)
  *   (os nomes antigos NQ, NR, livres e MR continuam a ser aceites)
  *   aleatórias         UNIF(a,b) EXPO(m) NORM(m,dp) TRIA(a,m,b)
  *
@@ -57,6 +58,14 @@ export const FUNCTIONS: Record<string, FnSpec> = {
   NRO: { min: 1, max: 1, arg: 'resource' },
   NRL: { min: 1, max: 1, arg: 'resource' },
   CR: { min: 1, max: 1, arg: 'resource' },
+  TMF: { min: 1, max: 1, arg: 'queue' },
+  TXF: { min: 1, max: 1, arg: 'queue' },
+  NMF: { min: 1, max: 1, arg: 'queue' },
+  NXF: { min: 1, max: 1, arg: 'queue' },
+  NTF: { min: 1, max: 1, arg: 'queue' },
+  NMO: { min: 1, max: 1, arg: 'resource' },
+  NXO: { min: 1, max: 1, arg: 'resource' },
+  TUR: { min: 1, max: 1, arg: 'resource' },
   UNIF: { min: 2, max: 2, arg: 'expr' },
   EXPO: { min: 1, max: 1, arg: 'expr' },
   NORM: { min: 2, max: 2, arg: 'expr' },
@@ -72,7 +81,18 @@ export const STATE_FUNCTIONS = [
   { name: 'NRO', arg: 'resource', title: 'Número de Recursos Ocupados', help: 'unidades do recurso ocupadas neste instante' },
   { name: 'NRL', arg: 'resource', title: 'Número de Recursos Livres', help: 'unidades do recurso livres neste instante' },
   { name: 'CR', arg: 'resource', title: 'Capacidade do Recurso', help: 'número total de unidades do recurso' },
+  { name: 'TMF', arg: 'queue', title: 'Tempo Médio na Fila', help: 'média aritmética do tempo de espera das entidades que já saíram da fila (inclui esperas de 0)' },
+  { name: 'TXF', arg: 'queue', title: 'Tempo Máximo na Fila', help: 'maior tempo de espera registado até agora' },
+  { name: 'NMF', arg: 'queue', title: 'Número Médio na Fila', help: 'média no tempo do número de entidades na fila até agora' },
+  { name: 'NXF', arg: 'queue', title: 'Número Máximo na Fila', help: 'maior número de entidades que esteve na fila até agora' },
+  { name: 'NTF', arg: 'queue', title: 'Número Total que entrou na Fila', help: 'entidades que já passaram pela fila (inclui as que não esperaram)' },
+  { name: 'NMO', arg: 'resource', title: 'Número Médio de recursos Ocupados', help: 'média no tempo das unidades ocupadas até agora' },
+  { name: 'NXO', arg: 'resource', title: 'Número Máximo de recursos Ocupados', help: 'maior número de unidades ocupadas ao mesmo tempo até agora' },
+  { name: 'TUR', arg: 'resource', title: 'Taxa de Utilização do Recurso', help: 'NMO / CR, entre 0 e 1' },
 ] as const;
+
+/** Funções estatísticas de filas e recursos (calculadas pelo motor; reiniciam no fim do warm-up). */
+export type StatFunction = 'TMF' | 'TXF' | 'NMF' | 'NXF' | 'NTF' | 'NMO' | 'NXO' | 'TUR';
 
 /** Converte os nomes antigos das funções de estado numa expressão (NQ( → NEF( ...). */
 export function renameLegacyFunctions(src: string): string {
@@ -297,6 +317,8 @@ export interface EvalContext {
   nr(resource: string): number;
   mr(resource: string): number;
   random(fn: 'UNIF' | 'EXPO' | 'NORM' | 'TRIA', args: number[]): number;
+  /** Estatísticas acumuladas de filas e recursos (0 se não houver). */
+  stat?(fn: StatFunction, name: string): number;
 }
 
 export function evalExpr(e: Expr, ctx: EvalContext): number {
@@ -337,6 +359,8 @@ export function evalExpr(e: Expr, ctx: EvalContext): number {
         case 'NRO': return ctx.nr(name(0));
         case 'CR': return ctx.mr(name(0));
         case 'NRL': return ctx.mr(name(0)) - ctx.nr(name(0));
+        case 'TMF': case 'TXF': case 'NMF': case 'NXF': case 'NTF': case 'NMO': case 'NXO': case 'TUR':
+          return ctx.stat?.(e.fn, name(0)) ?? 0;
         case 'if': return evalExpr(e.args[0], ctx) ? evalExpr(e.args[1], ctx) : evalExpr(e.args[2], ctx);
       }
       const v = e.args.map((a) => evalExpr(a, ctx));

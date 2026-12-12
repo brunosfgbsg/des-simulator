@@ -3,6 +3,15 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.2.3 (2026-12-12)
+- Novas funções de estatística nas expressões (acumuladas desde o início ou
+  o fim do warm-up): filas TMF (tempo médio), TXF (tempo máximo), NMF (número
+  médio, média no tempo), NXF (número máximo), NTF (total que entrou);
+  recursos NMO (número médio ocupados), NXO (máximo ocupados), TUR (taxa de
+  utilização)
+- Ajudante de expressões agrupa as funções em "Filas de espera" e
+  "Recursos" e explica a função escolhida
+
 ## v0.2.2 (2026-12-12)
 - Ajudante de expressões: em "Estado do sistema" a função NEF vem escolhida
   à partida, para a lista de filas aparecer logo; NEF, NRO, NRL e CR também
