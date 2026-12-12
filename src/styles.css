@@ -72,3 +72,48 @@ legend { font-size: 12px; font-weight: 600; color: #374151; padding: 0 4px; }
 .block-summary { color: #4b5563; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .port-label { position: absolute; left: 10px; top: -8px; font-size: 10px; color: #374151; white-space: nowrap; pointer-events: none; }
 .react-flow__handle { width: 9px; height: 9px; }
+
+/* ------------------------------------------------------------------ */
+/* Ecrãs tácteis e pequenos (iPad, iPhone)                             */
+/* ------------------------------------------------------------------ */
+.app { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); background: #1f2937; }
+.workspace, .issues, .notice { background-clip: padding-box; }
+.workspace { background: #fff; }
+button.status { border: none; color: #fff; }
+.sheet-toggle { background: #2563eb; color: #fff; border: none; border-radius: 4px; padding: 3px 10px; font-size: 13px; }
+.canvas { position: relative; }
+.floating-delete { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 10; background: #dc2626; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+
+@media (pointer: coarse) {
+  .react-flow__handle { width: 16px; height: 16px; }
+  input, select, textarea { font-size: 16px; } /* evita o zoom automático do iOS */
+  .icon-btn { width: 34px; height: 34px; }
+  .small-btn { padding: 6px 12px; font-size: 14px; }
+  .palette-item { padding: 8px; }
+}
+
+/* iPad em vertical: paleta só com ícones */
+@media (max-width: 1100px) and (min-width: 701px) {
+  .palette { width: 64px; padding: 6px; }
+  .palette-item { flex-direction: column; gap: 2px; font-size: 9px; text-align: center; padding: 6px 2px; line-height: 1.1; }
+  .palette-icon { width: 28px; height: 28px; font-size: 14px; }
+  .palette-title, .palette-help { display: none; }
+  .side { width: 300px; }
+}
+
+/* iPhone: paleta em faixa inferior, painel como folha inferior */
+@media (max-width: 700px) {
+  .topbar { gap: 6px; padding: 6px 8px; }
+  .topbar .model-name { display: none; }
+  .toolbar button { padding: 4px 8px; }
+  .lbl { display: none; }
+  .toolbar .sep { width: 2px; }
+  .status { margin-left: auto; font-size: 12px; }
+  .workspace { flex-direction: column-reverse; position: relative; }
+  .palette { width: 100%; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; border-right: none; border-top: 1px solid #e5e7eb; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); flex-shrink: 0; }
+  .palette-item { flex-direction: column; flex: 0 0 auto; gap: 2px; font-size: 10px; margin: 0; padding: 6px 8px; min-width: 64px; text-align: center; }
+  .palette-title, .palette-help { display: none; }
+  .side.sheet { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; max-height: 60%; border-left: none; border-top: 1px solid #d1d5db; border-radius: 12px 12px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,0.15); z-index: 20; padding-bottom: env(safe-area-inset-bottom); }
+  .side.hidden { display: none; }
+  .issues { max-height: 35%; }
+}

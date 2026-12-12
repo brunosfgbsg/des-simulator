@@ -23,6 +23,7 @@ import { BLOCK_CATALOG, PALETTE_ORDER, summarizeBlock } from './blockCatalog';
 import { PropertiesPanel } from './PropertiesPanel';
 import { ModelPanel } from './ModelPanel';
 import { loadSavedModel, useModelHistory } from './useModelHistory';
+import { useMediaQuery } from './useMediaQuery';
 
 const nodeTypes = { block: BlockNode };
 const DRAG_MIME = 'application/des-block';
@@ -41,6 +42,9 @@ function EditorInner() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedEdges, setSelectedEdges] = useState<Set<string>>(new Set());
+  const phone = useMediaQuery('(max-width: 700px)');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [issuesOpen, setIssuesOpen] = useState(!phone);
 
   // --- Nós: o modelo é a fonte de verdade; o estado local guarda medidas e seleção.
   const [nodes, setNodes] = useState<BlockNodeType[]>([]);
@@ -62,6 +66,12 @@ function EditorInner() {
   const selectedIds = nodes.filter((n) => n.selected).map((n) => n.id);
   const selectedBlock = selectedIds.length === 1 ? model.blocks.find((b) => b.id === selectedIds[0]) : undefined;
 
+  // No iPhone o painel lateral é uma folha inferior que abre ao selecionar um bloco.
+  const selectedBlockId = selectedBlock?.id;
+  useEffect(() => {
+    if (phone && selectedBlockId) setSheetOpen(true);
+  }, [phone, selectedBlockId]);
+
   const edges: Edge[] = model.connections.map((c) => ({
     id: c.id,
     source: c.from,
@@ -69,6 +79,7 @@ function EditorInner() {
     target: c.to,
     type: 'smoothstep',
     selected: selectedEdges.has(c.id),
+    interactionWidth: 24,
     markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
   }));
 
@@ -162,6 +173,12 @@ function EditorInner() {
     if (b) flow.setCenter(b.position.x + 95, b.position.y + 30, { zoom: 1, duration: 300 });
   };
 
+  // Reenquadra depois de o layout (paleta, painéis) assentar, útil em ecrãs pequenos.
+  useEffect(() => {
+    const t = setTimeout(() => flow.fitView({ padding: 0.1 }), 150);
+    return () => clearTimeout(t);
+  }, [flow, phone]);
+
   // --- Teclado: desfazer / refazer
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -207,18 +224,23 @@ function EditorInner() {
         <strong>DES Simulator</strong>
         <span className="model-name">{model.name}</span>
         <div className="toolbar">
-          <button onClick={() => (model.blocks.length === 0 || window.confirm('Começar um modelo novo? O atual será substituído (exporte-o primeiro se o quiser guardar).')) && loadModel(emptyModel(), 'Modelo novo.')}>Novo</button>
-          <button onClick={() => fileRef.current?.click()}>Abrir…</button>
-          <button onClick={exportModel}>Exportar</button>
-          <button onClick={() => loadModel(example(), 'Exemplo da pizaria carregado.')}>Exemplo</button>
+          <button onClick={() => (model.blocks.length === 0 || window.confirm('Começar um modelo novo? O atual será substituído (exporte-o primeiro se o quiser guardar).')) && loadModel(emptyModel(), 'Modelo novo.')} title="Novo modelo">＋<span className="lbl"> Novo</span></button>
+          <button onClick={() => fileRef.current?.click()} title="Abrir ficheiro JSON">📂<span className="lbl"> Abrir</span></button>
+          <button onClick={exportModel} title="Exportar para JSON">⤓<span className="lbl"> Exportar</span></button>
+          <button onClick={() => loadModel(example(), 'Exemplo da pizaria carregado.')} title="Carregar o exemplo">★<span className="lbl"> Exemplo</span></button>
           <span className="sep" />
           <button onClick={undo} disabled={!canUndo} title="Desfazer (Ctrl+Z)">↶</button>
           <button onClick={redo} disabled={!canRedo} title="Refazer (Ctrl+Y)">↷</button>
         </div>
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ''; }} />
-        <span className={issues.length ? 'status bad' : 'status ok'}>
+        <button className={issues.length ? 'status bad' : 'status ok'} onClick={() => setIssuesOpen((o) => !o)} title="Mostrar ou esconder a lista de problemas">
           {issues.length ? `${issues.length} problema(s)` : 'Modelo válido'}
-        </span>
+        </button>
+        {phone && (
+          <button className="sheet-toggle" onClick={() => setSheetOpen((o) => !o)}>
+            {sheetOpen ? 'Fechar painel' : selectedBlock ? 'Propriedades' : 'Modelo'}
+          </button>
+        )}
       </header>
       {notice && (
         <div className="notice" onClick={() => setNotice(null)}>{notice} <span className="dismiss">✕</span></div>
@@ -242,7 +264,7 @@ function EditorInner() {
               </div>
             );
           })}
-          <p className="palette-help">Ligue a saída (direita) de um bloco à entrada (esquerda) de outro. Delete apaga a seleção.</p>
+          <p className="palette-help">Ligue a saída (direita) de um bloco à entrada (esquerda) de outro. Toque num bloco ou numa ligação para o editar ou apagar.</p>
         </nav>
         <main className="canvas" ref={canvasRef} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }} onDrop={onDrop}>
           <ReactFlow
@@ -261,10 +283,22 @@ function EditorInner() {
           >
             <Background />
             <Controls />
-            <MiniMap pannable zoomable />
+            {!phone && <MiniMap pannable zoomable />}
           </ReactFlow>
+          {selectedEdges.size > 0 && (
+            <button
+              className="floating-delete"
+              onClick={() => {
+                const ids = selectedEdges;
+                update((m) => ({ ...m, connections: m.connections.filter((c) => !ids.has(c.id)) }));
+                setSelectedEdges(new Set());
+              }}
+            >
+              Apagar ligação
+            </button>
+          )}
         </main>
-        <aside className="side">
+        <aside className={`side ${phone ? 'sheet' : ''} ${phone && !sheetOpen ? 'hidden' : ''}`}>
           {selectedBlock ? (
             <PropertiesPanel
               key={selectedBlock.id}
@@ -279,12 +313,12 @@ function EditorInner() {
           )}
         </aside>
       </div>
-      {issues.length > 0 && (
+      {issues.length > 0 && issuesOpen && (
         <footer className="issues">
           <div className="issues-title">Problemas no modelo ({issues.length})</div>
           <ul>
             {issues.map((i, k) => (
-              <li key={k} className={i.ref && model.blocks.some((b) => b.id === i.ref) ? 'clickable' : ''} onClick={() => i.ref && selectBlock(i.ref)}>
+              <li key={k} className={i.ref && model.blocks.some((b) => b.id === i.ref) ? 'clickable' : ''} onClick={() => { if (i.ref) selectBlock(i.ref); if (phone) setIssuesOpen(false); }}>
                 {i.message}
               </li>
             ))}
