@@ -8,7 +8,6 @@ interface Props {
   onClose: () => void;
   onOpen: (m: Model, id: string) => void;
   onNew: () => void;
-  onExample: () => void;
   onImport: (f: File) => void;
   onNotice: (msg: string) => void;
 }
@@ -40,7 +39,7 @@ async function exportModel(m: Model): Promise<string> {
 
 const fmtDate = (t: number) => new Date(t).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' });
 
-export function ModelsDialog({ current, currentId, onClose, onOpen, onNew, onExample, onImport, onNotice }: Props) {
+export function ModelsDialog({ current, currentId, onClose, onOpen, onNew, onImport, onNotice }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [, refresh] = useState(0);
   // garante que o modelo atual aparece com o estado mais recente
@@ -59,7 +58,6 @@ export function ModelsDialog({ current, currentId, onClose, onOpen, onNew, onExa
           <button className="primary-btn" onClick={onNew}>＋ Novo</button>
           <button className="small-btn" onClick={() => fileRef.current?.click()}>📂 Importar ficheiro</button>
           <button className="small-btn" onClick={async () => { const msg = await exportModel(current); if (msg) onNotice(msg); }}>⤓ Exportar atual</button>
-          <button className="small-btn" onClick={onExample}>★ Exemplo da pizaria</button>
         </div>
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ''; }} />
         <ul className="models-list">

@@ -92,20 +92,21 @@ equivalente às sementes separadas do VBA.
 - **Estado do sistema** (siglas em português):
   `NEF(fila)` Número de Entidades na Fila, `NRO(recurso)` Número de Recursos
   Ocupados, `NRL(recurso)` Número de Recursos Livres e `CR(recurso)`
-  Capacidade do Recurso. Ex.: `NEF(Fila_Atender_ao_balcao) >= 5`. Os nomes
+  Capacidade do Recurso. Ex.: `NEF(Fila_Processo_1) >= 5`. Os nomes
+  antigos (NQ, NR, livres, MR) são convertidos automaticamente.
   Estatísticas acumuladas (desde o início ou desde o fim do warm-up até ao
   instante atual): filas `TMF` tempo médio na fila (média aritmética das
   esperas já terminadas), `TXF` tempo máximo na fila, `NMF` número médio na
   fila (média no tempo), `NXF` número máximo na fila, `NTF` número total que
   entrou na fila; recursos `NMO` número médio ocupados (média no tempo), `NXO`
   número máximo ocupados, `TUR` taxa de utilização (NMO / CR).
-  antigos (NQ, NR, livres, MR) são convertidos automaticamente.
 
-## Exemplo
+## Modelo por omissão
 
-O modelo de exemplo é uma pizaria, com processos, uma decisão por estado da
-fila (clientes que desistem) e o estafeta seguro durante a ida e a volta:
-[`src/model/examples/pizzaria.json`](../src/model/examples/pizzaria.json).
-O atributo `entrega` substitui a variável global `flag_estafeta` do VBA, que
-era partilhada por todos os pedidos e podia ser sobrescrita por outro pedido
-antes de ser usada.
+Ao abrir a app pela primeira vez, ou ao criar um modelo novo, aparece um
+modelo base: Criar (EXPO(1)) → Processo (Recurso 1, capacidade 1, quantidade
+1, TRIA(0.5, 1, 1.5)) → Eliminar, com duração 1440 e 10 replicações
+(`defaultModel` em `src/model/factory.ts`).
+
+O modelo da pizaria (`src/model/examples/pizzaria.json`) já não vem na app;
+fica apenas como modelo de referência para os testes do motor.

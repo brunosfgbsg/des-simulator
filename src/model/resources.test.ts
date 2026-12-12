@@ -31,3 +31,14 @@ describe('identificador dos recursos', () => {
     expect(m.resources.map((r) => r.id)).toEqual(['X', 'X_2']);
   });
 });
+
+describe('modelo por omissão', () => {
+  it('é válido e já está sincronizado', async () => {
+    const { defaultModel } = await import('./factory');
+    const m = defaultModel();
+    expect(validateModel(m)).toEqual([]);
+    expect(migrateModel(structuredClone(m))).toEqual(m);
+    expect(m.settings.runLength).toBe(1440);
+    expect(m.settings.replications).toBe(10);
+  });
+});

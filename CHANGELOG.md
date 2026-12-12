@@ -3,6 +3,12 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.3.0 (2026-12-12)
+- O modelo da pizaria deixa de vir na app (sai o botão "Exemplo da pizaria")
+- Modelo por omissão (ao abrir pela primeira vez e em "Novo modelo"): Criar
+  EXPO(1) → Processo (Recurso 1, capacidade 1, quantidade 1,
+  TRIA(0.5, 1, 1.5)) → Eliminar; duração 1440, 10 replicações
+
 ## v0.2.9 (2026-12-12)
 - O identificador dos recursos passa a ser gerado a partir do nome (sem
   espaços nem acentos, ex.: "Forno a lenha" → Forno_a_lenha) e deixa de ser

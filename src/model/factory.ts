@@ -19,6 +19,30 @@ export function toIdentifier(name: string): string {
   return /^[A-Za-z_]/.test(s) ? s : `r_${s}`;
 }
 
+/**
+ * Modelo que aparece por omissão (e ao criar um modelo novo):
+ * Criar EXPO(1) → Processo (Recurso 1, capacidade 1, quantidade 1, TRIA(0.5, 1, 1.5)) → Eliminar.
+ */
+export function defaultModel(): Model {
+  return {
+    ...emptyModel(),
+    settings: { runLength: 1440, warmUp: 0, replications: 10, seed: 12345, confidenceLevel: 0.95, timeUnit: 'min' },
+    resources: [{ id: 'Recurso_1', name: 'Recurso 1', capacity: 1 }],
+    blocks: [
+      { id: 'criar', type: 'create', name: 'Chegadas', position: { x: 0, y: 0 }, entityType: 'Entidade', interarrival: { type: 'exponential', mean: 1 }, firstArrival: 0 },
+      {
+        id: 'processo', type: 'process', name: 'Processo 1', position: { x: 260, y: 0 }, action: 'seizeDelayRelease', resourceId: 'Recurso_1', quantity: 1,
+        duration: { type: 'triangular', min: 0.5, mode: 1, max: 1.5 }, queueName: queueNameFor('Processo 1'), queueDiscipline: 'FIFO',
+      },
+      { id: 'eliminar', type: 'dispose', name: 'Saída', position: { x: 520, y: 0 } },
+    ],
+    connections: [
+      { id: 'c1', from: 'criar', fromPort: 'out', to: 'processo' },
+      { id: 'c2', from: 'processo', fromPort: 'out', to: 'eliminar' },
+    ],
+  };
+}
+
 export function emptyModel(): Model {
   return {
     formatVersion: MODEL_FORMAT_VERSION,

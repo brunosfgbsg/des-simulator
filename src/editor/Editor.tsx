@@ -15,11 +15,10 @@ import {
   type NodeChangeset,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import pizzaria from '../model/examples/pizzaria.json';
 import type { Block, BlockType, Model } from '../model/types';
 import { MODEL_FORMAT_VERSION } from '../model/types';
 import { validateModel, type ValidationIssue } from '../model/validate';
-import { createBlock, emptyModel, uniqueId } from '../model/factory';
+import { createBlock, defaultModel, uniqueId } from '../model/factory';
 import { migrateModel } from '../model/migrate';
 import { blockHasQueue } from '../model/queues';
 import { ModelContext } from './modelContext';
@@ -40,7 +39,6 @@ import { autoLayout } from './layout';
 import { useTheme } from '../theme';
 
 const nodeTypes = { block: BlockNode };
-const example = () => structuredClone(pizzaria) as Model;
 const SNAP_KEY = 'des-simulator:snap';
 
 function isTyping(): boolean {
@@ -49,7 +47,7 @@ function isTyping(): boolean {
 }
 
 function EditorInner() {
-  const { model, modelId, update, open, undo, redo, canUndo, canRedo } = useModelHistory(example);
+  const { model, modelId, update, open, undo, redo, canUndo, canRedo } = useModelHistory(defaultModel);
   const issues = useMemo(() => validateModel(model), [model]);
   const flow = useReactFlow();
   const theme = useTheme();
@@ -380,8 +378,7 @@ function EditorInner() {
           currentId={modelId}
           onClose={() => setModelsOpen(false)}
           onOpen={(m, id) => loadModel(m, `Modelo "${m.name}" aberto.`, id)}
-          onNew={() => loadModel(emptyModel(), 'Modelo novo criado.')}
-          onExample={() => loadModel(example(), 'Exemplo da pizaria aberto como modelo novo.')}
+          onNew={() => loadModel(defaultModel(), 'Modelo novo criado.')}
           onImport={importFile}
           onNotice={setNotice}
         />
