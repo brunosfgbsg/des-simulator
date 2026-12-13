@@ -3,6 +3,18 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.4.2 (2026-12-13)
+- Resultados com separadores Tabelas e Gráficos. Os gráficos mostram ao longo
+  do tempo o número em cada fila, as unidades ocupadas de cada recurso e as
+  entidades no sistema (média das replicações, opcionalmente cada replicação),
+  com a média móvel de Welch (janela w ajustável) e o warm-up atual marcado
+- Ajuda integrada (botão "? Ajuda"): primeiros passos, todos os blocos, todas
+  as funções das expressões (NEF, TMF, NRO, TUR, ...), leitura dos resultados
+  e método de Welch
+- Três modelos de exemplo para demonstrações, abertos a partir da Ajuda:
+  Banco com 2 caixas (M/M/2 com valores teóricos), Oficina com urgências
+  (prioridades) e Call center com desistências (condição com NEF)
+
 ## v0.4.1 (2026-12-13)
 - Bloco Reter: opção "Esperar por" Condição ou Sinal. Em modo sinal, a
   entidade fica retida até receber o código de sinal indicado (número ou

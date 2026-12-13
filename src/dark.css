@@ -125,3 +125,18 @@ html[data-theme='dark'] .side.sheet { border-color: #374151; }
 html[data-theme='dark'] .res-id { color: #9ca3af; }
 html[data-theme='dark'] .assign-card { border-color: #374151; }
 html[data-theme='dark'] .assign-value-label { color: #9ca3af; }
+html[data-theme='dark'] .chart { background: #111827; border-color: #374151; }
+html[data-theme='dark'] .chart .grid { stroke: #1f2937; }
+html[data-theme='dark'] .chart .tick { fill: #9ca3af; }
+html[data-theme='dark'] .chart .mean, html[data-theme='dark'] .chart .mean-dot { stroke: #60a5fa; }
+html[data-theme='dark'] .chart .mean-dot { fill: #60a5fa; }
+html[data-theme='dark'] .chart .welch { stroke: #f59e0b; }
+html[data-theme='dark'] .chart .cursor { stroke: #d1d5db; }
+html[data-theme='dark'] .charts-legend { color: #d1d5db; }
+html[data-theme='dark'] .sw.mean { background: #60a5fa; }
+html[data-theme='dark'] .sw.welch { background: #f59e0b; }
+html[data-theme='dark'] .help-tabs button { background: #1f2937; border-color: #374151; color: #d1d5db; }
+html[data-theme='dark'] .help-tabs button.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+html[data-theme='dark'] .help-body code { background: #374151; }
+html[data-theme='dark'] .help-item + .help-item, html[data-theme='dark'] .help-fns > div { border-color: #374151; }
+html[data-theme='dark'] .help-fns dd { color: #9ca3af; }

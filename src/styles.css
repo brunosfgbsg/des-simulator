@@ -438,3 +438,49 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 .assign-card .assign-row .grow select { width: 100%; }
 .assign-value { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
 .assign-value-label { font-size: 11px; color: #6b7280; }
+
+/* Gráficos nos resultados */
+.results-tabs { max-width: 320px; margin: 8px 0 10px; }
+.charts-controls { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 6px; }
+.charts-controls select { font-size: 14px; padding: 5px 6px; max-width: 100%; }
+.charts-w input[type='range'] { width: 110px; margin-left: 6px; vertical-align: middle; }
+.chart { width: 100%; height: auto; display: block; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; touch-action: pan-y; }
+.chart .grid { stroke: #eef0f3; }
+.chart .tick { font-size: 10px; fill: #6b7280; }
+.chart .mean { fill: none; stroke: #2563eb; stroke-width: 1.6; }
+.chart .welch { fill: none; stroke: #d97706; stroke-width: 2.4; }
+.chart .rep { fill: none; stroke: #9ca3af; stroke-width: 0.8; opacity: 0.55; }
+.chart .warmup-area { fill: #9ca3af; opacity: 0.12; }
+.chart .warmup { stroke: #6b7280; stroke-dasharray: 4 3; }
+.chart .cursor { stroke: #374151; stroke-width: 0.6; }
+.chart .mean-dot { fill: #2563eb; }
+.charts-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: #4b5563; margin: 6px 0; }
+.charts-legend .sw { display: inline-block; width: 16px; height: 3px; vertical-align: middle; margin-right: 4px; border-radius: 2px; }
+.sw.mean { background: #2563eb; } .sw.welch { background: #d97706; } .sw.rep { background: #9ca3af; }
+.sw.warmup { background: repeating-linear-gradient(90deg, #6b7280 0 4px, transparent 4px 7px); }
+.charts-readout { min-height: 2.6em; }
+
+/* Ajuda */
+.modal.help { max-width: 640px; }
+.help-tabs { display: flex; gap: 4px; overflow-x: auto; margin: 6px 0 8px; padding-bottom: 2px; scrollbar-width: none; }
+.help-tabs::-webkit-scrollbar { display: none; }
+.help-tabs button { flex: none; border: 1px solid #d1d5db; background: #fff; border-radius: 16px; padding: 6px 12px; font-size: 13px; color: #374151; white-space: nowrap; }
+.help-tabs button.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+.help-body { font-size: 14px; line-height: 1.45; }
+.help-body h3 { font-size: 14px; margin: 14px 0 4px; display: flex; align-items: center; gap: 8px; }
+.help-body p, .help-body ol { margin: 4px 0 8px; }
+.help-body ol { padding-left: 20px; }
+.help-body li { margin-bottom: 4px; }
+.help-body code { background: #f3f4f6; border-radius: 4px; padding: 0 4px; font-size: 13px; }
+.help-item + .help-item { border-top: 1px solid #f0f1f3; }
+.help-icon { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; color: #fff; font-size: 12px; }
+.help-fns { margin: 4px 0 10px; }
+.help-fns > div { padding: 5px 0; border-bottom: 1px solid #f0f1f3; }
+.help-fns dt { font-weight: 600; }
+.help-fns dd { margin: 2px 0 0; color: #4b5563; }
+.help-example .primary-btn { margin-bottom: 8px; }
+.help-head { position: sticky; top: -14px; z-index: 3; background: inherit; margin-top: -4px; padding-top: 4px; }
+.help-head .panel-title { position: static; }
+@media (max-width: 700px) { .help-head { top: -10px; } }
+@media (max-height: 500px) and (min-width: 701px) { .help-head { top: -8px; } }
+@media (max-width: 700px) { .modal.help { max-height: 100%; align-self: stretch; } }
