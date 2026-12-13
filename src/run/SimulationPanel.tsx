@@ -4,6 +4,7 @@ import type { ReportRow, SimulationReport } from '../engine/runner';
 import type { WorkerOut } from '../engine/worker';
 import { Charts } from './Charts';
 import { loadResults, modelFingerprint, saveResults } from './lastResults';
+import { tableWidth, useSyncedScroll } from './syncScroll';
 
 const fmt = (v: number | undefined, unit?: ReportRow['unit']) => {
   if (v === undefined || !Number.isFinite(v)) return '–';
@@ -44,6 +45,8 @@ export function SimulationPanel({ model, modelId, mode, canRun, onRerun, onClose
   const [showReps, setShowReps] = useState(false);
   const [tab, setTab] = useState<'tables' | 'charts'>('tables');
   const workerRef = useRef<Worker | null>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+  useSyncedScroll(modalRef);
   const [runModel] = useState(() => structuredClone(model));
 
   useEffect(() => {
@@ -77,13 +80,15 @@ export function SimulationPanel({ model, modelId, mode, canRun, onRerun, onClose
     ? { replications: report.replications, runLength: report.runLength, warmUp: report.warmUp, timeUnit: report.timeUnit, confidenceLevel: report.confidenceLevel, seed: model.settings.seed }
     : runModel.settings;
   const running = mode === 'run' && !report && !error;
+  // Colunas com largura fixa, iguais em todas as secções (o deslocamento horizontal é sincronizado).
+  const cols = [140, 190, 100, 100, 90, 90, ...(showReps && report ? report.raw.map(() => 90) : [])];
   const ciLabel = `IC ${Math.round(s.confidenceLevel * 100)}%`;
   const stale = mode === 'view' && stored !== null && stored.fingerprint !== modelFingerprint(model);
   const savedAt = stored ? new Date(stored.savedAt).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : '';
 
   return (
     <div className="modal-backdrop over-canvas" onClick={() => { workerRef.current?.terminate(); onClose(); }}>
-      <div className="modal results" role="dialog" aria-label="Resultados da simulação" onClick={(e) => e.stopPropagation()}>
+      <div className="modal results" ref={modalRef} role="dialog" aria-label="Resultados da simulação" onClick={(e) => e.stopPropagation()}>
         <div className="panel-title">
           {running ? 'A simular…' : error ? 'Erro na simulação' : mode === 'view' ? 'Últimos resultados' : 'Resultados'}
           <span className="results-actions">
@@ -153,8 +158,9 @@ export function SimulationPanel({ model, modelId, mode, canRun, onRerun, onClose
                 {sec.rows.length === 0 ? (
                   <p className="panel-desc">Sem dados.</p>
                 ) : (
-                  <div className="table-scroll">
-                    <table className="results-table">
+                  <div className="table-scroll sync">
+                    <table className="results-table fixed" style={tableWidth(cols)}>
+                      <colgroup>{cols.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
                       <thead>
                         <tr>
                           <th>Elemento</th><th>Métrica</th><th>Média</th><th>± {ciLabel}</th><th>Mín.</th><th>Máx.</th>

@@ -4,7 +4,7 @@ import { defaultModel } from '../model/factory';
 import { applyScenario, BASE_ID, listParameters } from '../model/parameters';
 import { syncResourceIds } from '../model/resources';
 import { runSimulation } from '../engine/runner';
-import { compareScenarios, finalExpressions, resolveIndicators, rowOf, scenarioModels, trimReport, type ExperimentResults } from './experiment';
+import { bestScenario, compareScenarios, finalExpressions, resolveIndicators, rowOf, scenarioModels, trimReport, type ExperimentResults } from './experiment';
 
 function withExperiment(): Model {
   const m = defaultModel();
@@ -97,5 +97,19 @@ describe('experiências (cenários)', () => {
     const synced = syncResourceIds(m2);
     expect(synced.experiment!.parameters).toEqual(['resource:Caixa:capacity']);
     expect(synced.experiment!.scenarios[2].values).toEqual({ 'resource:Caixa:capacity': 2 });
+  });
+});
+
+describe('melhor cenário', () => {
+  it('escolhe um só melhor e indica empates', () => {
+    const a = [10, 11, 12, 10, 11];
+    const b = a.map((x) => x - 5); // claramente melhor (menos)
+    const c = b.map((x, i) => x + (i % 2 ? 0.01 : -0.01)); // empatado com b
+    const r = bestScenario([{ scenarioId: 'a', values: a }, { scenarioId: 'b', values: b }, { scenarioId: 'c', values: c }], 0.95, 'lower')!;
+    expect(['b', 'c']).toContain(r.bestId);
+    expect(r.tied.length).toBe(1);
+    expect(r.vsBest.find((x) => x.scenarioId === 'a')!.verdict).toBe('worse');
+    expect(bestScenario([{ scenarioId: 'a', values: a }, { scenarioId: 'b', values: b }], 0.95, 'higher')!.bestId).toBe('a');
+    expect(bestScenario([{ scenarioId: 'a', values: a }, { scenarioId: 'b', values: b }], 0.95, 'none')).toBeNull();
   });
 });

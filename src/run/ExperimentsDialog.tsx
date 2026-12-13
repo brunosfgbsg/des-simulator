@@ -7,8 +7,10 @@ import { DistributionEditor } from '../editor/DistributionEditor';
 import { ExprInput, NumberInput } from '../editor/fields';
 import { ModelContext } from '../editor/modelContext';
 import { modelFingerprint } from './lastResults';
+import { tableWidth, useSyncedScroll } from './syncScroll';
 import type { ExperimentWorkerOut } from '../engine/experimentWorker';
 import {
+  bestScenario,
   compareScenarios,
   defaultBetter,
   finalExpressions,
@@ -20,7 +22,6 @@ import {
   rowOf,
   saveExperimentResults,
   scenarioModels,
-  type Comparison,
   type ExperimentResults,
   type ResolvedIndicator,
   type ScenarioRow,
@@ -84,6 +85,8 @@ export function ExperimentsDialog({ model, modelId, modelIssues, update, onClose
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const workerRef = useRef<Worker | null>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+  useSyncedScroll(modalRef);
   const params = useMemo(() => listParameters(model), [model]);
   const fingerprint = useMemo(() => experimentFingerprint(model), [model]);
   const stale = results !== null && resultsFp !== fingerprint;
@@ -153,20 +156,22 @@ export function ExperimentsDialog({ model, modelId, modelIssues, update, onClose
   return (
     <ModelContext.Provider value={model}>
       <div className="modal-backdrop over-canvas" onClick={close}>
-        <div className="modal results experiments" role="dialog" aria-label="Experiências" onClick={(e) => e.stopPropagation()}>
-          <div className="panel-title">
-            Experiências
-            <span className="results-actions">
-              <button className="icon-btn close" onClick={close} title="Fechar">✕</button>
-            </span>
-          </div>
-          <div className="segmented exp-tabs" role="tablist">
-            {TABS.map((t) => (
-              <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
-                <span className="long">{t.label}</span>
-                <span className="short">{t.short}</span>
-              </button>
-            ))}
+        <div className="modal results experiments" ref={modalRef} role="dialog" aria-label="Experiências" onClick={(e) => e.stopPropagation()}>
+          <div className="exp-head">
+            <div className="panel-title">
+              Experiências
+              <span className="results-actions">
+                <button className="icon-btn close" onClick={close} title="Fechar">✕</button>
+              </span>
+            </div>
+            <div className="segmented exp-tabs" role="tablist">
+              {TABS.map((t) => (
+                <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'active' : ''} onClick={() => { setTab(t.id); modalRef.current?.scrollTo({ top: 0 }); }}>
+                  <span className="long">{t.label}</span>
+                  <span className="short">{t.short}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
           {tab === 'params' && <ParamsTab params={params} exp={exp} model={model} setExp={setExp} onNext={() => setTab('scenarios')} />}
@@ -397,6 +402,7 @@ function ResultsTab({ results, model }: { results: ExperimentResults; model: Mod
   const names = new Map((model.experiment?.indicators ?? []).map((i) => [i.id, i.name]));
   const first = sc[0]?.rows ?? [];
   const sections = [...new Set(first.map((r) => r.section))];
+  const cols = [190, ...sc.map(() => 150)];
   return (
     <div>
       <p className="panel-desc">
@@ -408,8 +414,9 @@ function ResultsTab({ results, model }: { results: ExperimentResults; model: Mod
         return (
           <section key={sec} className="results-section">
             <h3>{sec}</h3>
-            <div className="table-scroll">
-              <table className="results-table">
+            <div className="table-scroll sync">
+              <table className="results-table fixed" style={tableWidth(cols)}>
+                <colgroup>{cols.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
                 <thead>
                   <tr>
                     <th className="sticky">Indicador</th>
@@ -463,31 +470,39 @@ function ScenarioBars({ results, ind, refId }: { results: ExperimentResults; ind
   const max = Math.max(0, ...hi.filter(Number.isFinite));
   const span = max - min || 1;
   const pct = (v: number) => `${(((v - min) / span) * 100).toFixed(2)}%`;
-  const zero = pct(0);
   if (rows.every((r) => !r)) return <p className="panel-desc">Sem dados para este indicador (simule de novo).</p>;
+  const hwUnit = unit === 'percent' ? 'number' : unit;
+  const cols = { gridTemplateColumns: `repeat(${results.scenarios.length}, minmax(56px, 1fr))` };
   return (
-    <div className="bars" role="img" aria-label={`${ind.name} por cenário`}>
-      {results.scenarios.map((s, i) => {
-        const r = rows[i];
-        const m = r?.summary.mean ?? NaN;
-        const hw = r?.summary.halfWidth ?? NaN;
-        const ok = Number.isFinite(m);
-        const left = ok ? Math.min(m, 0) : 0;
-        const right = ok ? Math.max(m, 0) : 0;
-        return (
-          <div key={s.scenarioId} className={`bar-row ${sel === i ? 'sel' : ''}`} onClick={() => setSel(sel === i ? null : i)} title={`${s.name}: ${fmtNum(m, unit)}${Number.isFinite(hw) ? ` ± ${fmtNum(hw, unit === 'percent' ? 'number' : unit)}` : ''}`}>
-            <span className="bar-name">{s.name}{s.scenarioId === refId ? ' (ref.)' : ''}</span>
-            <span className="bar-track">
-              <span className="bar-zero" style={{ left: zero }} />
-              {ok && <span className={`bar ${s.scenarioId === refId ? 'ref' : ''}`} style={{ left: pct(left), width: `calc(${pct(right)} - ${pct(left)})` }} />}
-              {ok && Number.isFinite(hw) && hw > 0 && (
-                <span className="whisker" style={{ left: pct(m - hw), width: `calc(${pct(m + hw)} - ${pct(m - hw)})` }} />
-              )}
-            </span>
-            <span className="bar-value">{fmtNum(m, unit)}{sel === i && Number.isFinite(hw) ? ` ± ${fmtNum(hw, unit === 'percent' ? 'number' : unit)}` : ''}</span>
-          </div>
-        );
-      })}
+    <div className="vbars-scroll">
+      <div className="vbars" role="img" aria-label={`${ind.name} por cenário`} style={{ minWidth: results.scenarios.length * 60 }}>
+        <div className="vbars-plot" style={cols}>
+          <span className="vbar-zero" style={{ bottom: pct(0) }} />
+          {results.scenarios.map((s, i) => {
+            const r = rows[i];
+            const m = r?.summary.mean ?? NaN;
+            const hw = r?.summary.halfWidth ?? NaN;
+            const ok = Number.isFinite(m);
+            const lo = ok ? Math.min(m, 0) : 0;
+            const hi = ok ? Math.max(m, 0) : 0;
+            const top = ok ? Math.max(m, Number.isFinite(hw) ? m + hw : m, 0) : 0;
+            return (
+              <div key={s.scenarioId} className={`vbar-col ${sel === i ? 'sel' : ''}`} onClick={() => setSel(sel === i ? null : i)}
+                title={`${s.name}: ${fmtNum(m, unit)}${Number.isFinite(hw) ? ` ± ${fmtNum(hw, hwUnit)}` : ''}`}>
+                {ok && <span className={`vbar ${s.scenarioId === refId ? 'ref' : ''}`} style={{ bottom: pct(lo), height: `calc(${pct(hi)} - ${pct(lo)})` }} />}
+                {ok && Number.isFinite(hw) && hw > 0 && <span className="vwhisker" style={{ bottom: pct(m - hw), height: `calc(${pct(m + hw)} - ${pct(m - hw)})` }} />}
+                <span className="vbar-value" style={{ bottom: `calc(${pct(top)} + 3px)` }}>
+                  {fmtNum(m, unit)}
+                  {sel === i && Number.isFinite(hw) && <><br />± {fmtNum(hw, hwUnit)}</>}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <div className="vbars-names" style={cols}>
+          {results.scenarios.map((s) => <span key={s.scenarioId}>{s.name}{s.scenarioId === refId ? ' (ref.)' : ''}</span>)}
+        </div>
+      </div>
     </div>
   );
 }
@@ -601,54 +616,69 @@ function IndicatorPicker({ results, onAdd, onClose }: { results: ExperimentResul
 // 5. Comparação
 // ---------------------------------------------------------------------------
 
-const VERDICT: Record<Comparison['verdict'], { icon: string; label: string; cls: string }> = {
-  better: { icon: '▲', label: 'Melhor', cls: 'good' },
-  worse: { icon: '▼', label: 'Pior', cls: 'bad' },
-  equal: { icon: '=', label: 'Sem diferença', cls: 'neutral' },
-  different: { icon: '≠', label: 'Diferente', cls: 'diff' },
-  na: { icon: '–', label: 'n/d', cls: 'neutral' },
-};
+const COMPARE_COLS = [130, 150, 100, 100, 80, 190];
 
 function CompareTab({ results, model, setExp }: { results: ExperimentResults; model: Model; setExp: (fn: (e: Experiment) => Experiment) => void }) {
   const inds = resolveIndicators(model, results);
   const refId = referenceId(model);
   const ref = results.scenarios.find((s) => s.scenarioId === refId) ?? results.scenarios[0];
-  const others = results.scenarios.filter((s) => s !== ref);
-  const k = others.length;
+  const n = results.scenarios.length;
   const conf = results.confidenceLevel;
-  const perConf = 1 - (1 - conf) / Math.max(1, k);
+  const perConf = 1 - (1 - conf) / Math.max(1, n - 1);
+  const nameOf = (id: string) => results.scenarios.find((s) => s.scenarioId === id)?.name ?? id;
   const setBetter = (ind: ResolvedIndicator, better: Indicator['better']) =>
     setExp((e) => ({ ...e, indicators: (e.indicators ?? materializeIndicators(model, results)).map((x) => (x.id === ind.id ? { ...x, better } : x)) }));
 
-  if (results.scenarios.length < 2) return <p className="panel-desc">Precisa de pelo menos dois cenários para comparar.</p>;
+  if (n < 2) return <p className="panel-desc">Precisa de pelo menos dois cenários para comparar.</p>;
+
+  const analysed = inds.map((ind) => {
+    const series = results.scenarios.map((s) => ({ scenarioId: s.scenarioId, values: rowOf(s, ind.key)?.perReplication ?? [] }));
+    const refRow = rowOf(ref, ind.key);
+    const vsRef = refRow ? compareScenarios(refRow.perReplication, series.filter((x) => x.scenarioId !== ref.scenarioId), conf, ind.better) : [];
+    return { ind, refRow, vsRef, best: bestScenario(series, conf, ind.better) };
+  });
+  const summary = (b: NonNullable<(typeof analysed)[number]['best']>) =>
+    b.tied.length === 0 ? <><strong>{nameOf(b.bestId)}</strong> é o melhor cenário</> : <><strong>{nameOf(b.bestId)}</strong> tem a melhor média, mas não se distingue de {b.tied.map(nameOf).join(', ')}</>;
+
   return (
     <div>
+      <section className="results-section best-summary">
+        <h3>Melhor cenário por indicador</h3>
+        <ul>
+          {analysed.map(({ ind, best }) => (
+            <li key={ind.id}>
+              <span className="best-ind">{ind.name}:</span>{' '}
+              {best ? <span className={best.tied.length ? 'best-tie' : 'best-win'}>{best.tied.length ? '≈' : '★'} {summary(best)}</span> : <span className="verdict neutral">sem sentido de melhor</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <p className="panel-desc">
+        Todos os cenários usaram as mesmas sementes em cada replicação (números aleatórios comuns). O melhor cenário é o de
+        melhor média; depois compara-se com cada um dos outros, replicação a replicação (t de Student emparelhado
+        {n > 2 ? `, ${fmtPct(perConf)} de confiança em cada comparação pela correção de Bonferroni, ${fmtPct(conf)} no conjunto` : `, ${fmtPct(conf)} de confiança`}).
+        Se a diferença não é significativa, os cenários ficam empatados. As colunas de diferença comparam com o cenário escolhido abaixo.
+      </p>
       <label className="field compare-ref">
-        <span className="field-label">Comparar com</span>
+        <span className="field-label">Diferenças em relação a</span>
         <select value={ref.scenarioId} onChange={(e) => setExp((x) => ({ ...x, referenceId: e.target.value }))}>
           {results.scenarios.map((s) => <option key={s.scenarioId} value={s.scenarioId}>{s.name}</option>)}
         </select>
       </label>
-      <p className="panel-desc">
-        Todos os cenários usaram as mesmas sementes em cada replicação (números aleatórios comuns). Para cada indicador
-        calcula-se, replicação a replicação, a diferença cenário − {ref.name}, e o intervalo de confiança da média dessas
-        diferenças (t de Student emparelhado).
-        {k > 1
-          ? ` Como há ${k} comparações, cada intervalo usa ${fmtPct(perConf)} de confiança (correção de Bonferroni), para que a confiança conjunta seja de pelo menos ${fmtPct(conf)}.`
-          : ` Intervalo de ${fmtPct(conf)} de confiança.`}
-        {' '}Se o intervalo não contém o zero, a diferença é estatisticamente significativa.
-      </p>
-      <div className="compare-legend">
-        <span className="verdict good">▲ Melhor</span>
-        <span className="verdict bad">▼ Pior</span>
-        <span className="verdict neutral">= Sem diferença significativa</span>
-        <span className="verdict diff">≠ Diferente (indicador sem sentido de melhor)</span>
-      </div>
-      {inds.map((ind) => {
-        const refRow = rowOf(ref, ind.key);
+      {analysed.map(({ ind, refRow, vsRef, best }) => {
         const unit = refRow?.unit;
-        const cmp = refRow ? compareScenarios(refRow.perReplication, others.map((s) => ({ scenarioId: s.scenarioId, values: rowOf(s, ind.key)?.perReplication ?? [] })), conf, ind.better) : [];
         const du = unit === 'percent' ? 'number' : unit;
+        const verdict = (id: string) => {
+          if (best) {
+            if (id === best.bestId) return <span className="verdict good">★ {best.tied.length ? 'Melhor média' : 'Melhor'}</span>;
+            const c = best.vsBest.find((x) => x.scenarioId === id);
+            if (!c || c.verdict === 'na') return <span className="verdict neutral">–</span>;
+            return c.verdict === 'equal' ? <span className="verdict neutral">≈ Empatado</span> : <span className="verdict bad">▼ Pior</span>;
+          }
+          if (id === ref.scenarioId) return <span className="verdict neutral">ref.</span>;
+          const c = vsRef.find((x) => x.scenarioId === id);
+          return c?.verdict === 'different' ? <span className="verdict diff">≠ Diferente</span> : <span className="verdict neutral">= Sem diferença</span>;
+        };
         return (
           <section key={ind.id} className="results-section">
             <h3 className="compare-title">
@@ -662,36 +692,31 @@ function CompareTab({ results, model, setExp }: { results: ExperimentResults; mo
             {!refRow ? (
               <p className="panel-desc">Sem dados (simule de novo).</p>
             ) : (
-              <div className="table-scroll">
-                <table className="results-table compare-table">
+              <div className="table-scroll sync">
+                <table className="results-table compare-table fixed" style={tableWidth(COMPARE_COLS)}>
+                  <colgroup>{COMPARE_COLS.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
                   <thead>
                     <tr>
                       <th className="sticky">Cenário</th>
-                      <th>Resultado</th>
+                      <th>Classificação</th>
                       <th className="num">Média</th>
-                      <th className="num">Diferença</th>
+                      <th className="num">Dif. vs {ref.name}</th>
                       <th className="num">%</th>
                       <th className="num">IC da diferença</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr className="base">
-                      <td className="sticky">{ref.name} (ref.)</td>
-                      <td />
-                      <td className="num">{fmtNum(refRow.summary.mean, unit)}</td>
-                      <td /><td /><td />
-                    </tr>
-                    {others.map((s) => {
-                      const c = cmp.find((x) => x.scenarioId === s.scenarioId)!;
-                      const v = VERDICT[c.verdict];
+                    {results.scenarios.map((s) => {
+                      const c = vsRef.find((x) => x.scenarioId === s.scenarioId);
+                      const isRef = s === ref;
                       return (
-                        <tr key={s.scenarioId}>
-                          <td className="sticky">{s.name}</td>
-                          <td><span className={`verdict ${v.cls}`}>{v.icon} {v.label}</span></td>
+                        <tr key={s.scenarioId} className={best?.bestId === s.scenarioId ? 'best' : isRef ? 'base' : ''}>
+                          <td className="sticky">{s.name}{isRef ? ' (ref.)' : ''}</td>
+                          <td>{verdict(s.scenarioId)}</td>
                           <td className="num">{fmtNum(rowOf(s, ind.key)?.summary.mean, unit)}</td>
-                          <td className="num">{fmtSigned(c.mean, du)}</td>
-                          <td className="num">{Number.isFinite(c.percent) ? `${c.percent > 0 ? '+' : ''}${c.percent.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} %` : '–'}</td>
-                          <td className="num">{Number.isFinite(c.halfWidth) ? `[${fmtNum(c.mean - c.halfWidth, du)}; ${fmtNum(c.mean + c.halfWidth, du)}]` : '–'}</td>
+                          <td className="num">{isRef || !c ? '' : fmtSigned(c.mean, du)}</td>
+                          <td className="num">{isRef || !c ? '' : Number.isFinite(c.percent) ? `${c.percent > 0 ? '+' : ''}${c.percent.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} %` : '–'}</td>
+                          <td className="num">{isRef || !c ? '' : Number.isFinite(c.halfWidth) ? `[${fmtNum(c.mean - c.halfWidth, du)}; ${fmtNum(c.mean + c.halfWidth, du)}]${c.significant ? ' *' : ''}` : '–'}</td>
                         </tr>
                       );
                     })}
@@ -702,6 +727,7 @@ function CompareTab({ results, model, setExp }: { results: ExperimentResults; mo
           </section>
         );
       })}
+      <p className="panel-desc">* diferença significativa em relação a {ref.name}.</p>
     </div>
   );
 }
