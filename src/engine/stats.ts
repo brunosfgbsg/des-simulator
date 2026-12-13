@@ -33,8 +33,7 @@ export class Tally {
 }
 
 /**
- * Estatística contínua no tempo: cada valor pesa o tempo durante o qual vigorou
- * (como o Av-len da classe BSF).
+ * Estatística contínua no tempo: cada valor pesa o tempo durante o qual vigorou.
  */
 export class TimeWeighted {
   private area = 0;

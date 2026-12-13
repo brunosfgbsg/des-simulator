@@ -129,7 +129,7 @@ export function ModelPanel({ model, onChange, onSelectBlock }: Props) {
         <p className="panel-desc">
           Medem um estado do sistema ao longo do tempo (não valores de entidades) e dão a média no tempo, o mínimo e o máximo.
           Ex.: <code>NEF(Fila_Processo_1) + NRO(Recurso_1)</code>. Se o valor for 0 durante 90 min e 10 durante 10 min, a média no
-          tempo é 1 (como o Av-len do BSF). O comprimento das filas e a utilização dos recursos já são calculados automaticamente.
+          tempo é 1. O comprimento das filas e a utilização dos recursos já são calculados automaticamente.
         </p>
         {(model.timeStatistics ?? []).map((t, i, arr) => (
           <div className="branch" key={i}>

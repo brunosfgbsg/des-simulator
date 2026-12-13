@@ -125,7 +125,7 @@ export function HelpDialog({ onClose, onOpenExample }: { onClose: () => void; on
               <h3>Replicações e intervalo de confiança</h3>
               <p>Cada replicação é uma simulação independente (com números aleatórios diferentes). O relatório mostra a média entre replicações e a semi-amplitude do intervalo de confiança (t de Student). Com mais replicações o intervalo fica mais estreito.</p>
               <h3>Média aritmética e média no tempo</h3>
-              <p>As observações (tempo de espera, blocos Registar) usam a <b>média aritmética</b>. Os valores contínuos (comprimento das filas, recursos ocupados, utilização) usam a <b>média no tempo</b>: cada valor pesa o tempo durante o qual se manteve, como o Av-len da classe BSF.</p>
+              <p>As observações (tempo de espera, blocos Registar) usam a <b>média aritmética</b>. Os valores contínuos (comprimento das filas, recursos ocupados, utilização) usam a <b>média no tempo</b>: cada valor pesa o tempo durante o qual se manteve.</p>
               <h3>Warm-up</h3>
               <p>No arranque o sistema está vazio, o que puxa as médias para baixo. O warm-up é o período inicial que fica de fora das estatísticas: todas as estatísticas reiniciam nesse instante.</p>
               <h3>Gráficos e método de Welch</h3>
