@@ -3,6 +3,15 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.4.0 (2026-12-13)
+- Bateria de validação do motor (src/engine/validation.test.ts), que corre em
+  cada publicação: M/M/1 (ρ = 0,5, 0,8, 0,9), M/M/2, M/M/3, M/D/1, M/U/1,
+  M/T/1, M/E3/1 (Pollaczek-Khinchine), filas em série, encaminhamento por
+  probabilidade, M/M/1/K com desistência por NEF, lei de Little, equivalência
+  Processo = Ocupar+Esperar+Libertar, casos determinísticos (lotes, instante
+  final, warm-up, prioridade por atributo) e cobertura dos IC a 95%
+- Resultados em docs/validacao.md
+
 ## v0.3.9 (2026-12-13)
 - Motor: guarda a evolução no tempo (200 intervalos, incluindo o warm-up) do
   comprimento de cada fila, das unidades ocupadas de cada recurso e do número
