@@ -34,10 +34,14 @@ export function newLibraryId(): string {
   return `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function saveToLibrary(id: string, m: Model) {
-  localStorage.setItem(MODEL_KEY(id), JSON.stringify(m));
+export function saveToLibrary(id: string, m: Model, updated?: number) {
+  const raw = JSON.stringify(m);
+  const prev = listModels().find((e) => e.id === id);
+  // gravar o mesmo conteúdo não muda a data (importante para a sincronização)
+  if (updated === undefined && prev && localStorage.getItem(MODEL_KEY(id)) === raw) return;
+  localStorage.setItem(MODEL_KEY(id), raw);
   const list = listModels().filter((e) => e.id !== id);
-  list.push({ id, name: m.name, updated: Date.now(), blocks: m.blocks.length });
+  list.push({ id, name: m.name, updated: updated ?? Date.now(), blocks: m.blocks.length });
   writeIndex(list);
 }
 
@@ -62,4 +66,73 @@ export function getCurrentId(): string | null {
 
 export function setCurrentId(id: string) {
   localStorage.setItem(CURRENT_KEY, id);
+}
+
+// ---------------------------------------------------------------------------
+// Ficheiro com todos os modelos (para guardar no iCloud Drive e abrir noutro
+// dispositivo). Não há servidor: o ficheiro fica na conta iCloud do utilizador.
+// ---------------------------------------------------------------------------
+
+export const LIBRARY_FILE_KIND = 'des-simulator-library';
+export const LIBRARY_FILE_NAME = 'DES Simulator - modelos.json';
+const SYNC_KEY = 'des-simulator:last-cloud-save';
+
+export interface LibraryFile {
+  kind: typeof LIBRARY_FILE_KIND;
+  version: 1;
+  exportedAt: number;
+  models: { id: string; updated: number; model: Model }[];
+}
+
+export function isLibraryFile(x: unknown): x is LibraryFile {
+  return !!x && typeof x === 'object' && (x as LibraryFile).kind === LIBRARY_FILE_KIND && Array.isArray((x as LibraryFile).models);
+}
+
+export function exportLibrary(): LibraryFile {
+  const models = listModels()
+    .map((e) => ({ id: e.id, updated: e.updated, model: loadFromLibrary(e.id) }))
+    .filter((e): e is { id: string; updated: number; model: Model } => !!e.model);
+  return { kind: LIBRARY_FILE_KIND, version: 1, exportedAt: Date.now(), models };
+}
+
+export interface MergeResult {
+  added: string[];
+  updated: string[];
+  unchanged: number;
+  /** Modelos deste dispositivo mais recentes do que a cópia do ficheiro (ficam como estão). */
+  newerHere: string[];
+}
+
+/**
+ * Junta os modelos do ficheiro à biblioteca: os que não existem são
+ * acrescentados, os que são mais recentes no ficheiro substituem os locais e
+ * os que foram alterados depois neste dispositivo ficam como estão.
+ * Modelos apagados num dispositivo não são apagados no outro.
+ */
+export function mergeLibrary(file: LibraryFile): MergeResult {
+  const local = new Map(listModels().map((e) => [e.id, e]));
+  const r: MergeResult = { added: [], updated: [], unchanged: 0, newerHere: [] };
+  for (const { id, updated, model } of file.models) {
+    if (!id || !model || !Array.isArray(model.blocks)) continue;
+    const here = local.get(id);
+    if (!here) {
+      saveToLibrary(id, migrateModel(model), updated);
+      r.added.push(id);
+    } else if (updated > here.updated) {
+      saveToLibrary(id, migrateModel(model), updated);
+      r.updated.push(id);
+    } else if (updated < here.updated) {
+      r.newerHere.push(here.name);
+    } else r.unchanged++;
+  }
+  return r;
+}
+
+export function getLastCloudSave(): number | null {
+  const v = Number(localStorage.getItem(SYNC_KEY));
+  return Number.isFinite(v) && v > 0 ? v : null;
+}
+
+export function setLastCloudSave(t: number) {
+  localStorage.setItem(SYNC_KEY, String(t));
 }

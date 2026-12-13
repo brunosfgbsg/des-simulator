@@ -140,3 +140,4 @@ html[data-theme='dark'] .help-tabs button.active { background: #2563eb; border-c
 html[data-theme='dark'] .help-body code { background: #374151; }
 html[data-theme='dark'] .help-item + .help-item, html[data-theme='dark'] .help-fns > div { border-color: #374151; }
 html[data-theme='dark'] .help-fns dd { color: #9ca3af; }
+html[data-theme='dark'] .cloud-msg { background: #064e3b; border-color: #065f46; color: #d1fae5; }
