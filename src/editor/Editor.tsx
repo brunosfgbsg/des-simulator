@@ -29,6 +29,7 @@ import { ModelPanel } from './ModelPanel';
 import { useModelHistory } from './useModelHistory';
 import { useMediaQuery } from './useMediaQuery';
 import { SettingsDialog } from './SettingsDialog';
+import { HelpDialog } from './HelpDialog';
 import { ModelsDialog } from './ModelsDialog';
 import { SimulationPanel } from '../run/SimulationPanel';
 import { runFlowCheck, type FlowCheckResult } from '../run/flowCheck';
@@ -59,6 +60,7 @@ function EditorInner() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [issuesOpen, setIssuesOpen] = useState(!phone);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [modelsOpen, setModelsOpen] = useState(false);
   const [results, setResults] = useState<{ mode: 'run' | 'view'; key: number } | null>(null);
   const runSimulationNow = () => setResults((r) => ({ mode: 'run', key: (r?.key ?? 0) + 1 }));
@@ -419,6 +421,7 @@ function EditorInner() {
           </button>
           <span className="sep" />
           <button onClick={() => setSettingsOpen(true)} title="Definições e atualizações">⚙<span className="lbl"> Definições</span></button>
+          <button onClick={() => setHelpOpen(true)} title="Ajuda: blocos, funções e exemplos">?<span className="lbl"> Ajuda</span></button>
         </div>
         <button className={issues.length ? 'status bad' : 'status ok'} onClick={() => setIssuesOpen((o) => !o)} title="Mostrar ou esconder a lista de problemas">
           {phone ? (issues.length ? `⚠ ${issues.length}` : '✓ válido') : issues.length ? `${issues.length} problema(s)` : 'Modelo válido'}
@@ -430,6 +433,12 @@ function EditorInner() {
         )}
       </header>
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {helpOpen && (
+        <HelpDialog
+          onClose={() => setHelpOpen(false)}
+          onOpenExample={(m) => { setHelpOpen(false); loadModel(m, `Exemplo "${m.name.replace(/^Exemplo: /, '')}" aberto como modelo novo.`); }}
+        />
+      )}
       {modelsOpen && (
         <ModelsDialog
           current={model}

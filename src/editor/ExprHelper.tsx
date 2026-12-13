@@ -169,3 +169,5 @@ export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
     </div>
   );
 }
+
+export { FUNCTIONS as MATH_SNIPPETS, RANDOM as RANDOM_SNIPPETS };

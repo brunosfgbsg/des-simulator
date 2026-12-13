@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Model } from '../model/types';
 import type { ReportRow, SimulationReport } from '../engine/runner';
 import type { WorkerOut } from '../engine/worker';
+import { Charts } from './Charts';
 import { loadResults, modelFingerprint, saveResults } from './lastResults';
 
 const fmt = (v: number | undefined, unit?: ReportRow['unit']) => {
@@ -41,6 +42,7 @@ export function SimulationPanel({ model, modelId, mode, canRun, onRerun, onClose
   const [report, setReport] = useState<SimulationReport | null>(stored?.report ?? null);
   const [error, setError] = useState<string | null>(null);
   const [showReps, setShowReps] = useState(false);
+  const [tab, setTab] = useState<'tables' | 'charts'>('tables');
   const workerRef = useRef<Worker | null>(null);
   const [runModel] = useState(() => structuredClone(model));
 
@@ -124,6 +126,17 @@ export function SimulationPanel({ model, modelId, mode, canRun, onRerun, onClose
         {error && <p className="field-error big">{error}</p>}
 
         {report && (
+          <div className="segmented results-tabs" role="tablist">
+            <button role="tab" aria-selected={tab === 'tables'} className={tab === 'tables' ? 'active' : ''} onClick={() => setTab('tables')}>Tabelas</button>
+            <button role="tab" aria-selected={tab === 'charts'} className={tab === 'charts' ? 'active' : ''} onClick={() => setTab('charts')}>Gráficos</button>
+          </div>
+        )}
+
+        {report && tab === 'charts' && (
+          <Charts series={report.series} warmUp={report.warmUp} runLength={report.runLength} timeUnit={report.timeUnit} />
+        )}
+
+        {report && tab === 'tables' && (
           <>
             <p className="panel-desc">
               {report.totalEvents.toLocaleString('pt-PT')} acontecimentos em {(report.elapsedMs / 1000).toFixed(1)} s.
