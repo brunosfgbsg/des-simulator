@@ -3,6 +3,12 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.3.9 (2026-12-13)
+- Motor: guarda a evolução no tempo (200 intervalos, incluindo o warm-up) do
+  comprimento de cada fila, das unidades ocupadas de cada recurso e do número
+  de entidades no sistema, em cada replicação (base do separador Gráficos e
+  do método de Welch)
+
 ## v0.3.8 (2026-12-13)
 - Correção: a caixa "Máximo de chegadas" do bloco Criar pode voltar a ficar
   vazia (sem limite). Antes, ao apagar o número, o valor antigo mantinha-se

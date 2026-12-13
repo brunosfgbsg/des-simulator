@@ -47,6 +47,8 @@ export interface ReplicationResult {
   records: Record<string, TallyResult & { kind: string; count: number }>;
   timeStatistics: Record<string, TimeResult>;
   variables: Record<string, number>;
+  /** Médias no tempo por intervalo (inclui o warm-up), se pedidas em RunOptions.seriesBins. */
+  series?: { binWidth: number; queues: Record<string, number[]>; resources: Record<string, number[]>; system: number[] };
 }
 
 export class SimulationError extends Error {}
@@ -76,6 +78,7 @@ type Ev =
   | { kind: 'arrival'; blockId: string }
   | { kind: 'resume'; entity: Entity; blockId: string; phase: number }
   | { kind: 'warmup' }
+  | { kind: 'sample' }
   | { kind: 'end' };
 
 interface ScheduledEv {
@@ -221,6 +224,8 @@ export interface RunOptions {
   trace?: (e: TraceEntry) => void;
   /** Deixa de criar entidades depois deste número (modo "Verificar fluxo"). */
   maxEntities?: number;
+  /** Número de intervalos iguais em [0, duração] para as séries no tempo (gráficos). */
+  seriesBins?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -496,7 +501,9 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
   // --- Movimento das entidades
   const ready: { entity: Entity; blockId: string; phase: number }[] = [];
 
+  const wipTotal = new TimeWeighted(0, 0);
   const dispose = (entity: Entity, blockId: string) => {
+    wipTotal.add(tnow, -1);
     if (T) tr(entity, 'dispose', blockId, `sai do sistema; tempo no sistema ${fmt(tnow - entity.createTime)}`);
     const s = typeStats(entity.type);
     s.out++;
@@ -673,6 +680,7 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
     const s = typeStats(b.entityType);
     s.created++;
     s.wip.add(tnow, 1);
+    wipTotal.add(tnow, 1);
     return { id: ++entitySeq, type: b.entityType, typeIndex, createTime: tnow, attrs: new Map(attrDefaults), queuedAt: 0 };
   };
 
@@ -710,6 +718,18 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
     if (b.type === 'create') events.push(b.firstArrival, { kind: 'arrival', blockId: b.id });
   }
   if (warmUp > 0) events.push(warmUp, { kind: 'warmup' });
+  // Séries no tempo: amostra a área acumulada no fim de cada intervalo.
+  const bins = opts.seriesBins ?? 0;
+  const binWidth = bins > 0 ? runLength / bins : 0;
+  const series = bins > 0 ? { binWidth, queues: {} as Record<string, number[]>, resources: {} as Record<string, number[]>, system: [] as number[] } : undefined;
+  const prevArea = new Map<object, number>();
+  const binMean = (key: object, tw: TimeWeighted) => {
+    const a = tw.totalArea(tnow);
+    const m = (a - (prevArea.get(key) ?? 0)) / binWidth;
+    prevArea.set(key, a);
+    return m;
+  };
+  for (let k = 1; k <= bins; k++) events.push(k === bins ? runLength : k * binWidth, { kind: 'sample' });
   // O fim é o último acontecimento do seu instante: os acontecimentos que
   // ocorrem exatamente em t = duração (ex.: um fim de serviço que liberta o
   // recurso) ainda são processados e contam nas estatísticas.
@@ -731,6 +751,13 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
       nextProgress += runLength / 50;
     }
     if (ev.kind === 'end') break;
+    if (ev.kind === 'sample') {
+      count--;
+      for (const q of queues.values()) (series!.queues[q.name] ??= []).push(binMean(q, q.length));
+      for (const r of resources.values()) (series!.resources[r.id] ??= []).push(binMean(r, r.busyStat));
+      series!.system.push(binMean(wipTotal, wipTotal));
+      continue;
+    }
     if (ev.kind === 'warmup') {
       resetStats();
       continue;
@@ -774,5 +801,6 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
     records: Object.fromEntries([...records].map(([k, r]) => [k, { ...tally(r.tally), kind: r.kind, count: r.count }])),
     timeStatistics: Object.fromEntries(timeStats.map((t) => [t.name, tw(t.stat)])),
     variables: Object.fromEntries(vars),
+    ...(series ? { series } : {}),
   };
 }

@@ -33,7 +33,21 @@ export interface SimulationReport {
   totalEvents: number;
   sections: ReportSection[];
   raw: ReplicationResult[];
+  /**
+   * Evolução no tempo (separador Gráficos): média no tempo em cada um de
+   * SERIES_BINS intervalos iguais de [0, duração], incluindo o warm-up.
+   * perReplication[r][k] = valor da replicação r no intervalo k.
+   */
+  series?: {
+    binWidth: number;
+    /** Centro de cada intervalo. */
+    times: number[];
+    items: { kind: 'queue' | 'resource' | 'system'; id: string; label: string; perReplication: number[][] }[];
+  };
 }
+
+/** Número de intervalos das séries no tempo. */
+export const SERIES_BINS = 200;
 
 export interface RunProgress {
   replication: number;
@@ -49,6 +63,7 @@ export function runSimulation(model: Model, onProgress?: (p: RunProgress) => voi
   for (let r = 1; r <= n; r++) {
     raw.push(
       runReplication(model, r, {
+        seriesBins: SERIES_BINS,
         onProgress: (f) => onProgress?.({ replication: r, replications: n, fraction: (r - 1 + f) / n }),
       }),
     );
@@ -140,6 +155,24 @@ export function buildReport(model: Model, raw: ReplicationResult[], elapsedMs: n
     elapsedMs,
     totalEvents: raw.reduce((a, r) => a + r.events, 0),
     sections,
-    raw,
+    // As séries ficam só em `series` (não se repetem em cada replicação).
+    raw: raw.map(({ series: _s, ...r }) => r),
+    ...(buildSeries(model, raw) ?? {}),
   };
+}
+
+function buildSeries(model: Model, raw: ReplicationResult[]): Pick<SimulationReport, 'series'> | undefined {
+  const first = raw[0]?.series;
+  if (!first) return undefined;
+  const bw = first.binWidth;
+  const n = first.system.length;
+  const times = Array.from({ length: n }, (_, k) => (k + 0.5) * bw);
+  const items: NonNullable<SimulationReport['series']>['items'] = [];
+  for (const q of Object.keys(first.queues)) items.push({ kind: 'queue', id: q, label: q, perReplication: raw.map((r) => r.series?.queues[q] ?? []) });
+  for (const id of Object.keys(first.resources)) {
+    const name = model.resources.find((r) => r.id === id)?.name ?? id;
+    items.push({ kind: 'resource', id, label: name, perReplication: raw.map((r) => r.series?.resources[id] ?? []) });
+  }
+  items.push({ kind: 'system', id: 'system', label: 'Entidades no sistema', perReplication: raw.map((r) => r.series?.system ?? []) });
+  return { series: { binWidth: bw, times, items } };
 }

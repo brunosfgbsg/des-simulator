@@ -38,6 +38,8 @@ export class Tally {
  */
 export class TimeWeighted {
   private area = 0;
+  /** Área acumulada desde o início, sem reinício no warm-up (para as séries no tempo). */
+  private total = 0;
   private start: number;
   private lastT: number;
   value: number;
@@ -54,6 +56,7 @@ export class TimeWeighted {
 
   set(t: number, v: number) {
     this.area += this.value * (t - this.lastT);
+    this.total += this.value * (t - this.lastT);
     this.lastT = t;
     this.value = v;
     if (v < this.min) this.min = v;
@@ -71,6 +74,11 @@ export class TimeWeighted {
     this.lastT = t;
     this.min = this.value;
     this.max = this.value;
+  }
+
+  /** Integral do valor de 0 (ou da criação) até t, ignorando o warm-up. */
+  totalArea(t: number): number {
+    return this.total + this.value * (t - this.lastT);
   }
 
   mean(t: number): number {

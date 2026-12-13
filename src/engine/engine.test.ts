@@ -254,3 +254,23 @@ describe('bloco Reter com várias entidades a libertar', () => {
     expect(r.queues.Fila_Portao.length.final).toBe(4);
   });
 });
+
+describe('séries no tempo (gráficos)', () => {
+  it('as médias por intervalo batem com a média no tempo global', () => {
+    const m = mmc(10, 8, 1, 10000, 0, 2);
+    const rep = runSimulation(m);
+    const s = rep.series!;
+    expect(s.times.length).toBe(200);
+    expect(s.binWidth).toBe(50);
+    const q = s.items.find((i) => i.kind === 'queue')!;
+    const lq = row(rep, 'Filas de espera', 'Fila', 'Comprimento (média no tempo)').perReplication;
+    for (let r = 0; r < 2; r++) {
+      const avg = q.perReplication[r].reduce((a, b) => a + b, 0) / 200;
+      expect(avg).toBeCloseTo(lq[r], 9);
+    }
+    const res = s.items.find((i) => i.kind === 'resource')!;
+    expect(res.label).toBe('Servidor');
+    expect(Math.max(...res.perReplication[0])).toBeLessThanOrEqual(1);
+    expect(rep.raw[0]).not.toHaveProperty('series');
+  });
+});
