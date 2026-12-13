@@ -3,6 +3,11 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.5.2 (2026-12-13)
+- Botão Experiências em roxo, no mesmo estilo de Simular e Verificar fluxo
+- A janela de Experiências (tal como a de resultados) bloqueia toques e
+  deslocamentos no resto da app, também no iPhone
+
 ## v0.5.1 (2026-12-13)
 - Experiências: também se podem variar o tempo máximo de espera do Juntar
   flexível, o número de cópias do Separar (duplicar) e as entidades a
