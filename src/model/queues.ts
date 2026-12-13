@@ -34,6 +34,9 @@ export function mapExprs(m: Model, fn: (e: string) => string): Model {
   return {
     ...m,
     timeStatistics: m.timeStatistics?.map((t) => ({ ...t, expression: fn(t.expression) })),
+    ...(m.experiment?.indicators
+      ? { experiment: { ...m.experiment, indicators: m.experiment.indicators.map((i) => (i.expression === undefined ? i : { ...i, expression: fn(i.expression) })) } }
+      : {}),
     blocks: m.blocks.map((b): Block => {
       switch (b.type) {
         case 'create': return { ...b, interarrival: dist(b.interarrival) };

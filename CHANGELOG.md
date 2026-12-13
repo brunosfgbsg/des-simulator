@@ -3,6 +3,24 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.5.0 (2026-12-13)
+- Novo botão "Experiências" (ao lado de Verificar fluxo), com 5 separadores:
+  1. Parâmetros: capacidades dos recursos, durações, tempos entre chegadas,
+     quantidades, probabilidades dos Decidir, tamanho dos lotes e valores
+     iniciais das variáveis e atributos, cada um com caixa para escolher
+  2. Cenários: uma linha por cenário (a Base usa os valores do modelo);
+     acrescentar, duplicar, ordenar e apagar cenários; "Simular cenários"
+  3. Resultados: média ± IC de todos os indicadores, uma coluna por cenário
+  4. Evoluções gráficas: barras por cenário com o IC; "+ Indicador" junta
+     qualquer valor do relatório ou uma expressão calculada no fim de cada
+     replicação (ex.: TMF(fila) * 60)
+  5. Comparação: números aleatórios comuns (mesmas sementes em todos os
+     cenários), IC da diferença com t emparelhado e correção de Bonferroni;
+     ▲ melhor, ▼ pior, = sem diferença significativa
+- Cenários, parâmetros e indicadores ficam guardados no modelo; os últimos
+  resultados dos cenários ficam no dispositivo
+- iPhone: barra de cima mais compacta (o estado do modelo mostra só ✓)
+
 ## v0.4.9 (2026-12-13)
 - Com a janela de resultados aberta, o resto da app deixa de responder a
   toques e a deslocamentos (o fundo escurecido cobre a app toda); a janela

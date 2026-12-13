@@ -57,6 +57,7 @@ export function HelpDialog({ onClose, onOpenExample }: { onClose: () => void; on
                 <li><b>Expressões:</b> o botão <b>ƒx</b> abre o construtor, com operadores, algarismos e todas as funções.</li>
                 <li><b>Validar:</b> o botão de estado no canto mostra os problemas do modelo; os blocos com problemas ficam marcados.</li>
                 <li><b>Verificar fluxo</b> mostra algumas entidades a percorrer o modelo, passo a passo, com a explicação de cada decisão.</li>
+                <li><b>Experiências</b>: escolha parâmetros (capacidades, durações, variáveis…), crie cenários com outros valores e simule-os todos com as mesmas sementes. Veja os resultados lado a lado, os gráficos por cenário e a comparação com a Base (t emparelhado, com correção de Bonferroni). “+ Indicador” junta qualquer valor do relatório ou uma expressão calculada no fim de cada replicação.</li>
                 <li><b>Simular</b> corre as replicações e mostra os resultados em tabelas e gráficos.</li>
               </ol>
               <p className="panel-desc">Os modelos ficam guardados neste dispositivo (menu Modelos) e a app funciona sem internet.</p>
