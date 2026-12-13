@@ -3,6 +3,16 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.4.4 (2026-12-13)
+- Novo bloco Sincronizar (Match): 2 a 5 entradas, cada uma com a sua fila
+  (Fila_<nome>_1, _2, …). Quando há uma entidade em cada fila saem todas ao
+  mesmo tempo, cada uma pela saída com o número da sua entrada. Modo "mesmo
+  valor de atributo" para juntar só entidades do mesmo pedido/encomenda
+- Ligações com entrada escolhida (entradas numeradas no bloco); verificar
+  fluxo explica a espera e a sincronização; ajuda do bloco
+- Mudar o nome de um bloco atualiza também TMF/TXF/NMF/NXF/NTF nas expressões
+  (antes só NEF)
+
 ## v0.4.3 (2026-12-13)
 - Modelos: secção iCloud para passar os modelos entre o iPad e o iPhone.
   "Guardar todos no iCloud" cria o ficheiro "DES Simulator - modelos.json"

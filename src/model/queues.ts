@@ -17,7 +17,7 @@ export function queueNameFor(blockName: string): string {
 
 /** Indica se o bloco tem fila de espera (ocupa um recurso). */
 export function blockHasQueue(b: Block): boolean {
-  return b.type === 'seize' || b.type === 'hold' || (b.type === 'process' && processSeizes(b));
+  return b.type === 'seize' || b.type === 'hold' || b.type === 'match' || (b.type === 'process' && processSeizes(b));
 }
 
 function escapeRe(s: string): string {
@@ -26,7 +26,7 @@ function escapeRe(s: string): string {
 
 /** Substitui NEF(antigo) por NEF(novo) numa expressão (aceita também o nome antigo NQ). */
 export function renameQueueInExpr(expr: string, from: string, to: string): string {
-  return expr.replace(new RegExp(`(\\b(?:NEF|NQ)\\s*\\(\\s*)${escapeRe(from)}(\\s*\\))`, 'g'), `$1${to}$2`);
+  return expr.replace(new RegExp(`(\\b(?:NEF|NQ|TMF|TXF|NMF|NXF|NTF)\\s*\\(\\s*)${escapeRe(from)}(\\s*\\))`, 'g'), `$1${to}$2`);
 }
 
 export function mapExprs(m: Model, fn: (e: string) => string): Model {
@@ -59,11 +59,14 @@ export function syncQueueNames(m: Model): Model {
   const renames: [string, string][] = [];
   let changed = false;
   const blocks = m.blocks.map((b): Block => {
-    if (b.type !== 'seize' && b.type !== 'process' && b.type !== 'hold') return b;
+    if (b.type !== 'seize' && b.type !== 'process' && b.type !== 'hold' && b.type !== 'match') return b;
     const want = blockHasQueue(b) ? queueNameFor(b.name) : '';
     if (b.queueName === want) return b;
     changed = true;
-    if (b.queueName && want) renames.push([b.queueName, want]);
+    if (b.queueName && want) {
+      if (b.type === 'match') for (let i = 1; i <= 5; i++) renames.push([`${b.queueName}_${i}`, `${want}_${i}`]);
+      else renames.push([b.queueName, want]);
+    }
     return { ...b, queueName: want };
   });
   if (!changed) return m;

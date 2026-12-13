@@ -213,6 +213,7 @@ button.model-name:hover { border-color: #4b5563; opacity: 1; }
 .block-node.t-create .block-head, .block-node.t-dispose .block-head { border-radius: 17px 17px 0 0; padding-left: 12px; }
 .block-node.t-decide { border-style: dashed; }
 .port-label { left: 12px; top: -9px; background: rgba(255,255,255,0.9); padding: 0 3px; border-radius: 3px; color: #9d174d; font-weight: 600; }
+.port-label.in { left: auto; right: 12px; }
 .react-flow__handle { width: 12px; height: 12px; border: 2px solid #fff; background: #6b7280; }
 .react-flow__handle.h-out { background: #374151; }
 .react-flow__handle.connectingfrom, .react-flow__handle.connectionindicator:hover { background: #2563eb; }

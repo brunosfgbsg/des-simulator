@@ -29,6 +29,7 @@ classe BSF do VBA, mas montado automaticamente a partir dos blocos.
 | Decidir | `decide` | Escolhe o caminho por probabilidade ou por condição | `mode`, `branches`, `elsePort` |
 | Reter | `hold` | Retém as entidades numa fila própria até a condição ser verdadeira (testada à chegada e após cada acontecimento); nessa altura liberta até `releaseCount` entidades de uma vez (expressão, por omissão 1; limitado ao tamanho da fila) | `condition`, `releaseCount`, `queueName`, `queueDiscipline` |
 | Sinal | `signal` | Envia o sinal `signal` (expressão); os Reter em modo sinal (`mode: 'signal'`, código `signal` avaliado à chegada) libertam as entidades que esperam por esse código, no máximo `limit` por Reter (vazio = todas). A entidade que envia continua primeiro | `signal`, `limit` |
+| Sincronizar | `match` | 2 a 5 entradas (`inputs`), cada uma com fila `<queueName>_<i>`. Quando todas as filas têm uma entidade (com o mesmo valor de `attribute`, se `matchBy: 'attribute'`), sai uma de cada, pela saída `out<i>` correspondente à entrada `in<i>`. As ligações para este bloco indicam a entrada em `toPort` | `inputs`, `matchBy`, `attribute`, `queueName` |
 | Registar | `record` | Estatística de observação: intervalo desde um instante guardado, tempo entre passagens, valor de expressão, contagem | `statistic`, `kind` (`interval`, `timeBetween`, `expression`, `count`), `since`, `expression` |
 | Eliminar | `dispose` | Saída do sistema | nenhuma |
 

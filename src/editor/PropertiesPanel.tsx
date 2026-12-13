@@ -1,6 +1,7 @@
 import type { Assignment, Block, DecideBlock, Model, QueueDiscipline } from '../model/types';
 import { processSeizes } from '../model/types';
 import { uniqueId } from '../model/factory';
+import { blockQueueNames } from '../model/validate';
 import { BLOCK_CATALOG, PROCESS_ACTION_LABELS } from './blockCatalog';
 import { DistributionEditor } from './DistributionEditor';
 import { ExprInput, Field, NumberInput, Select, TextInput } from './fields';
@@ -142,6 +143,51 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
             <ExprInput value={block.limit ?? ''} onChange={(limit) => set({ limit })} />
           </Field>
           <p className="panel-desc">A entidade que passa pelo Sinal continua logo para o bloco seguinte. As entidades libertadas seguem a seguir, pela ordem da fila. Um sinal enviado quando ninguém espera perde-se.</p>
+        </>
+      )}
+
+      {block.type === 'match' && (
+        <>
+          <Field label="Número de entradas" hint="De 2 a 5. Cada entrada tem a sua fila e a sua saída (a entidade que entra pela entrada 2 sai pela saída 2).">
+            <Select
+              value={String(block.inputs)}
+              onChange={(v) => {
+                const n = Number(v);
+                for (let i = n + 1; i <= block.inputs; i++) {
+                  onRemovePort(`in${i}`);
+                  onRemovePort(`out${i}`);
+                }
+                set({ inputs: n });
+              }}
+              options={[2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) }))}
+            />
+          </Field>
+          <Field label="Juntar">
+            <Select
+              value={block.matchBy}
+              onChange={(matchBy) => set({ matchBy, attribute: matchBy === 'attribute' ? (block.attribute ?? model.attributes[0]?.name) : block.attribute })}
+              options={[
+                { value: 'any', label: 'Quaisquer entidades' },
+                { value: 'attribute', label: 'Com o mesmo valor de atributo' },
+              ]}
+            />
+          </Field>
+          {block.matchBy === 'attribute' &&
+            (model.attributes.length === 0 ? (
+              <span className="field-error">Ainda não há atributos. Crie um no painel do modelo (clique numa zona vazia).</span>
+            ) : (
+              <Field label="Atributo" hint="Só saem juntas entidades com o mesmo valor deste atributo (ex.: o número da encomenda).">
+                <Select value={block.attribute ?? ''} onChange={(attribute) => set({ attribute })} options={[{ value: '', label: '(escolha)' }, ...model.attributes.map((a) => ({ value: a.name, label: a.name }))]} />
+              </Field>
+            ))}
+          <Field label="Filas">
+            <code className="queue-name">{blockQueueNames(block).join(', ')}</code>
+            <span className="field-hint">Automáticas, a partir do nome do bloco. Disciplina FIFO.</span>
+          </Field>
+          <p className="panel-desc">
+            Cada entidade espera na fila da sua entrada. Quando há uma em cada fila{block.matchBy === 'attribute' ? ' com o mesmo valor do atributo' : ''}, saem todas ao mesmo tempo, cada
+            uma pela saída com o número da sua entrada. Útil para montagens (peça A + peça B) ou para juntar um pedido com o seu documento.
+          </p>
         </>
       )}
 

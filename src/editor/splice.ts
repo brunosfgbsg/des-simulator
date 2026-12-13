@@ -1,5 +1,5 @@
 import type { Block, Model } from '../model/types';
-import { hasInput, outputPorts } from '../model/types';
+import { hasInput, inputPorts, outputPorts } from '../model/types';
 import { uniqueId } from '../model/factory';
 
 /**
@@ -21,8 +21,13 @@ export function spliceBlock(m: Model, blockId: string, connectionId: string): Mo
     ...m,
     blocks: makeRoom(m.blocks, conn.from, blockId, conn.to),
     connections: [
-      ...m.connections.map((c) => (c.id === conn.id ? { ...c, to: blockId } : c)),
-      { id, from: blockId, fromPort: out, to: conn.to },
+      ...m.connections.map((c) => {
+        if (c.id !== conn.id) return c;
+        const { toPort: _old, ...rest } = c;
+        const inPort = inputPorts(block)[0];
+        return { ...rest, to: blockId, ...(inPort ? { toPort: inPort } : {}) };
+      }),
+      { id, from: blockId, fromPort: out, to: conn.to, ...(conn.toPort ? { toPort: conn.toPort } : {}) },
     ],
   };
 }

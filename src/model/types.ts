@@ -203,6 +203,22 @@ export interface SignalBlock extends BlockBase {
   limit?: string;
 }
 
+/**
+ * Sincronizar (Match): tem 2 a 5 entradas, cada uma com a sua fila
+ * (Fila_<Nome>_1, Fila_<Nome>_2, …). Quando todas as filas têm uma entidade
+ * (com o mesmo valor do atributo, se `matchBy` = "attribute"), sai uma de
+ * cada fila ao mesmo tempo, cada uma pela saída correspondente à sua entrada.
+ */
+export interface MatchBlock extends BlockBase {
+  type: 'match';
+  /** Número de entradas (2 a 5). */
+  inputs: number;
+  matchBy: 'any' | 'attribute';
+  attribute?: string;
+  /** Prefixo das filas: a fila da entrada i chama-se `${queueName}_${i}`. */
+  queueName: string;
+}
+
 /** Libertar recurso: devolve unidades e serve a próxima entidade em espera. */
 export interface ReleaseBlock extends BlockBase {
   type: 'release';
@@ -290,6 +306,7 @@ export type Block =
   | DecideBlock
   | HoldBlock
   | SignalBlock
+  | MatchBlock
   | RecordBlock
   | DisposeBlock;
 
@@ -302,6 +319,8 @@ export interface Connection {
   /** Porta de saída. Todos os blocos usam "out", exceto o "decide". */
   fromPort: string;
   to: string;
+  /** Porta de entrada, só nos blocos com várias entradas (Sincronizar: "in1", "in2", …). */
+  toPort?: string;
 }
 
 /**
@@ -338,9 +357,22 @@ export function outputPorts(block: Block): string[] {
       return [];
     case 'decide':
       return [...block.branches.map((b) => b.port), block.elsePort];
+    case 'match':
+      return matchPorts(block, 'out');
     default:
       return [DEFAULT_PORT];
   }
+}
+
+/** Portas in1..inN / out1..outN do Sincronizar. */
+export function matchPorts(block: MatchBlock, kind: 'in' | 'out'): string[] {
+  const n = Math.max(2, Math.min(5, Math.floor(block.inputs) || 2));
+  return Array.from({ length: n }, (_, i) => `${kind}${i + 1}`);
+}
+
+/** Portas de entrada com nome (só o Sincronizar tem; os outros têm uma entrada única). */
+export function inputPorts(block: Block): string[] {
+  return block.type === 'match' ? matchPorts(block, 'in') : [];
 }
 
 /** Indica se o bloco recebe entidades. */

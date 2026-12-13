@@ -4,6 +4,8 @@ import {
   type Model,
   MODEL_FORMAT_VERSION,
   hasInput,
+  inputPorts,
+  matchPorts,
   outputPorts,
   processSeizes,
   processUsesResource,
@@ -83,6 +85,13 @@ export function blockQueueName(b: Block): string | undefined {
   return undefined;
 }
 
+/** Nomes de todas as filas de um bloco (o Sincronizar tem uma por entrada). */
+export function blockQueueNames(b: Block): string[] {
+  if (b.type === 'match') return matchPorts(b, 'in').map((_, i) => `${b.queueName}_${i + 1}`);
+  const q = blockQueueName(b);
+  return q === undefined ? [] : [q];
+}
+
 /**
  * Verifica a consistência estrutural do modelo: referências, parâmetros e
  * ligações do fluxograma. Não avalia expressões (isso cabe ao motor).
@@ -140,9 +149,7 @@ export function validateModel(model: Model): ValidationIssue[] {
 
   // --- Filas (uma por bloco que ocupa recursos)
   const queues = new Set<string>();
-  for (const b of model.blocks) {
-    const q = blockQueueName(b);
-    if (q === undefined) continue;
+  for (const b of model.blocks) for (const q of blockQueueNames(b)) {
     if (queues.has(q)) add(`há dois blocos com fila chamada "${q}": dê nomes diferentes aos blocos`, b.id);
     queues.add(q);
   }
@@ -247,6 +254,10 @@ export function validateModel(model: Model): ValidationIssue[] {
         checkExpr(b.limit, `${where}, limite`, b.id);
         if (!model.blocks.some((x) => x.type === 'hold' && x.mode === 'signal')) add(`${where}: não há nenhum bloco Reter à espera de sinal`, b.id);
         break;
+      case 'match':
+        if (!(Number.isInteger(b.inputs) && b.inputs >= 2 && b.inputs <= 5)) add(`${where}: o número de entradas tem de estar entre 2 e 5`, b.id);
+        if (b.matchBy === 'attribute' && !(b.attribute && attributes.has(b.attribute))) add(`${where}: escolha o atributo que as entidades têm de ter igual`, b.id);
+        break;
       case 'record':
         if (!b.statistic.trim()) add(`${where}: falta o nome da estatística`, b.id);
         if (b.kind === 'interval' && !(b.since === 'createTime' || (b.since && (attributes.has(b.since) || variables.has(b.since)))))
@@ -269,6 +280,7 @@ export function validateModel(model: Model): ValidationIssue[] {
 
   // --- Ligações
   const used = new Set<string>();
+  const inUsed = new Set<string>();
   const next = new Map<string, string[]>();
   for (const c of model.connections) {
     const from = blocks.get(c.from);
@@ -279,6 +291,9 @@ export function validateModel(model: Model): ValidationIssue[] {
     }
     if (!outputPorts(from).includes(c.fromPort)) add(`ligação "${c.id}": "${from.name}" não tem a saída "${c.fromPort}"`, c.id);
     if (!hasInput(to)) add(`ligação "${c.id}": "${to.name}" não pode receber entidades`, c.id);
+    const ins = inputPorts(to);
+    if (ins.length && !(c.toPort && ins.includes(c.toPort))) add(`ligação "${c.id}": escolha a entrada de "${to.name}"`, c.id);
+    if (c.toPort) inUsed.add(`${c.to}:${c.toPort}`);
     const key = `${c.from}:${c.fromPort}`;
     if (used.has(key)) add(`"${from.name}": a saída "${c.fromPort}" tem mais de uma ligação`, c.from);
     used.add(key);
@@ -287,6 +302,9 @@ export function validateModel(model: Model): ValidationIssue[] {
   for (const b of model.blocks) {
     for (const p of outputPorts(b)) {
       if (!used.has(`${b.id}:${p}`)) add(`"${b.name}": a saída "${p}" não está ligada`, b.id);
+    }
+    for (const p of inputPorts(b)) {
+      if (!inUsed.has(`${b.id}:${p}`)) add(`"${b.name}": a entrada ${p.slice(2)} não está ligada`, b.id);
     }
   }
 

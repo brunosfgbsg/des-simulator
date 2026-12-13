@@ -1,5 +1,6 @@
 import type { Model } from '../model/types';
 import { blockHasQueue } from '../model/queues';
+import { blockQueueNames } from '../model/validate';
 import { uniqueId } from '../model/factory';
 import { resourceIdFor } from '../model/resources';
 import { ExprInput, Field, NumberInput, TextInput } from './fields';
@@ -114,7 +115,7 @@ export function ModelPanel({ model, onChange, onSelectBlock }: Props) {
         {queueBlocks.length === 0 && <p className="panel-desc">Ainda não há filas.</p>}
         {queueBlocks.map((b) => (
           <button key={b.id} className="list-row" onClick={() => onSelectBlock?.(b.id)}>
-            <code>{'queueName' in b ? b.queueName : ''}</code>
+            <code>{blockQueueNames(b).join(', ')}</code>
             <span className="muted">{b.name} · {resName('resourceId' in b ? b.resourceId : undefined)}</span>
           </button>
         ))}

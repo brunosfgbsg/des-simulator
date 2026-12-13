@@ -10,11 +10,11 @@
  * (Atribuir, Decidir, Registar, Ocupar com recurso livre, Libertar...) até
  * ficarem numa fila, num atraso, ou saírem do sistema.
  */
-import type { Block, CreateBlock, Distribution, HoldBlock, Model, ProcessBlock, QueueDiscipline, SeizeBlock } from '../model/types';
-import { processSeizes } from '../model/types';
+import type { Block, CreateBlock, Distribution, HoldBlock, MatchBlock, Model, ProcessBlock, QueueDiscipline, SeizeBlock } from '../model/types';
+import { matchPorts, processSeizes } from '../model/types';
 import { type EvalContext, type Expr, evalExpr, explainTerms, parseExpr, substituteExpr } from '../model/expr';
 import { describeDistribution } from '../editor/blockCatalog';
-import { blockQueueName } from '../model/validate';
+import { blockQueueName, blockQueueNames } from '../model/validate';
 import { Rng, sample, sampleExpo, sampleNormal, sampleTriangular, sampleUniform } from './rng';
 import { Tally, TimeWeighted } from './stats';
 
@@ -251,6 +251,8 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
   // --- Compilação do fluxograma
   const blocks = new Map(model.blocks.map((b) => [b.id, b]));
   const next = new Map(model.connections.map((c) => [`${c.from}:${c.fromPort}`, c.to]));
+  /** Porta de entrada de cada ligação (só o Sincronizar tem várias). */
+  const entryPort = new Map(model.connections.map((c) => [`${c.from}:${c.fromPort}`, c.toPort]));
   const nextOf = (blockId: string, port = 'out'): string => {
     const to = next.get(`${blockId}:${port}`);
     if (!to) throw new SimulationError(`a saída "${port}" do bloco "${blocks.get(blockId)?.name}" não está ligada`);
@@ -307,6 +309,15 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
   const queues = new Map<string, Queue>(); // por id do bloco
   const queuesByName = new Map<string, Queue>();
   for (const b of model.blocks) {
+    if (b.type === 'match') {
+      // Sincronizar: uma fila por entrada, guardadas como "<id>#<i>".
+      blockQueueNames(b).forEach((qn, i) => {
+        const q = new Queue(qn, '', 'FIFO', undefined);
+        queues.set(`${b.id}#${i + 1}`, q);
+        queuesByName.set(qn, q);
+      });
+      continue;
+    }
     const qn = blockQueueName(b);
     if (qn === undefined) continue;
     const sb = b as SeizeBlock | ProcessBlock | HoldBlock;
@@ -539,8 +550,43 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
     if (T) tr(entity, 'signal', b.id, `envia o sinal ${fmt(code)}`, { details: [`${total} entidade(s) libertada(s)${Number.isFinite(limit) ? ` (máximo ${limit} por bloco Reter)` : ''}`] });
   };
 
+  // --- Sincronizar
+  /**
+   * A entidade entra na fila da sua entrada. Se com ela passa a haver uma
+   * entidade em cada fila (com o mesmo valor do atributo, no modo atributo),
+   * sai uma de cada fila, pela ordem das entradas, cada uma pela sua saída.
+   */
+  const tryMatch = (entity: Entity, b: MatchBlock, inPort: string | undefined) => {
+    const ports = matchPorts(b, 'in');
+    const idx = Math.max(0, ports.indexOf(inPort ?? ''));
+    const qs = ports.map((_, i) => queues.get(`${b.id}#${i + 1}`)!);
+    const q = qs[idx];
+    q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++ }, tnow);
+    const byAttr = b.matchBy === 'attribute';
+    const key = (w: Waiting) => w.entity.attrs.get(b.attribute ?? '') ?? 0;
+    const want = byAttr ? key(q.items[q.items.length - 1]) : 0;
+    // Posição, em cada fila, da entidade que faz par (a primeira que serve).
+    const pos = qs.map((qq) => (byAttr ? qq.items.findIndex((w) => key(w) === want) : qq.items.length ? 0 : -1));
+    const missing = pos.findIndex((p) => p < 0);
+    if (missing >= 0) {
+      if (T)
+        tr(entity, 'queue', b.id, `espera na fila ${q.name} (entrada ${idx + 1})`, {
+          details: [`falta uma entidade na entrada ${missing + 1}${byAttr ? ` com ${b.attribute} = ${fmt(want)}` : ''}`],
+        });
+      return;
+    }
+    qs.forEach((qq, i) => {
+      const w = qq.removeAt(pos[i], tnow);
+      if (T)
+        tr(w.entity, 'leaveQueue', b.id, `sincronizada: sai da fila ${qq.name} após esperar ${fmt(tnow - w.enterTime)}`, {
+          details: [`grupo de ${qs.length} entidades${byAttr ? ` com ${b.attribute} = ${fmt(want)}` : ''}; sai pela saída ${i + 1}`],
+        });
+      ready.push({ entity: w.entity, blockId: b.id, phase: 1, port: `out${i + 1}` });
+    });
+  };
+
   // --- Movimento das entidades
-  const ready: { entity: Entity; blockId: string; phase: number }[] = [];
+  const ready: { entity: Entity; blockId: string; phase: number; port?: string }[] = [];
 
   const wipTotal = new TimeWeighted(0, 0);
   const dispose = (entity: Entity, blockId: string) => {
@@ -556,9 +602,11 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
    * Executa a entidade a partir de (bloco, fase) até ela parar.
    * Fases: 0 = entrada no bloco; 1 = recurso obtido; 2 = fim do atraso.
    */
-  const advance = (entity: Entity, startBlock: string, startPhase: number) => {
+  const advance = (entity: Entity, startBlock: string, startPhase: number, startPort?: string) => {
+    let inPort: string | undefined;
     const go = (from: string, port = 'out') => {
       const to = nextOf(from, port);
+      inPort = entryPort.get(`${from}:${port}`);
       if (T) tr(entity, 'move', from, `segue para ${blocks.get(to)!.name}`, { to, port });
       return to;
     };
@@ -664,6 +712,14 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
           blockId = go(b.id);
           phase = 0;
           continue;
+        case 'match':
+          if (phase === 0) {
+            tryMatch(entity, b, inPort);
+            return;
+          }
+          blockId = go(b.id, startPort);
+          phase = 0;
+          continue;
         case 'signal':
           sendSignal(entity, b);
           blockId = go(b.id);
@@ -716,7 +772,7 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
   const drainReady = () => {
     while (ready.length) {
       const r = ready.shift()!;
-      advance(r.entity, r.blockId, r.phase);
+      advance(r.entity, r.blockId, r.phase, r.port);
     }
   };
 

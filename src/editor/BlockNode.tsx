@@ -1,6 +1,6 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { Block } from '../model/types';
-import { outputPorts, hasInput } from '../model/types';
+import { outputPorts, hasInput, inputPorts } from '../model/types';
 import { BLOCK_CATALOG, portLabel } from './blockCatalog';
 
 export type BlockNodeData = { block: Block; summary: string; issues: string[]; queueName?: string };
@@ -10,6 +10,7 @@ export function BlockNode({ data, selected }: NodeProps<BlockNodeType>) {
   const { block, summary, issues, queueName } = data;
   const info = BLOCK_CATALOG[block.type];
   const ports = outputPorts(block);
+  const ins = inputPorts(block);
   const bad = issues.length > 0;
 
   return (
@@ -18,7 +19,12 @@ export function BlockNode({ data, selected }: NodeProps<BlockNodeType>) {
       style={{ borderColor: bad ? '#dc2626' : info.color, boxShadow: selected ? `0 0 0 3px ${info.color}66` : undefined }}
       title={bad ? issues.join('\n') : undefined}
     >
-      {hasInput(block) && <Handle type="target" position={Position.Left} className="h-in" />}
+      {hasInput(block) && ins.length === 0 && <Handle type="target" position={Position.Left} className="h-in" />}
+      {ins.map((p, i) => (
+        <Handle key={p} id={p} type="target" position={Position.Left} className="h-in" style={{ top: `${((i + 1) / (ins.length + 1)) * 100}%` }}>
+          <span className="port-label in">{i + 1}</span>
+        </Handle>
+      ))}
       <div className="block-head" style={{ background: info.color }}>
         <span className="block-icon">{info.icon}</span> {info.label}
         {bad && <span className="issue-badge" aria-label={`${issues.length} problema(s)`}>⚠ {issues.length}</span>}
@@ -39,6 +45,7 @@ export function BlockNode({ data, selected }: NodeProps<BlockNodeType>) {
           style={{ top: `${((i + 1) / (ports.length + 1)) * 100}%` }}
         >
           {block.type === 'decide' && <span className="port-label">{portLabel(block, p)}</span>}
+          {block.type === 'match' && <span className="port-label">{i + 1}</span>}
         </Handle>
       ))}
     </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { blockQueueName } from '../model/validate';
+import { blockQueueNames } from '../model/validate';
 import { STATE_FUNCTIONS } from '../model/expr';
 import { useModel } from './modelContext';
 
@@ -62,7 +62,7 @@ export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
   const [stateFn, setStateFn] = useState<StateFn | null>(STATE_FUNCTIONS[0]);
   const [hint, setHint] = useState<string>('Toque num elemento para o inserir na expressão.');
 
-  const queues = model.blocks.map(blockQueueName).filter((q): q is string => !!q);
+  const queues = model.blocks.flatMap(blockQueueNames);
   const groups: Record<Tab, { title: string; items: Snippet[]; empty: string }> = {
     estado: { title: 'Estado do sistema', items: [], empty: '' },
     entidade: {

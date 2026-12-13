@@ -16,7 +16,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import type { Block, BlockType, Model } from '../model/types';
-import { MODEL_FORMAT_VERSION } from '../model/types';
+import { MODEL_FORMAT_VERSION, inputPorts } from '../model/types';
 import { validateModel, type ValidationIssue } from '../model/validate';
 import { createBlock, defaultModel, uniqueId } from '../model/factory';
 import { migrateModel } from '../model/migrate';
@@ -104,7 +104,7 @@ function EditorInner() {
           block: b,
           summary: summarizeBlock(b, resourceName),
           issues: (issuesByBlock.get(b.id) ?? []).map((i) => i.message),
-          queueName: blockHasQueue(b) && 'queueName' in b ? b.queueName : undefined,
+          queueName: b.type === 'match' ? `${b.queueName}_1…${b.inputs}` : blockHasQueue(b) && 'queueName' in b ? b.queueName : undefined,
         },
       }));
     });
@@ -140,6 +140,7 @@ function EditorInner() {
       source: c.from,
       sourceHandle: c.fromPort,
       target: c.to,
+      targetHandle: c.toPort ?? null,
       type: 'smoothstep',
       selected: selectedEdges.has(c.id),
       className: c.id === spliceEdge ? 'splice-target' : undefined,
@@ -207,14 +208,24 @@ function EditorInner() {
     (c: FlowConnection) => {
       if (!c.source || !c.target || c.source === c.target) return;
       const port = c.sourceHandle ?? 'out';
-      update((m) => ({
-        ...m,
-        // Cada saída tem uma só ligação: uma ligação nova substitui a anterior.
-        connections: [
-          ...m.connections.filter((x) => !(x.from === c.source && x.fromPort === port)),
-          { id: uniqueId('c', m.connections.map((x) => x.id)), from: c.source, fromPort: port, to: c.target },
-        ],
-      }));
+      update((m) => {
+        // Blocos com várias entradas (Sincronizar): fica a entrada escolhida ou a 1.ª livre.
+        const target = m.blocks.find((b) => b.id === c.target);
+        const ins = target ? inputPorts(target) : [];
+        let toPort: string | undefined;
+        if (ins.length) {
+          const taken = new Set(m.connections.filter((x) => x.to === c.target && !(x.from === c.source && x.fromPort === port)).map((x) => x.toPort));
+          toPort = c.targetHandle && ins.includes(c.targetHandle) ? c.targetHandle : (ins.find((p) => !taken.has(p)) ?? ins[0]);
+        }
+        return {
+          ...m,
+          // Cada saída tem uma só ligação: uma ligação nova substitui a anterior.
+          connections: [
+            ...m.connections.filter((x) => !(x.from === c.source && x.fromPort === port)),
+            { id: uniqueId('c', m.connections.map((x) => x.id)), from: c.source, fromPort: port, to: c.target, ...(toPort ? { toPort } : {}) },
+          ],
+        };
+      });
     },
     [update],
   );
@@ -560,7 +571,7 @@ function EditorInner() {
               issues={(issuesByBlock.get(selectedBlock.id) ?? []).map((i) => i.message)}
               onChange={updateBlock}
               onDelete={() => removeBlocks(new Set([selectedBlock.id]))}
-              onRemovePort={(port) => update((m) => ({ ...m, connections: m.connections.filter((c) => !(c.from === selectedBlock.id && c.fromPort === port)) }))}
+              onRemovePort={(port) => update((m) => ({ ...m, connections: m.connections.filter((c) => !(c.from === selectedBlock.id && c.fromPort === port) && !(c.to === selectedBlock.id && c.toPort === port)) }))}
             />
           ) : (
             <ModelPanel model={model} onChange={(m, key) => update(() => m, key)} onSelectBlock={focusBlock} />

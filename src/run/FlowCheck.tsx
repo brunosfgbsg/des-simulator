@@ -11,7 +11,7 @@ import { ViewportPortal, useNodes, useViewport } from '@xyflow/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TraceEntry } from '../engine/simulator';
 import type { Block, Model } from '../model/types';
-import { blockQueueName } from '../model/validate';
+import { blockQueueNames } from '../model/validate';
 import type { FlowCheckResult } from './flowCheck';
 
 /** Velocidades: unidades de tempo simulado por segundo real. */
@@ -315,7 +315,7 @@ export function FlowOverlay({ player, model, selected, onSelect }: { player: Flo
     const bg = geom.get(b.id);
     if (!bg) return [];
     const out = [];
-    const qn = blockQueueName(b);
+    const qn = blockQueueNames(b).join(', ');
     if (qn) {
       const n = queues.get(b.id)?.length ?? 0;
       out.push(
