@@ -3,6 +3,10 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.5.4 (2026-12-13)
+- Ao tocar num campo, o valor fica todo selecionado: basta escrever o novo
+  valor, sem apagar o anterior (exceto nos campos de expressão)
+
 ## v0.5.3 (2026-12-13)
 - Experiências: as linhas dos cenários (incluindo a Base) podem ser
   reordenadas com ↑ ↓; os resultados, os gráficos e a comparação seguem
