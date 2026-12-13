@@ -12,6 +12,12 @@ initTheme();
 initSelectOnFocus();
 applyPrefs();
 
+// Depois de rodar o iPhone/iPad, repõe a página no topo (o iOS pode deixá-la deslocada).
+const resetScroll = () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); };
+window.addEventListener('orientationchange', () => setTimeout(resetScroll, 300));
+window.addEventListener('resize', resetScroll);
+window.visualViewport?.addEventListener('resize', resetScroll);
+
 // Regista o service worker para a app funcionar offline.
 initServiceWorker();
 
