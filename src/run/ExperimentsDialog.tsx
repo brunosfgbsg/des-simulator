@@ -50,7 +50,18 @@ const newId = (p: string) => `${p}${Date.now().toString(36)}${(idSeq++).toString
 
 /** Impressão digital do que influencia os resultados da experiência. */
 function experimentFingerprint(model: Model): string {
-  return scenarioModels(model).map((s) => `${s.scenario.id}:${modelFingerprint(s.model)}`).join(',') + '|' + JSON.stringify(finalExpressions(model));
+  // A ordem e os nomes dos cenários não contam: só mudam a apresentação.
+  return scenarioModels(model).map((s) => `${s.scenario.id}:${modelFingerprint(s.model)}`).sort().join(',') + '|' + JSON.stringify(finalExpressions(model));
+}
+
+/** Ordena os resultados pela ordem atual dos cenários (os apagados saem; os novos só depois de simular). */
+function orderResults(results: ExperimentResults, scenarios: Scenario[]): ExperimentResults {
+  const byId = new Map(results.scenarios.map((r) => [r.scenarioId, r]));
+  const ordered = scenarios.flatMap((s) => {
+    const r = byId.get(s.id);
+    return r ? [{ ...r, name: s.name }] : [];
+  });
+  return { ...results, scenarios: ordered };
 }
 
 interface Props {
@@ -76,6 +87,8 @@ export function ExperimentsDialog({ model, modelId, modelIssues, update, onClose
   const params = useMemo(() => listParameters(model), [model]);
   const fingerprint = useMemo(() => experimentFingerprint(model), [model]);
   const stale = results !== null && resultsFp !== fingerprint;
+  // Resultados pela ordem (e com os nomes) atuais das linhas dos cenários.
+  const shown = useMemo(() => (results ? orderResults(results, exp.scenarios) : null), [results, exp.scenarios]);
 
   useEffect(() => () => workerRef.current?.terminate(), []);
 
@@ -195,9 +208,9 @@ export function ExperimentsDialog({ model, modelId, modelIssues, update, onClose
                   {runButton}
                 </div>
               )}
-              {results && !running && tab === 'results' && <ResultsTab results={results} model={model} />}
-              {results && !running && tab === 'charts' && <ChartsTab results={results} model={model} setExp={setExp} />}
-              {results && !running && tab === 'compare' && <CompareTab results={results} model={model} setExp={setExp} />}
+              {shown && !running && tab === 'results' && <ResultsTab results={shown} model={model} />}
+              {shown && !running && tab === 'charts' && <ChartsTab results={shown} model={model} setExp={setExp} />}
+              {shown && !running && tab === 'compare' && <CompareTab results={shown} model={model} setExp={setExp} />}
             </>
           )}
         </div>
@@ -277,7 +290,7 @@ function ScenariosTab({ params, exp, model, setExp, runButton, modelIssues, scen
     setExp((e) => {
       const i = e.scenarios.findIndex((s) => s.id === id);
       const j = i + d;
-      if (i < 1 || j < 1 || j >= e.scenarios.length) return e;
+      if (i < 0 || j < 0 || j >= e.scenarios.length) return e;
       const sc = [...e.scenarios];
       [sc[i], sc[j]] = [sc[j], sc[i]];
       return { ...e, scenarios: sc };
@@ -336,8 +349,8 @@ function ScenariosTab({ params, exp, model, setExp, runButton, modelIssues, scen
                   })}
                   <td className="exp-row-actions">
                     <button className="small-btn" title="Duplicar" onClick={() => add(s)}>⧉</button>
-                    {!base && <button className="small-btn" title="Subir" disabled={idx < 2} onClick={() => move(s.id, -1)}>↑</button>}
-                    {!base && <button className="small-btn" title="Descer" disabled={idx === exp.scenarios.length - 1} onClick={() => move(s.id, 1)}>↓</button>}
+                    <button className="small-btn" title="Subir" disabled={idx === 0} onClick={() => move(s.id, -1)}>↑</button>
+                    <button className="small-btn" title="Descer" disabled={idx === exp.scenarios.length - 1} onClick={() => move(s.id, 1)}>↓</button>
                     {!base && <button className="small-btn danger" title="Apagar" onClick={() => remove(s.id)}>✕</button>}
                   </td>
                 </tr>
