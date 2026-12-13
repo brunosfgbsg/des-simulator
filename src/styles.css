@@ -276,6 +276,9 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 .toolbar .flow-btn:hover:not(:disabled) { background: #cfa84c; }
 .toolbar .flow-btn.active { background: #b8892e; color: #fff; border-color: #a5792a; }
 .toolbar .flow-btn:disabled { background: #374151; color: #fff; border-color: #4b5563; }
+.toolbar .exp-btn { background: #7c3aed; color: #fff; border-color: #6d28d9; }
+.toolbar .exp-btn:hover:not(:disabled) { background: #6d28d9; }
+.toolbar .exp-btn.active { background: #5b21b6; border-color: #4c1d95; }
 .flow-dot { position: absolute; left: 0; top: 0; width: 16px; height: 16px; border-radius: 50%; color: #fff; font-size: 8px; font-weight: 700; line-height: 16px; text-align: center; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.45); transition-property: transform, opacity; transition-timing-function: ease-in-out; z-index: 10; pointer-events: all; cursor: pointer; }
 .flow-dot.queue { border-color: #f59e0b; }
 .flow-dot.delay { border-radius: 4px; }
@@ -426,14 +429,14 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 @media (min-width: 701px) and (min-height: 501px) {
   /* O fundo cobre a app toda (nada por baixo pode ser tocado ou deslocado),
      mas o espaço interior centra a janela sobre a área do fluxograma. */
-  .modal-backdrop:has(> .modal.results) {
+  .modal-backdrop.over-canvas, .modal-backdrop:has(> .modal.results) {
     inset: 0;
     padding: calc(var(--cv-top, 0px) + 12px) calc(var(--cv-right, 0px) + 12px) calc(var(--cv-bottom, 0px) + 12px) calc(var(--cv-left, 0px) + 12px);
     background: rgba(17,24,39,0.3);
     overscroll-behavior: contain;
     touch-action: none;
   }
-  .modal-backdrop:has(> .modal.results) > .modal.results { touch-action: pan-x pan-y; }
+  .modal-backdrop.over-canvas > .modal { touch-action: pan-x pan-y; }
   .modal.results { max-height: 100%; }
 }
 /* Ligação onde o bloco arrastado vai ser inserido */
@@ -588,3 +591,6 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 .small-btn.primary:hover { background: #334155; }
 .canvas.in-sub { background: repeating-linear-gradient(135deg, transparent 0 14px, rgba(71,85,105,0.035) 14px 28px); }
 @media (pointer: coarse) { .sub-open { min-height: 34px; padding: 6px 14px; } .port-node { padding: 9px 14px; } }
+/* Janelas de resultados e experiências: nada por baixo se mexe com o dedo */
+.modal-backdrop.over-canvas { touch-action: none; overscroll-behavior: contain; }
+.modal-backdrop.over-canvas > .modal { touch-action: pan-x pan-y; }

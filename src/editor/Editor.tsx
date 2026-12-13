@@ -566,7 +566,7 @@ function EditorInner() {
           >
             🔍<span className="lbl"> Verificar fluxo</span>
           </button>
-          <button onClick={() => { setFlowCheck(null); setExperimentsOpen(true); }} title="Cenários: fazer variar parâmetros e comparar resultados">
+          <button className={`exp-btn ${experimentsOpen ? 'active' : ''}`} onClick={() => { setFlowCheck(null); setExperimentsOpen(true); }} title="Cenários: fazer variar parâmetros e comparar resultados">
             🧪<span className="lbl"> Experiências</span>
           </button>
           <span className="sep" />

@@ -170,3 +170,5 @@ html[data-theme='dark'] .level-bar .crumbs { background: rgba(31,41,55,0.95); bo
 html[data-theme='dark'] .canvas-tools .level-bar .crumbs button { color: #93c5fd; }
 html[data-theme='dark'] .canvas-tools .level-bar .crumbs button.here { color: #f3f4f6; }
 html[data-theme='dark'] .canvas.in-sub { background: repeating-linear-gradient(135deg, transparent 0 14px, rgba(148,163,184,0.05) 14px 28px); }
+html[data-theme='dark'] .toolbar .exp-btn { background: #7c3aed; color: #fff; border-color: #8b5cf6; }
+html[data-theme='dark'] .toolbar .exp-btn.active { background: #5b21b6; }
