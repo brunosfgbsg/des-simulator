@@ -3,6 +3,24 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.5.4 (2026-12-13)
+- Submodelos: selecione blocos e toque em "▦ Agrupar" para os juntar numa
+  só caixa, com entradas à esquerda e saídas à direita (criadas a partir das
+  ligações que entravam e saíam do grupo). Sem seleção, o botão cria um
+  submodelo vazio
+- "Abrir" (ou dois toques na caixa) mostra o conteúdo; a barra no topo indica
+  o caminho e "‹ Voltar" sobe um nível. Pode haver submodelos dentro de
+  submodelos
+- Painel do submodelo: nome, descrição, nomes das entradas e saídas, + / −
+  portas, lista dos blocos lá dentro, Desagrupar e Apagar
+- Copiar, colar, duplicar, desfazer e Alinhar funcionam com submodelos
+- A simulação, o Verificar fluxo (as entidades dentro de um submodelo
+  fechado aparecem na caixa, com o contador "lá dentro"), as filas, as
+  expressões e as Experiências (parâmetros com o caminho, ex.:
+  "Linha A › Montar") funcionam como se os blocos estivessem no modelo
+  principal: os resultados são iguais
+- Ajuda: explicação dos submodelos
+
 ## v0.5.3 (2026-12-13)
 - Experiências: as linhas dos cenários (incluindo a Base) podem ser
   reordenadas com ↑ ↓; os resultados, os gráficos e a comparação seguem

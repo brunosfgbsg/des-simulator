@@ -16,6 +16,21 @@ chegada, **Esperar** planeia o fim do atraso e **Libertar recurso** retira a
 próxima entidade da fila e planeia o seu seguimento. É o mesmo mecanismo da
 classe BSF do VBA, mas montado automaticamente a partir dos blocos.
 
+## Submodelos
+
+Um submodelo (`model.submodels`) agrupa blocos numa só caixa do editor. Os
+blocos continuam em `model.blocks`, com `parent` = id do submodelo. As portas
+referem-se nas ligações pelo id do submodelo e pelo nome da porta: entradas
+`in1`, `in2`, … e saídas `out1`, `out2`, …
+
+- por fora: `A → (sub, in1)` e `(sub, out1) → D`
+- por dentro: `(sub, in1) → B` e `C → (sub, out1)`
+
+A ligação que continua uma porta é sempre a que sai de `(sub, porta)`. Antes
+de validar ou simular, `flattenModel` (src/model/submodels.ts) troca cada
+caminho através de portas por uma ligação direta entre blocos (mantendo o id
+da primeira ligação). Um motor que leia o JSON só precisa de fazer o mesmo.
+
 ## Blocos
 
 | Bloco | Tipo JSON | Para que serve | Propriedades principais |
