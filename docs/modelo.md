@@ -28,6 +28,7 @@ classe BSF do VBA, mas montado automaticamente a partir dos blocos.
 | Atribuir | `assign` | Calcula variáveis globais e atributos da entidade | lista de `{ target, name, expression }` |
 | Decidir | `decide` | Escolhe o caminho por probabilidade ou por condição | `mode`, `branches`, `elsePort` |
 | Reter | `hold` | Retém as entidades numa fila própria até a condição ser verdadeira (testada à chegada e após cada acontecimento); nessa altura liberta até `releaseCount` entidades de uma vez (expressão, por omissão 1; limitado ao tamanho da fila) | `condition`, `releaseCount`, `queueName`, `queueDiscipline` |
+| Sinal | `signal` | Envia o sinal `signal` (expressão); os Reter em modo sinal (`mode: 'signal'`, código `signal` avaliado à chegada) libertam as entidades que esperam por esse código, no máximo `limit` por Reter (vazio = todas). A entidade que envia continua primeiro | `signal`, `limit` |
 | Registar | `record` | Estatística de observação: intervalo desde um instante guardado, tempo entre passagens, valor de expressão, contagem | `statistic`, `kind` (`interval`, `timeBetween`, `expression`, `count`), `since`, `expression` |
 | Eliminar | `dispose` | Saída do sistema | nenhuma |
 

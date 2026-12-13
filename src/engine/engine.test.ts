@@ -274,3 +274,40 @@ describe('séries no tempo (gráficos)', () => {
     expect(rep.raw[0]).not.toHaveProperty('series');
   });
 });
+
+/** Entidades chegam em t = 0..9 a um Reter em modo sinal; em t = 5,5 um "abridor" passa por um Sinal. */
+function signalModel(limit = '', holdSignal = '1', signal = '1'): Model {
+  const m = gate();
+  const h = m.blocks.find((b) => b.id === 'h') as Extract<Model['blocks'][number], { type: 'hold' }>;
+  h.mode = 'signal';
+  h.signal = holdSignal;
+  m.attributes = [{ name: 'tipo', initial: 0 }];
+  m.blocks.push(
+    { id: 'sg', type: 'signal', name: 'Sinal', position: { x: 0, y: 0 }, signal, limit },
+    { id: 'ta', type: 'assign', name: 'Tipo', position: { x: 0, y: 0 }, assignments: [{ target: 'attribute', name: 'tipo', expression: 'if(TNOW % 2 == 0, 2, 1)' }] },
+  );
+  m.connections = m.connections.map((c) => (c.id === 'c5' ? { ...c, to: 'sg' } : c.id === 'c1' ? { ...c, to: 'ta' } : c));
+  m.connections.push({ id: 'c7', from: 'sg', fromPort: 'out', to: 'oa' }, { id: 'c8', from: 'ta', fromPort: 'out', to: 'h' });
+  return m;
+}
+
+describe('Reter por sinal e bloco Sinal', () => {
+  it('o sinal liberta todas as que esperam', () => {
+    const m = signalModel();
+    expect(validateModel(m).filter((i) => i.ref !== 's')).toEqual([]);
+    const r = runReplication(m, 1);
+    expect(r.records.Espera.n).toBe(6);
+    expect(r.records.Espera.max).toBeCloseTo(5.5, 9);
+    expect(r.queues.Fila_Portao.length.final).toBe(4);
+  });
+  it('o limite restringe quantas saem', () => {
+    const r = runReplication(signalModel('2'), 1);
+    expect(r.records.Espera.n).toBe(2);
+    expect(r.queues.Fila_Portao.length.final).toBe(8);
+  });
+  it('só saem as que esperam pelo código enviado', () => {
+    // t par → tipo 2; em t = 5,5 esperam t = 0..5, das quais 0, 2, 4 têm tipo 2.
+    const r = runReplication(signalModel('', 'tipo', '2'), 1);
+    expect(r.records.Espera.n).toBe(3);
+  });
+});

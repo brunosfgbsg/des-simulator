@@ -3,6 +3,13 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.4.1 (2026-12-13)
+- Bloco Reter: opção "Esperar por" Condição ou Sinal. Em modo sinal, a
+  entidade fica retida até receber o código de sinal indicado (número ou
+  expressão, pode usar atributos)
+- Novo bloco Sinal: envia um código de sinal e liberta as entidades que
+  esperam por ele nos Reter (máximo por Reter opcional; vazio = todas)
+
 ## v0.4.0 (2026-12-13)
 - Bateria de validação do motor (src/engine/validation.test.ts), que corre em
   cada publicação: M/M/1 (ρ = 0,5, 0,8, 0,9), M/M/2, M/M/3, M/D/1, M/U/1,

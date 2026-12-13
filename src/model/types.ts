@@ -179,6 +179,10 @@ export function processUsesResource(b: ProcessBlock): boolean {
  */
 export interface HoldBlock extends BlockBase, QueueProps {
   type: 'hold';
+  /** Esperar por condição (por omissão) ou por sinal enviado por um bloco Sinal. */
+  mode?: 'condition' | 'signal';
+  /** Modo sinal: código do sinal por que espera (expressão, avaliada quando a entidade chega). */
+  signal?: string;
   /** Expressão lógica, ex.: "NRL(Forno) >= 2" ou "Aberto == 1". */
   condition: string;
   /**
@@ -186,6 +190,17 @@ export interface HoldBlock extends BlockBase, QueueProps {
    * por omissão "1"). Se for maior que a fila, saem todas as da fila.
    */
   releaseCount?: string;
+}
+
+/**
+ * Sinal: quando uma entidade passa, envia o sinal com o código indicado. Os
+ * blocos Reter em modo sinal libertam as entidades que esperam por esse
+ * código (no máximo `limit` por bloco Reter; vazio = todas).
+ */
+export interface SignalBlock extends BlockBase {
+  type: 'signal';
+  signal: string;
+  limit?: string;
 }
 
 /** Libertar recurso: devolve unidades e serve a próxima entidade em espera. */
@@ -274,6 +289,7 @@ export type Block =
   | AssignBlock
   | DecideBlock
   | HoldBlock
+  | SignalBlock
   | RecordBlock
   | DisposeBlock;
 

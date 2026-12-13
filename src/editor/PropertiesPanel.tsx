@@ -133,8 +133,35 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
         </>
       )}
 
-      {block.type === 'hold' && (
+      {block.type === 'signal' && (
         <>
+          <Field label="Código do sinal" hint="Número ou expressão. Liberta as entidades que esperam por este código num bloco Reter em modo sinal.">
+            <ExprInput value={block.signal} onChange={(signal) => set({ signal })} />
+          </Field>
+          <Field label="Máximo a libertar por bloco Reter" hint="Vazio = todas as que esperam por este sinal.">
+            <ExprInput value={block.limit ?? ''} onChange={(limit) => set({ limit })} />
+          </Field>
+          <p className="panel-desc">A entidade que passa pelo Sinal continua logo para o bloco seguinte. As entidades libertadas seguem a seguir, pela ordem da fila. Um sinal enviado quando ninguém espera perde-se.</p>
+        </>
+      )}
+
+      {block.type === 'hold' && block.mode === 'signal' && (
+        <>
+          <Field label="Esperar por">
+            <Select value="signal" onChange={(mode) => set({ mode })} options={[{ value: 'condition', label: 'Condição' }, { value: 'signal', label: 'Sinal' }]} />
+          </Field>
+          <Field label="Código do sinal" hint="Número ou expressão (avaliada quando a entidade chega, pode usar atributos). A entidade fica retida até um bloco Sinal enviar este código.">
+            <ExprInput value={block.signal ?? '1'} onChange={(signal) => set({ signal })} />
+          </Field>
+          {queueFields(block)}
+        </>
+      )}
+
+      {block.type === 'hold' && block.mode !== 'signal' && (
+        <>
+          <Field label="Esperar por">
+            <Select value="condition" onChange={(mode) => set({ mode, signal: block.signal ?? '1' })} options={[{ value: 'condition', label: 'Condição' }, { value: 'signal', label: 'Sinal' }]} />
+          </Field>
           <Field label="Deixar passar quando" hint="Condição lógica. Enquanto for verdadeira, as entidades passam uma de cada vez; caso contrário esperam na fila.">
             <ExprInput value={block.condition} onChange={(condition) => set({ condition })} />
           </Field>

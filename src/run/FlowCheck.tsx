@@ -375,6 +375,7 @@ const KIND_ICON: Record<TraceEntry['kind'], string> = {
   delayEnd: '✓',
   release: '⏏',
   record: '✎',
+  signal: '📣',
   dispose: '■',
 };
 

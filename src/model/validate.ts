@@ -227,14 +227,25 @@ export function validateModel(model: Model): ValidationIssue[] {
         break;
       }
       case 'hold':
-        if (!b.condition.trim()) add(`${where}: falta a condição para deixar passar`, b.id);
-        else checkExpr(b.condition, where, b.id);
-        if (b.releaseCount !== undefined && !b.releaseCount.trim()) add(`${where}: falta o número de entidades a libertar`, b.id);
-        else checkExpr(b.releaseCount, `${where}, entidades a libertar`, b.id);
+        if (b.mode === 'signal') {
+          if (!b.signal?.trim()) add(`${where}: falta o código do sinal`, b.id);
+          else checkExpr(b.signal, `${where}, sinal`, b.id);
+        } else {
+          if (!b.condition.trim()) add(`${where}: falta a condição para deixar passar`, b.id);
+          else checkExpr(b.condition, where, b.id);
+          if (b.releaseCount !== undefined && !b.releaseCount.trim()) add(`${where}: falta o número de entidades a libertar`, b.id);
+          else checkExpr(b.releaseCount, `${where}, entidades a libertar`, b.id);
+        }
         if (b.queueDiscipline === 'lowestAttribute' || b.queueDiscipline === 'highestAttribute') {
           if (!b.priorityAttribute || !attributes.has(b.priorityAttribute))
             add(`${where}: a disciplina por atributo exige um atributo declarado`, b.id);
         }
+        break;
+      case 'signal':
+        if (!b.signal.trim()) add(`${where}: falta o código do sinal`, b.id);
+        else checkExpr(b.signal, `${where}, sinal`, b.id);
+        checkExpr(b.limit, `${where}, limite`, b.id);
+        if (!model.blocks.some((x) => x.type === 'hold' && x.mode === 'signal')) add(`${where}: não há nenhum bloco Reter à espera de sinal`, b.id);
         break;
       case 'record':
         if (!b.statistic.trim()) add(`${where}: falta o nome da estatística`, b.id);

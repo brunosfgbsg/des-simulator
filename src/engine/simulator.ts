@@ -72,6 +72,8 @@ interface Waiting {
   blockId: string;
   enterTime: number;
   seq: number;
+  /** Reter em modo sinal: código do sinal por que espera. */
+  signal?: number;
 }
 
 type Ev =
@@ -158,6 +160,13 @@ class Queue {
     }
     this.length.set(t, this.items.length);
   }
+  /** Retira a entidade na posição i (usado pelo Sinal, que liberta do meio da fila). */
+  removeAt(i: number, t: number): Waiting {
+    const [w] = this.items.splice(i, 1);
+    this.length.set(t, this.items.length);
+    this.wait.add(t - w.enterTime);
+    return w;
+  }
   shift(t: number): Waiting {
     const w = this.items.shift()!;
     this.length.set(t, this.items.length);
@@ -190,6 +199,7 @@ export type TraceKind =
   | 'delayEnd'
   | 'release'
   | 'record'
+  | 'signal'
   | 'dispose';
 
 export interface TraceEntry {
@@ -447,6 +457,12 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
   /** À chegada: passa logo se a fila estiver vazia e a condição for verdadeira. */
   const tryHold = (entity: Entity, b: HoldBlock): boolean => {
     const q = queues.get(b.id)!;
+    if (b.mode === 'signal') {
+      const code = evaluate(b.signal?.trim() || '0', entity);
+      q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++, signal: code }, tnow);
+      if (T) tr(entity, 'queue', b.id, `fica retida na fila ${q.name} à espera do sinal ${fmt(code)} (posição ${q.items.findIndex((w) => w.entity === entity) + 1})`, { details: [`código do sinal: ${b.signal} = ${fmt(code)}`] });
+      return false;
+    }
     if (q.items.length === 0) {
       const ok = !!evaluate(b.condition, entity) && Math.floor(evaluate(b.releaseCount?.trim() || '1', entity)) >= 1;
       if (ok) {
@@ -473,6 +489,7 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
       if (guard > MAX_STEPS_PER_INSTANT) throw new SimulationError(`um bloco Reter deixa passar entidades sem fim no mesmo instante (t = ${tnow})`);
       let released = false;
       for (const b of holdBlocks) {
+        if (b.mode === 'signal') continue;
         const q = queues.get(b.id)!;
         const head = q.items[0];
         if (!head || !evaluate(b.condition, head.entity)) continue;
@@ -496,6 +513,30 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
       }
       if (!released) return;
     }
+  };
+
+  /** Bloco Sinal: liberta dos Reter em modo sinal as entidades que esperam pelo código. */
+  const sendSignal = (entity: Entity, b: Extract<Block, { type: 'signal' }>) => {
+    const code = evaluate(b.signal, entity);
+    const limit = b.limit?.trim() ? Math.floor(evaluate(b.limit, entity)) : Infinity;
+    let total = 0;
+    for (const h of holdBlocks) {
+      if (h.mode !== 'signal') continue;
+      const q = queues.get(h.id)!;
+      let n = 0;
+      for (let i = 0; i < q.items.length && n < limit; ) {
+        if (q.items[i].signal !== code) {
+          i++;
+          continue;
+        }
+        const w = q.removeAt(i, tnow);
+        n++;
+        if (T) tr(w.entity, 'leaveQueue', h.id, `recebeu o sinal ${fmt(code)}: sai da fila ${q.name} após esperar ${fmt(tnow - w.enterTime)}`, { details: [`sinal enviado pela entidade n.º ${entity.id} no bloco ${b.name}`] });
+        ready.push({ entity: w.entity, blockId: h.id, phase: 1 });
+      }
+      total += n;
+    }
+    if (T) tr(entity, 'signal', b.id, `envia o sinal ${fmt(code)}`, { details: [`${total} entidade(s) libertada(s)${Number.isFinite(limit) ? ` (máximo ${limit} por bloco Reter)` : ''}`] });
   };
 
   // --- Movimento das entidades
@@ -620,6 +661,11 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
           return;
         case 'seize':
           if (phase === 0 && !trySeize(entity, b)) return;
+          blockId = go(b.id);
+          phase = 0;
+          continue;
+        case 'signal':
+          sendSignal(entity, b);
           blockId = go(b.id);
           phase = 0;
           continue;
