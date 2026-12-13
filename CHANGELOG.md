@@ -3,6 +3,11 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.3.6 (2026-12-13)
+- Largar um bloco sem ligações (novo da paleta ou já existente) em cima de
+  uma ligação insere-o no meio: A → bloco → B, com espaço aberto à direita;
+  a ligação fica realçada a laranja enquanto se arrasta
+
 ## v0.3.5 (2026-12-12)
 - Sem placeholders nas caixas de texto: o construtor de expressões e os
   campos começam vazios (saíram os exemplos da pizaria)

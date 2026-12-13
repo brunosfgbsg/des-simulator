@@ -429,3 +429,5 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
   }
   .modal.results { max-height: 100%; }
 }
+/* Ligação onde o bloco arrastado vai ser inserido */
+.react-flow__edge.splice-target .react-flow__edge-path { stroke: #d97706 !important; stroke-width: 4; stroke-dasharray: 6 4; }
