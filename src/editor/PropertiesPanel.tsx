@@ -220,16 +220,22 @@ function AssignEditor({ block, model, onChange }: { block: { assignments: Assign
       <legend>Atribuições</legend>
       {rows.length === 0 && <p className="panel-desc">Sem atribuições. Declare variáveis ou atributos no painel do modelo.</p>}
       {rows.map((r, i) => (
-        <div className="assign-row" key={i}>
-          <Select
-            value={r.target}
-            onChange={(target) => upd(i, { target, name: namesFor(target)[0] ?? '' })}
-            options={[{ value: 'attribute', label: 'Atributo' }, { value: 'variable', label: 'Variável' }]}
-          />
-          <Select value={r.name} onChange={(name) => upd(i, { name })} options={[{ value: '', label: '(escolha)' }, ...namesFor(r.target).map((n) => ({ value: n, label: n }))]} />
-          <span>=</span>
-          <div className="grow"><ExprInput value={r.expression} onChange={(expression) => upd(i, { expression })} /></div>
-          <button className="icon-btn" title="Remover" onClick={() => onChange(rows.filter((_, j) => j !== i))}>✕</button>
+        <div className="assign-card" key={i}>
+          <div className="assign-row">
+            <Select
+              value={r.target}
+              onChange={(target) => upd(i, { target, name: namesFor(target)[0] ?? '' })}
+              options={[{ value: 'attribute', label: 'Atributo' }, { value: 'variable', label: 'Variável' }]}
+            />
+            <div className="grow">
+              <Select value={r.name} onChange={(name) => upd(i, { name })} options={[{ value: '', label: '(escolha)' }, ...namesFor(r.target).map((n) => ({ value: n, label: n }))]} />
+            </div>
+            <button className="icon-btn" title="Remover" onClick={() => onChange(rows.filter((_, j) => j !== i))}>✕</button>
+          </div>
+          <div className="assign-value">
+            <span className="assign-value-label">{r.name ? `Novo valor de ${r.name}` : 'Novo valor'}</span>
+            <ExprInput value={r.expression} onChange={(expression) => upd(i, { expression })} />
+          </div>
         </div>
       ))}
       <button

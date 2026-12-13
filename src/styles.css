@@ -431,3 +431,10 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 }
 /* Ligação onde o bloco arrastado vai ser inserido */
 .react-flow__edge.splice-target .react-flow__edge-path { stroke: #d97706 !important; stroke-width: 4; stroke-dasharray: 6 4; }
+/* Atribuir: tipo e nome numa linha, valor a toda a largura na seguinte */
+.assign-card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 6px 8px 8px; margin: 6px 0; }
+.assign-card .assign-row { margin: 0; }
+.assign-card .assign-row > select { max-width: 120px; }
+.assign-card .assign-row .grow select { width: 100%; }
+.assign-value { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
+.assign-value-label { font-size: 11px; color: #6b7280; }
