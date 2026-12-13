@@ -179,19 +179,12 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
               ]}
             />
           </Field>
-          <Field label="Formar o lote">
-            <Select
-              value={block.early ? 'early' : 'full'}
-              onChange={(v) => set({ early: v === 'early' })}
-              options={[
-                { value: 'full', label: 'Só quando completo' },
-                { value: 'early', label: 'Completo ou antes (condição, sinal, tempo)' },
-              ]}
-            />
-          </Field>
+          <label className="inline-check" title="O lote pode formar-se antes de completo, por condição, sinal ou tempo máximo de espera">
+            <input type="checkbox" checked={!!block.early} onChange={(e) => set({ early: e.target.checked })} /> Flexível
+          </label>
           {block.early && (
             <fieldset>
-              <legend>Formar mais cedo (o que acontecer primeiro)</legend>
+              <legend>Formar antes de completo (o que acontecer primeiro)</legend>
               <p className="panel-desc">O lote forma-se com as entidades que estiverem à espera (até ao tamanho do lote). Deixe vazio o que não quiser usar.</p>
               <Field label="Condição" hint="Testada sempre que algo muda no sistema, com os atributos da primeira entidade da fila.">
                 <ExprInput value={block.earlyCondition ?? ''} onChange={(earlyCondition) => set({ earlyCondition })} />

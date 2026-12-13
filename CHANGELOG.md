@@ -3,6 +3,10 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.4.8 (2026-12-13)
+- Juntar: a lista "Formar o lote" passa a ser uma caixa "Flexível"; só
+  quando está marcada aparecem a condição, o sinal e o tempo máximo de espera
+
 ## v0.4.7 (2026-12-13)
 - Corrigido: ao mudar o Separar para Duplicar, a saída "Cópias" não aceitava
   ligações. O editor volta a medir os pontos de ligação sempre que as portas
