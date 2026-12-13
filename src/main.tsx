@@ -5,8 +5,10 @@ import App from './App';
 import './styles.css';
 import './dark.css';
 import { initTheme } from './theme';
+import { initSelectOnFocus } from './selectOnFocus';
 
 initTheme();
+initSelectOnFocus();
 
 // Regista o service worker para a app funcionar offline.
 initServiceWorker();
