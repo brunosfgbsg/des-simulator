@@ -3,6 +3,12 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.6.1 (2026-12-13)
+- Definições › Verificar fluxo: opção "Realçar os blocos durante a
+  verificação". Ativa (por omissão) mantém a moldura amarela no bloco ativo
+  e esbate os blocos sem entidades; desativa deixa o fluxograma com o
+  aspeto normal
+
 ## v0.6.0 (2026-12-13)
 - AHP: a escala de Saaty passa a ter só 1, 5 e 9. Cada par de indicadores
   tem cinco botões (9 · 5 · 1 · 5 · 9): à esquerda favorece o primeiro, à
