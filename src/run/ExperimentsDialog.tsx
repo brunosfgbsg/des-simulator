@@ -9,6 +9,7 @@ import { ModelContext } from '../editor/modelContext';
 import { modelFingerprint } from './lastResults';
 import { tableWidth, useSyncedScroll } from './syncScroll';
 import { DecisionTab } from './DecisionTab';
+import { AhpTab } from './AhpTab';
 import type { ExperimentWorkerOut } from '../engine/experimentWorker';
 import {
   bestScenario,
@@ -28,14 +29,15 @@ import {
   type ScenarioRow,
 } from './experiment';
 
-type Tab = 'params' | 'scenarios' | 'results' | 'charts' | 'compare' | 'decision';
+type Tab = 'params' | 'scenarios' | 'results' | 'charts' | 'compare' | 'decision' | 'ahp';
 const TABS: { id: Tab; label: string; short: string }[] = [
   { id: 'params', label: '1 Parâmetros', short: 'Parâm.' },
-  { id: 'scenarios', label: '2 Cenários', short: 'Cenários' },
+  { id: 'scenarios', label: '2 Cenários', short: 'Cenár.' },
   { id: 'results', label: '3 Resultados', short: 'Result.' },
-  { id: 'charts', label: '4 Evoluções gráficas', short: 'Gráficos' },
-  { id: 'compare', label: '5 Comparação', short: 'Comparar' },
+  { id: 'charts', label: '4 Evoluções gráficas', short: 'Gráf.' },
+  { id: 'compare', label: '5 Comparação', short: 'Comp.' },
   { id: 'decision', label: '6 Decisão', short: 'Decisão' },
+  { id: 'ahp', label: '7 AHP', short: 'AHP' },
 ];
 
 export const fmtNum = (v: number | undefined, unit?: ScenarioRow['unit']) => {
@@ -191,7 +193,7 @@ export function ExperimentsDialog({ model, modelId, modelIssues, update, onClose
             />
           )}
 
-          {(tab === 'results' || tab === 'charts' || tab === 'compare' || tab === 'decision') && (
+          {(tab === 'results' || tab === 'charts' || tab === 'compare' || tab === 'decision' || tab === 'ahp') && (
             <>
               {running && (
                 <div className="exp-running">
@@ -219,6 +221,7 @@ export function ExperimentsDialog({ model, modelId, modelIssues, update, onClose
               {shown && !running && tab === 'charts' && <ChartsTab results={shown} model={model} setExp={setExp} />}
               {shown && !running && tab === 'compare' && <CompareTab results={shown} model={model} setExp={setExp} />}
               {shown && !running && tab === 'decision' && <DecisionTab results={shown} model={model} setExp={setExp} />}
+              {shown && !running && tab === 'ahp' && <AhpTab results={shown} model={model} setExp={setExp} goDecision={() => setTab('decision')} />}
             </>
           )}
         </div>

@@ -3,6 +3,17 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.5.9 (2026-12-13)
+- Experiências: novo separador "7 AHP". Os indicadores escolhidos no
+  separador Decisão comparam-se dois a dois na escala de Saaty (1 a 9),
+  com um cursor por par; a app calcula os pesos (vetor próprio principal)
+  e a razão de consistência (aceitável abaixo de 10%)
+- Os cenários são comparados em cada indicador a partir dos resultados
+  simulados (melhor contra pior = 9); ranking pela prioridade global, com a
+  contribuição de cada indicador e a % de replicações em 1.º lugar
+- Botão para usar os pesos do AHP no separador Decisão
+- iPad ao alto: nomes curtos dos separadores, para caberem todos
+
 ## v0.5.8 (2026-12-13)
 - Experiências: novo separador "6 Decisão" (suporte à decisão). Escolhem-se
   os indicadores que contam, o peso de cada um (soma 100%, com "Pesos
