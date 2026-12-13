@@ -9,7 +9,7 @@ export type ParameterKind = 'int' | 'number' | 'prob' | 'distribution' | 'expres
 
 export interface ParameterDef {
   key: string;
-  group: 'Recursos' | 'Chegadas' | 'Processos' | 'Decisões' | 'Lotes' | 'Variáveis' | 'Atributos';
+  group: 'Recursos' | 'Chegadas' | 'Processos' | 'Decisões' | 'Lotes' | 'Reter' | 'Variáveis' | 'Atributos';
   /** Elemento do modelo (recurso, bloco, variável...). */
   element: string;
   /** O que se altera (capacidade, duração...). */
@@ -80,6 +80,27 @@ export function listParameters(model: Model): ParameterDef[] {
         key: `block:${id}:size`, group: 'Lotes', element: b.name, label: 'Tamanho do lote', kind: 'expression',
         get: (m) => (blockOf(m, id) as typeof b).size,
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), size: String(v) })),
+      });
+      if (b.early && b.maxWait?.trim()) {
+        out.push({
+          key: `block:${id}:maxWait`, group: 'Lotes', element: b.name, label: 'Tempo máximo de espera', kind: 'expression',
+          get: (m) => (blockOf(m, id) as typeof b).maxWait ?? '',
+          set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), maxWait: String(v) })),
+        });
+      }
+    }
+    if (b.type === 'separate' && b.mode === 'duplicate') {
+      out.push({
+        key: `block:${id}:copies`, group: 'Lotes', element: b.name, label: 'Número de cópias', kind: 'expression',
+        get: (m) => (blockOf(m, id) as typeof b).copies ?? '1',
+        set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), copies: String(v) })),
+      });
+    }
+    if (b.type === 'hold' && b.mode !== 'signal') {
+      out.push({
+        key: `block:${id}:releaseCount`, group: 'Reter', element: b.name, label: 'Entidades a libertar', kind: 'expression',
+        get: (m) => (blockOf(m, id) as typeof b).releaseCount ?? '1',
+        set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), releaseCount: String(v) })),
       });
     }
   }
