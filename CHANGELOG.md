@@ -3,6 +3,12 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.5.6 (2026-12-13)
+- Modelos › iCloud: instruções mais claras para não acumular cópias (o
+  ficheiro tem sempre o mesmo nome; escolher Substituir quando o iOS
+  perguntar; apagar cópias "… 2.json" na app Ficheiros). Ao abrir pode
+  escolher-se vários ficheiros e fica a versão mais recente de cada modelo
+
 ## v0.5.5 (2026-12-13)
 - Submodelos: selecione blocos e toque em "▦ Agrupar" para os juntar numa
   só caixa, com entradas à esquerda e saídas à direita (criadas a partir das
