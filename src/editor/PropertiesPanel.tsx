@@ -93,7 +93,7 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
             <NumberInput value={block.batchSize ?? 1} onChange={(batchSize) => set({ batchSize })} integer />
           </Field>
           <Field label="Máximo de chegadas" hint="Vazio = sem limite">
-            <NumberInput value={block.maxArrivals} onChange={(maxArrivals) => set({ maxArrivals: maxArrivals > 0 ? maxArrivals : undefined })} integer />
+            <NumberInput value={block.maxArrivals} onChange={(maxArrivals) => set({ maxArrivals: maxArrivals > 0 ? maxArrivals : undefined })} onClear={() => set({ maxArrivals: undefined })} integer />
           </Field>
         </>
       )}

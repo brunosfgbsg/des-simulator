@@ -3,6 +3,11 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.3.8 (2026-12-13)
+- Correção: a caixa "Máximo de chegadas" do bloco Criar pode voltar a ficar
+  vazia (sem limite). Antes, ao apagar o número, o valor antigo mantinha-se
+- O mesmo para o campo opcional "Fluxo aleatório" das distribuições
+
 ## v0.3.7 (2026-12-13)
 - Atribuir: cada atribuição num cartão, com tipo e nome numa linha e o novo
   valor a toda a largura na linha seguinte (sem o sinal =)

@@ -97,7 +97,7 @@ export function DistributionEditor({ value, onChange }: { value: Distribution; o
       )}
       {showStreams && (
         <Field label="Fluxo aleatório" hint="Opcional. Use 1, 2, 3… um número diferente por distribuição. Vazio = automático.">
-          <NumberInput value={d.stream} onChange={(v) => set({ stream: v })} integer />
+          <NumberInput value={d.stream} onChange={(v) => set({ stream: v })} onClear={() => set({ stream: undefined })} integer />
         </Field>
       )}
       {errors.map((e) => <div key={e} className="field-error">{e}</div>)}

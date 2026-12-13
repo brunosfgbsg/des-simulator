@@ -14,9 +14,11 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 }
 
 /** Campo numérico que aceita texto temporariamente inválido enquanto se escreve. */
-export function NumberInput({ value, onChange, min, step, integer }: {
+export function NumberInput({ value, onChange, onClear, min, step, integer }: {
   value: number | undefined;
   onChange: (v: number) => void;
+  /** Campo opcional: chamado quando a caixa fica vazia (ex.: "sem limite"). */
+  onClear?: () => void;
   min?: number;
   step?: number;
   integer?: boolean;
@@ -36,7 +38,8 @@ export function NumberInput({ value, onChange, min, step, integer }: {
       onChange={(e) => {
         setText(e.target.value);
         const v = Number(e.target.value.replace(',', '.'));
-        if (e.target.value.trim() !== '' && Number.isFinite(v)) onChange(integer ? Math.round(v) : v);
+        if (e.target.value.trim() === '') onClear?.();
+        else if (Number.isFinite(v)) onChange(integer ? Math.round(v) : v);
       }}
     />
   );
