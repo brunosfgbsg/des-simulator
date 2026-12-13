@@ -1,6 +1,11 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-@supports (height: 100dvh) { #root { height: 100dvh; } }
+/* A app ocupa exatamente o ecrã e a página nunca desliza: no iPhone, ao rodar
+   de horizontal para vertical, o iOS deixava a página deslocada para cima
+   (barra de cima por baixo da barra de estado e espaço vazio em baixo). */
+html, body { overflow: hidden; }
+body { position: fixed; inset: 0; }
+#root { position: fixed; inset: 0; height: auto; }
 body { overscroll-behavior: none; }
 body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #111827; font-size: 14px; }
 button { font: inherit; cursor: pointer; }
@@ -159,6 +164,11 @@ button.status { border: none; color: #fff; }
    bem mais alta do que a barra de estado: a barra da app fica abaixo dela. */
 @media (display-mode: standalone) and (pointer: coarse) and (min-width: 701px) and (min-height: 501px) {
   .app { padding-top: calc(max(env(safe-area-inset-top), 24px) + 32px); }
+}
+/* iPhone ao alto: a faixa translúcida do iOS por baixo da barra de estado
+   desce um pouco abaixo da margem segura e tapava o topo dos botões. */
+@media (pointer: coarse) and (max-width: 700px) and (orientation: portrait) {
+  .app { padding-top: calc(max(env(safe-area-inset-top), 20px) + 14px); }
 }
 @media (pointer: coarse) and (min-width: 701px) and (min-height: 501px) {
   .topbar { padding-left: max(84px, calc(env(safe-area-inset-left) + 12px)); min-height: 46px; }
