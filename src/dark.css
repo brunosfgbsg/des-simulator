@@ -159,3 +159,5 @@ html[data-theme='dark'] .verdict.good { color: #4ade80; }
 html[data-theme='dark'] .verdict.bad { color: #f87171; }
 html[data-theme='dark'] .verdict.neutral { color: #9ca3af; }
 html[data-theme='dark'] .verdict.diff { color: #c4b5fd; }
+html[data-theme='dark'] .toolbar .exp-btn { background: #7c3aed; color: #fff; border-color: #8b5cf6; }
+html[data-theme='dark'] .toolbar .exp-btn.active { background: #5b21b6; }

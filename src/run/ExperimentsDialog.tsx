@@ -139,7 +139,7 @@ export function ExperimentsDialog({ model, modelId, modelIssues, update, onClose
 
   return (
     <ModelContext.Provider value={model}>
-      <div className="modal-backdrop" onClick={close}>
+      <div className="modal-backdrop over-canvas" onClick={close}>
         <div className="modal results experiments" role="dialog" aria-label="Experiências" onClick={(e) => e.stopPropagation()}>
           <div className="panel-title">
             Experiências
