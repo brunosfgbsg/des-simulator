@@ -68,7 +68,7 @@ export function summarizeBlock(b: Block, resourceName: (id: string) => string): 
       return b.mode === 'chance'
         ? b.branches.map((br) => `${br.label} ${pct(br.probability ?? 0)}`).join(' · ') + ` · senão ${pct(elseProbability(b))}`
         : `por condição (${b.branches.length + 1} saídas)`;
-    case 'batch': return `lote de ${b.size}` + (b.groupBy === 'attribute' ? ` · mesmo ${b.attribute ?? '?'}` : '') + (b.temporary ? ' · temporário' : ' · permanente');
+    case 'batch': return `lote de ${b.size}` + (b.groupBy === 'attribute' ? ` · mesmo ${b.attribute ?? '?'}` : '') + (b.temporary ? ' · temporário' : ' · permanente') + (b.early ? ' · ou antes' : '');
     case 'separate': return b.mode === 'duplicate' ? `${b.copies ?? '1'} cópia(s)` : 'desfaz o lote';
     case 'match': return `${b.inputs} entradas` + (b.matchBy === 'attribute' ? ` · mesmo ${b.attribute ?? '?'}` : '');
     case 'signal': return `sinal ${b.signal}` + (b.limit?.trim() ? ` · máx. ${b.limit}` : ' · todas');

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { blockQueueNames } from '../model/validate';
 import { STATE_FUNCTIONS } from '../model/expr';
 import { useModel } from './modelContext';
+import type { Model } from '../model/types';
 
 export interface Snippet {
   /** Texto inserido. */
@@ -47,7 +48,23 @@ const RANDOM: Snippet[] = [
   fn('TRIA', 'mín, moda, máx', 'número aleatório triangular'),
 ];
 
-type Tab = 'estado' | 'entidade' | 'variaveis' | 'funcoes';
+/** Códigos de sinal usados no modelo: enviados por blocos Sinal ou esperados por Reter/Juntar. */
+function signalCodes(model: Model): Snippet[] {
+  const uses = new Map<string, string[]>();
+  const add = (code: string | undefined, where: string) => {
+    const c = code?.trim();
+    if (!c) return;
+    uses.set(c, [...(uses.get(c) ?? []), where]);
+  };
+  for (const b of model.blocks) {
+    if (b.type === 'signal') add(b.signal, `enviado por ${b.name}`);
+    if (b.type === 'hold' && b.mode === 'signal') add(b.signal, `esperado por ${b.name}`);
+    if (b.type === 'batch' && b.early) add(b.earlySignal, `esperado por ${b.name}`);
+  }
+  return [...uses].map(([code, w]) => ({ text: code, label: code, help: `sinal ${code}: ${w.join('; ')}` }));
+}
+
+type Tab = 'estado' | 'entidade' | 'variaveis' | 'sinais' | 'funcoes';
 type StateFn = (typeof STATE_FUNCTIONS)[number];
 
 /**
@@ -81,6 +98,11 @@ export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
         { text: 'TNOW', help: 'tempo atual da simulação' },
       ],
       empty: '',
+    },
+    sinais: {
+      title: 'Sinais',
+      items: signalCodes(model),
+      empty: 'Ainda não há sinais no modelo. Os sinais são enviados por blocos Sinal e esperados por blocos Reter (modo sinal) ou Juntar.',
     },
     funcoes: {
       title: 'Funções',

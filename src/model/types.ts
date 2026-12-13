@@ -233,6 +233,17 @@ export interface BatchBlock extends BlockBase, QueueProps {
   groupBy: 'any' | 'attribute';
   attribute?: string;
   temporary: boolean;
+  /**
+   * Formar o lote mais cedo, com as entidades disponíveis (até `size`), logo
+   * que aconteça a primeira destas (as vazias não se usam):
+   * - earlyCondition: condição verdadeira (testada após cada acontecimento);
+   * - earlySignal: um bloco Sinal envia este código;
+   * - maxWait: passou este tempo desde que o lote começou a formar-se.
+   */
+  early?: boolean;
+  earlyCondition?: string;
+  earlySignal?: string;
+  maxWait?: string;
 }
 
 /**

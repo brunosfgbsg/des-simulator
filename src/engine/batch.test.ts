@@ -104,4 +104,75 @@ describe('blocos Juntar e Separar', () => {
     expect(f.steps.some((e) => e.kind === 'batch')).toBe(true);
     expect(f.steps.some((e) => e.kind === 'unbatch' && /desfaz o lote: saem 3/.test(e.text))).toBe(true);
   });
+
+  describe('formar o lote mais cedo', () => {
+    const early = (extra: Partial<Extract<Block, { type: 'batch' }>>, size = '3') => batch(false, { size, early: true, ...extra });
+    const opener: Block[] = [
+      { id: 'o', type: 'create', name: 'Abridor', position: pos, entityType: 'Abridor', interarrival: { type: 'constant', value: 1 }, firstArrival: 5.5, maxArrivals: 1 },
+      { id: 'od', type: 'dispose', name: 'Fim', position: pos },
+    ];
+
+    it('tempo máximo de espera: forma o lote com as que houver', () => {
+      const m = model([{ ...create, maxArrivals: 5 } as Block, early({ maxWait: '1.5' }), rec, out], [c('1', 'a', 'j'), c('2', 'j', 'r'), c('3', 'r', 'd')]);
+      expect(validateModel(m)).toEqual([]);
+      const r = runReplication(m, 1);
+      // Lotes {0,1} em 1,5; {2,3} em 3,5; {4} em 5,5 → representantes esperam 1,5.
+      expect(r.records.Tempo.n).toBe(3);
+      expect(r.records.Tempo.mean).toBeCloseTo(1.5, 9);
+      expect(r.queues.Fila_Juntar.waitingTime.mean).toBeCloseTo(1.1, 9);
+      expect(r.entities['Peça'].out).toBe(5);
+    });
+
+    it('o lote completo continua a sair logo', () => {
+      const m = model([{ ...create, maxArrivals: 4 } as Block, early({ maxWait: '5' }, '2'), rec, out], [c('1', 'a', 'j'), c('2', 'j', 'r'), c('3', 'r', 'd')]);
+      const r = runReplication(m, 1);
+      expect(r.records.Tempo.n).toBe(2);
+      expect(r.queues.Fila_Juntar.waitingTime.max).toBeCloseTo(1, 9);
+    });
+
+    it('condição: quando fica verdadeira forma o lote com as que esperam', () => {
+      const m = model(
+        [
+          { ...create, maxArrivals: 10 } as Block,
+          early({ earlyCondition: 'Aberto == 1' }, '100'),
+          rec,
+          out,
+          ...opener,
+          { id: 'oa', type: 'assign', name: 'Abrir', position: pos, assignments: [{ target: 'variable', name: 'Aberto', expression: '1' }] },
+        ],
+        [c('1', 'a', 'j'), c('2', 'j', 'r'), c('3', 'r', 'd'), c('4', 'o', 'oa'), c('5', 'oa', 'od')],
+      );
+      m.variables = [{ name: 'Aberto', initial: 0 }];
+      expect(validateModel(m)).toEqual([]);
+      const r = runReplication(m, 1);
+      // Em 5,5 sai um lote de 6; depois, cada chegada (6..9) sai logo sozinha.
+      expect(r.records.Tempo.n).toBe(5);
+      expect(r.queues.Fila_Juntar.waitingTime.max).toBeCloseTo(5.5, 9);
+      expect(r.entities['Peça'].out).toBe(10);
+    });
+
+    it('sinal: um bloco Sinal forma o lote', () => {
+      const m = model(
+        [
+          { ...create, maxArrivals: 10 } as Block,
+          early({ earlySignal: '1' }, '100'),
+          rec,
+          out,
+          ...opener,
+          { id: 'sg', type: 'signal', name: 'Sinal', position: pos, signal: '1', limit: '' },
+        ],
+        [c('1', 'a', 'j'), c('2', 'j', 'r'), c('3', 'r', 'd'), c('4', 'o', 'sg'), c('5', 'sg', 'od')],
+      );
+      expect(validateModel(m)).toEqual([]);
+      const r = runReplication(m, 1);
+      expect(r.records.Tempo.n).toBe(1);
+      expect(r.entities['Peça'].out).toBe(6);
+      expect(r.queues.Fila_Juntar.length.final).toBe(4);
+    });
+
+    it('exige pelo menos uma das três opções', () => {
+      const m = model([create, early({}), out], [c('1', 'a', 'j'), c('2', 'j', 'd')]);
+      expect(validateModel(m).map((i) => i.message).join()).toMatch(/condição, um sinal ou um tempo/);
+    });
+  });
 });

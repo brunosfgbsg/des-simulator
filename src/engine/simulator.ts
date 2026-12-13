@@ -82,6 +82,7 @@ type Ev =
   | { kind: 'arrival'; blockId: string }
   | { kind: 'resume'; entity: Entity; blockId: string; phase: number }
   | { kind: 'warmup' }
+  | { kind: 'batchTimeout'; blockId: string; entity: Entity }
   | { kind: 'sample' }
   | { kind: 'end' };
 
@@ -463,6 +464,9 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
 
   // --- Reter
   const holdBlocks = model.blocks.filter((b): b is HoldBlock => b.type === 'hold');
+  const batchBlocks = model.blocks.filter((b): b is BatchBlock => b.type === 'batch' && !!b.early);
+  const earlyBatches = batchBlocks.filter((b) => !!b.earlyCondition?.trim());
+  const signalBatches = batchBlocks.filter((b) => !!b.earlySignal?.trim());
   const explainCondition = (src: string, entity: Entity, ok: boolean) => {
     const ctx = ctxFor(entity);
     const e = compiled(src);
@@ -499,7 +503,7 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
    * passar uma entidade de cada vez enquanto forem verdadeiras.
    */
   const scanHolds = () => {
-    if (!holdBlocks.length) return;
+    if (!holdBlocks.length && !earlyBatches.length) return;
     for (let guard = 0; ; guard++) {
       if (guard > MAX_STEPS_PER_INSTANT) throw new SimulationError(`um bloco Reter deixa passar entidades sem fim no mesmo instante (t = ${tnow})`);
       let released = false;
@@ -526,6 +530,15 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
         released = true;
         break;
       }
+      if (!released)
+        for (const b of earlyBatches) {
+          const head = queues.get(b.id)!.items[0];
+          if (!head || !evaluate(b.earlyCondition!, head.entity)) continue;
+          formBatch(b, batchGroup(b, head.entity).slice(0, batchSize(b, head.entity)), `condição verdadeira: ${explainCondition(b.earlyCondition!, head.entity, true)}`);
+          drainReady();
+          released = true;
+          break;
+        }
       if (!released) return;
     }
   };
@@ -548,6 +561,18 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
         n++;
         if (T) tr(w.entity, 'leaveQueue', h.id, `recebeu o sinal ${fmt(code)}: sai da fila ${q.name} após esperar ${fmt(tnow - w.enterTime)}`, { details: [`sinal enviado pela entidade n.º ${entity.id} no bloco ${b.name}`] });
         ready.push({ entity: w.entity, blockId: h.id, phase: 1 });
+      }
+      total += n;
+    }
+    // Juntar à espera deste sinal: forma os lotes em formação (um por valor do atributo), no máximo `limit` por bloco.
+    for (const jb of signalBatches) {
+      const q = queues.get(jb.id)!;
+      let n = 0;
+      while (q.items.length && n < limit) {
+        const head = q.items.find((w) => evaluate(jb.earlySignal!, w.entity) === code);
+        if (!head) break;
+        formBatch(jb, batchGroup(jb, head.entity).slice(0, batchSize(jb, head.entity)), `recebeu o sinal ${fmt(code)} enviado pela entidade n.º ${entity.id} no bloco ${b.name}`);
+        n++;
       }
       total += n;
     }
@@ -595,37 +620,74 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
    * (com o mesmo valor do atributo, no modo atributo), formam um lote: a
    * primeira da fila segue como representante e leva as outras.
    */
-  const tryBatch = (entity: Entity, b: BatchBlock) => {
+  const batchKey = (b: BatchBlock) => (e: Entity) => (b.groupBy === 'attribute' ? (e.attrs.get(b.attribute ?? '') ?? 0) : 0);
+  /** Entidades da fila do Juntar que podem ir no mesmo lote que `e` (mesmo atributo, se for o caso). */
+  const batchGroup = (b: BatchBlock, e: Entity) => {
+    const key = batchKey(b);
+    const k = key(e);
+    return queues.get(b.id)!.items.filter((w) => key(w.entity) === k);
+  };
+  const batchSize = (b: BatchBlock, e: Entity) => Math.max(1, Math.floor(evaluate(b.size, e)));
+  const useMaxWait = (b: BatchBlock) => !!(b.early && b.maxWait?.trim());
+  /** Arranca o relógio do tempo máximo de espera para o lote que começa a formar-se com `w`. */
+  const startBatchTimer = (b: BatchBlock, w: Waiting) => {
+    const d = evaluate(b.maxWait!, w.entity);
+    events.push(tnow + Math.max(0, d), { kind: 'batchTimeout', blockId: b.id, entity: w.entity });
+  };
+
+  /** Forma o lote com as entidades indicadas (a primeira é a representante). */
+  const formBatch = (b: BatchBlock, chosen: Waiting[], why: string) => {
     const q = queues.get(b.id)!;
-    q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++ }, tnow);
-    const size = Math.max(1, Math.floor(evaluate(b.size, entity)));
     const byAttr = b.groupBy === 'attribute';
-    const key = (e: Entity) => e.attrs.get(b.attribute ?? '') ?? 0;
-    const want = key(entity);
-    const group = byAttr ? q.items.filter((w) => key(w.entity) === want) : q.items;
-    if (group.length < size) {
-      if (T)
-        tr(entity, 'queue', b.id, `espera na fila ${q.name} (${group.length} de ${size} para o lote)`, {
-          details: byAttr ? [`só junta entidades com ${b.attribute} = ${fmt(want)}`] : undefined,
-        });
-      return;
-    }
-    const chosen = group.slice(0, size);
     const out = chosen.map((w) => q.removeAt(q.items.indexOf(w), tnow));
     const head = out[0].entity;
     const others = out.slice(1).map((w) => w.entity);
-    const note = `lote de ${size}${byAttr ? ` com ${b.attribute} = ${fmt(want)}` : ''}: ${out.map((w) => `n.º ${w.entity.id}`).join(', ')}`;
+    const kv = batchKey(b)(head);
+    const note = `lote de ${out.length}${byAttr ? ` com ${b.attribute} = ${fmt(kv)}` : ''}: ${out.map((w) => `n.º ${w.entity.id}`).join(', ')}`;
     for (const o of others) {
       if (b.temporary) {
-        if (T) tr(o, 'batch', b.id, `entra no lote da entidade n.º ${head.id}`, { details: [note] });
+        if (T) tr(o, 'batch', b.id, `entra no lote da entidade n.º ${head.id}`, { details: [note, why] });
       } else {
-        if (T) tr(o, 'batch', b.id, `junta-se de vez à entidade n.º ${head.id} (lote permanente)`, { details: [note] });
+        if (T) tr(o, 'batch', b.id, `junta-se de vez à entidade n.º ${head.id} (lote permanente)`, { details: [note, why] });
         dispose(o, b.id);
       }
     }
     if (b.temporary) head.members = [...(head.members ?? []), ...others];
-    if (T) tr(head, 'leaveQueue', b.id, `forma o lote e segue (após esperar ${fmt(tnow - out[0].enterTime)})`, { details: [note, b.temporary ? 'lote temporário: o Separar devolve as entidades' : 'lote permanente'] });
+    if (T) tr(head, 'leaveQueue', b.id, `forma o lote e segue (após esperar ${fmt(tnow - out[0].enterTime)})`, { details: [note, why, b.temporary ? 'lote temporário: o Separar devolve as entidades' : 'lote permanente'] });
     ready.push({ entity: head, blockId: b.id, phase: 1 });
+    // As que ficaram começam um lote novo: o relógio do tempo máximo conta a partir de agora.
+    if (useMaxWait(b)) {
+      const rest = q.items.filter((w) => batchKey(b)(w.entity) === kv);
+      if (rest.length) startBatchTimer(b, rest[0]);
+    }
+  };
+
+  /**
+   * A entidade entra na fila do Juntar. Se passa a haver `size` entidades
+   * (com o mesmo valor do atributo, no modo atributo), formam um lote: a
+   * primeira da fila segue como representante e leva as outras.
+   */
+  const tryBatch = (entity: Entity, b: BatchBlock) => {
+    const q = queues.get(b.id)!;
+    q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++ }, tnow);
+    const size = batchSize(b, entity);
+    const group = batchGroup(b, entity);
+    if (group.length >= size) {
+      formBatch(b, group.slice(0, size), `lote completo (${size})`);
+      return;
+    }
+    if (group.length === 1 && useMaxWait(b)) startBatchTimer(b, group[0]);
+    if (T)
+      tr(entity, 'queue', b.id, `espera na fila ${q.name} (${group.length} de ${size} para o lote)`, {
+        details: b.groupBy === 'attribute' ? [`só junta entidades com ${b.attribute} = ${fmt(batchKey(b)(entity))}`] : undefined,
+      });
+  };
+
+  /** Tempo máximo de espera: se a entidade ainda espera, o seu lote forma-se com as que houver. */
+  const batchTimeout = (b: BatchBlock, entity: Entity) => {
+    const group = batchGroup(b, entity);
+    if (!group.length || group[0].entity !== entity) return; // o lote já se formou
+    formBatch(b, group.slice(0, batchSize(b, entity)), `tempo máximo de espera (${b.maxWait}) atingido`);
   };
 
   /** Separar: desfaz o lote (as entidades seguem logo depois do representante) ou cria cópias. */
@@ -942,6 +1004,13 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
       for (const q of queues.values()) (series!.queues[q.name] ??= []).push(binMean(q, q.length));
       for (const r of resources.values()) (series!.resources[r.id] ??= []).push(binMean(r, r.busyStat));
       series!.system.push(binMean(wipTotal, wipTotal));
+      continue;
+    }
+    if (ev.kind === 'batchTimeout') {
+      batchTimeout(blocks.get(ev.blockId) as BatchBlock, ev.entity);
+      drainReady();
+      scanHolds();
+      updateTimeStats();
       continue;
     }
     if (ev.kind === 'warmup') {

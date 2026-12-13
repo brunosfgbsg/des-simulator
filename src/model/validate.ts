@@ -252,12 +252,20 @@ export function validateModel(model: Model): ValidationIssue[] {
         if (!b.signal.trim()) add(`${where}: falta o código do sinal`, b.id);
         else checkExpr(b.signal, `${where}, sinal`, b.id);
         checkExpr(b.limit, `${where}, limite`, b.id);
-        if (!model.blocks.some((x) => x.type === 'hold' && x.mode === 'signal')) add(`${where}: não há nenhum bloco Reter à espera de sinal`, b.id);
+        if (!model.blocks.some((x) => (x.type === 'hold' && x.mode === 'signal') || (x.type === 'batch' && x.early && !!x.earlySignal?.trim()))) add(`${where}: não há nenhum bloco Reter ou Juntar à espera de sinal`, b.id);
         break;
       case 'batch':
         if (!b.size.trim()) add(`${where}: falta o tamanho do lote`, b.id);
         else checkExpr(b.size, `${where}, tamanho do lote`, b.id);
         if (b.groupBy === 'attribute' && !(b.attribute && attributes.has(b.attribute))) add(`${where}: escolha o atributo que as entidades têm de ter igual`, b.id);
+        if (b.early) {
+          if (!b.earlyCondition?.trim() && !b.earlySignal?.trim() && !b.maxWait?.trim())
+            add(`${where}: indique uma condição, um sinal ou um tempo máximo de espera para formar o lote mais cedo`, b.id);
+          checkExpr(b.earlyCondition, `${where}, condição`, b.id);
+          checkExpr(b.earlySignal, `${where}, sinal`, b.id);
+          checkExpr(b.maxWait, `${where}, tempo máximo de espera`, b.id);
+          if (b.earlySignal?.trim() && !model.blocks.some((x) => x.type === 'signal')) add(`${where}: não há nenhum bloco Sinal que envie o sinal`, b.id);
+        }
         if (b.queueDiscipline === 'lowestAttribute' || b.queueDiscipline === 'highestAttribute') {
           if (!b.priorityAttribute || !attributes.has(b.priorityAttribute))
             add(`${where}: a disciplina por atributo exige um atributo declarado`, b.id);

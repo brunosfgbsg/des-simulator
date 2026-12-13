@@ -179,6 +179,31 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
               ]}
             />
           </Field>
+          <Field label="Formar o lote">
+            <Select
+              value={block.early ? 'early' : 'full'}
+              onChange={(v) => set({ early: v === 'early' })}
+              options={[
+                { value: 'full', label: 'Só quando completo' },
+                { value: 'early', label: 'Completo ou antes (condição, sinal, tempo)' },
+              ]}
+            />
+          </Field>
+          {block.early && (
+            <fieldset>
+              <legend>Formar mais cedo (o que acontecer primeiro)</legend>
+              <p className="panel-desc">O lote forma-se com as entidades que estiverem à espera (até ao tamanho do lote). Deixe vazio o que não quiser usar.</p>
+              <Field label="Condição" hint="Testada sempre que algo muda no sistema, com os atributos da primeira entidade da fila.">
+                <ExprInput value={block.earlyCondition ?? ''} onChange={(earlyCondition) => set({ earlyCondition })} />
+              </Field>
+              <Field label="Sinal" hint="Código do sinal (número ou expressão). Um bloco Sinal que envie este código forma o lote.">
+                <ExprInput value={block.earlySignal ?? ''} onChange={(earlySignal) => set({ earlySignal })} />
+              </Field>
+              <Field label="Tempo máximo de espera" hint="Contado desde que a primeira entidade do lote chega (número ou expressão).">
+                <ExprInput value={block.maxWait ?? ''} onChange={(maxWait) => set({ maxWait })} />
+              </Field>
+            </fieldset>
+          )}
           {queueFields(block)}
           <p className="panel-desc">
             O lote segue como uma só entidade: a primeira da fila, com os seus atributos, leva as outras.{' '}

@@ -42,7 +42,10 @@ export function mapExprs(m: Model, fn: (e: string) => string): Model {
         case 'assign': return { ...b, assignments: b.assignments.map((a) => ({ ...a, expression: fn(a.expression) })) };
         case 'decide': return { ...b, branches: b.branches.map((br) => (br.condition === undefined ? br : { ...br, condition: fn(br.condition) })) };
         case 'hold': return { ...b, condition: fn(b.condition), ...(b.releaseCount === undefined ? {} : { releaseCount: fn(b.releaseCount) }), ...(b.signal === undefined ? {} : { signal: fn(b.signal) }) };
-        case 'batch': return { ...b, size: fn(b.size) };
+        case 'batch': {
+          const opt = (k: 'earlyCondition' | 'earlySignal' | 'maxWait') => (b[k] === undefined ? {} : { [k]: fn(b[k]!) });
+          return { ...b, size: fn(b.size), ...opt('earlyCondition'), ...opt('earlySignal'), ...opt('maxWait') };
+        }
         case 'separate': return b.copies === undefined ? b : { ...b, copies: fn(b.copies) };
         case 'signal': return { ...b, signal: fn(b.signal), ...(b.limit === undefined ? {} : { limit: fn(b.limit) }) };
         case 'record': return b.expression === undefined ? b : { ...b, expression: fn(b.expression) };

@@ -3,6 +3,14 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.4.6 (2026-12-13)
+- Juntar: opção "Completo ou antes" — o lote forma-se também com as
+  entidades que estiverem à espera quando acontecer primeiro: uma condição
+  verdadeira, um sinal de um bloco Sinal, ou o tempo máximo de espera desde a
+  chegada da primeira entidade do lote
+- Construtor de expressões: separador "Sinais" com os códigos usados no
+  modelo (onde são enviados e esperados)
+
 ## v0.4.5 (2026-12-13)
 - Novo bloco Juntar (Batch): forma lotes de N entidades (número ou
   expressão), opcionalmente só com o mesmo valor de um atributo. O lote segue
