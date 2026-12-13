@@ -172,3 +172,14 @@ html[data-theme='dark'] .canvas-tools .level-bar .crumbs button.here { color: #f
 html[data-theme='dark'] .canvas.in-sub { background: repeating-linear-gradient(135deg, transparent 0 14px, rgba(148,163,184,0.05) 14px 28px); }
 html[data-theme='dark'] .toolbar .exp-btn { background: #7c3aed; color: #fff; border-color: #8b5cf6; }
 html[data-theme='dark'] .toolbar .exp-btn.active { background: #5b21b6; }
+
+html[data-theme='dark'] .vbars-plot { border-color: #374151; }
+html[data-theme='dark'] .vbar { background: #60a5fa; }
+html[data-theme='dark'] .vbar.ref { background: #1e40af; }
+html[data-theme='dark'] .vwhisker, html[data-theme='dark'] .vwhisker::before, html[data-theme='dark'] .vwhisker::after { border-color: #f9fafb; }
+html[data-theme='dark'] .vbar-value { color: #f3f4f6; }
+html[data-theme='dark'] .vbars-names span, html[data-theme='dark'] .best-ind { color: #d1d5db; }
+html[data-theme='dark'] .vbar-col.sel { background: #1e293b; }
+html[data-theme='dark'] .best-win { color: #4ade80; }
+html[data-theme='dark'] .best-tie { color: #fbbf24; }
+html[data-theme='dark'] .compare-table tr.best td { background: #052e16; }

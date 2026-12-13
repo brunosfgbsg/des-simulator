@@ -166,3 +166,27 @@ export function loadExperimentResults(modelId: string): StoredExperiment | null 
     return null;
   }
 }
+
+export interface BestResult {
+  /** Cenário com a melhor média. */
+  bestId: string;
+  /** Cenários sem diferença significativa para o melhor (empatados). */
+  tied: string[];
+  /** Comparação de cada outro cenário com o melhor (diferença outro − melhor). */
+  vsBest: Comparison[];
+}
+
+/**
+ * Escolhe um único melhor cenário: o de melhor média; depois compara-o com cada
+ * um dos outros (t emparelhado, Bonferroni com k = cenários − 1). Os que não
+ * diferem significativamente ficam "empatados" com o melhor.
+ */
+export function bestScenario(series: { scenarioId: string; values: number[] }[], confidence: number, better: Indicator['better']): BestResult | null {
+  if (better === 'none' || series.length < 2) return null;
+  const avg = (v: number[]) => mean(v.filter(Number.isFinite));
+  const valid = series.filter((s) => Number.isFinite(avg(s.values)));
+  if (valid.length < 2) return null;
+  const best = valid.reduce((a, b) => ((better === 'lower' ? avg(b.values) < avg(a.values) : avg(b.values) > avg(a.values)) ? b : a));
+  const vsBest = compareScenarios(best.values, series.filter((s) => s !== best), confidence, better);
+  return { bestId: best.scenarioId, tied: vsBest.filter((c) => c.verdict === 'equal').map((c) => c.scenarioId), vsBest };
+}

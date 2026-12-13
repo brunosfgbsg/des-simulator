@@ -594,3 +594,33 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 /* Janelas de resultados e experiências: nada por baixo se mexe com o dedo */
 .modal-backdrop.over-canvas { touch-action: none; overscroll-behavior: contain; }
 .modal-backdrop.over-canvas > .modal { touch-action: pan-x pan-y; }
+
+/* Experiências: cabeçalho fixo, barras verticais, melhor cenário, tabelas alinhadas */
+.modal.experiments { padding-top: 0; }
+.exp-head { position: sticky; top: 0; z-index: 5; background: inherit; padding-top: 14px; padding-bottom: 4px; }
+.exp-head .panel-title { position: static; padding-top: 0; }
+.exp-head .exp-tabs { margin-bottom: 0; }
+.results-table.fixed { table-layout: fixed; }
+.results-table.fixed td, .results-table.fixed th { white-space: normal; overflow-wrap: anywhere; }
+.vbars-scroll { overflow-x: auto; }
+.vbars { padding-top: 6px; }
+.vbars-plot { position: relative; display: grid; gap: 8px; height: 170px; margin-top: 26px; border-bottom: 1px solid #e5e7eb; }
+.vbar-zero { position: absolute; left: 0; right: 0; height: 1px; background: #9ca3af; }
+.vbar-col { position: relative; cursor: pointer; border-radius: 4px; }
+.vbar-col.sel { background: #eff6ff; }
+.vbar { position: absolute; left: 22%; right: 22%; background: #2563eb; border-radius: 4px 4px 0 0; }
+.vbar.ref { background: #93c5fd; }
+.vwhisker { position: absolute; left: 50%; width: 0; border-left: 1.5px solid #111827; }
+.vwhisker::before, .vwhisker::after { content: ''; position: absolute; left: -6px; width: 10px; border-top: 1.5px solid #111827; }
+.vwhisker::before { top: 0; }
+.vwhisker::after { bottom: 0; }
+.vbar-value { position: absolute; left: -4px; right: -4px; text-align: center; font-size: 11px; line-height: 1.2; font-variant-numeric: tabular-nums; color: #111827; }
+.vbars-names { display: grid; gap: 8px; margin-top: 4px; }
+.vbars-names span { font-size: 11px; color: #374151; text-align: center; overflow-wrap: anywhere; line-height: 1.2; }
+.best-summary ul { margin: 4px 0; padding-left: 18px; font-size: 13px; }
+.best-summary li { margin: 3px 0; }
+.best-ind { color: #4b5563; }
+.best-win { color: #15803d; }
+.best-tie { color: #92400e; }
+.best-win strong, .best-tie strong { color: inherit; }
+.compare-table tr.best td { background: #f0fdf4; }

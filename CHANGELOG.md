@@ -3,6 +3,17 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.5.7 (2026-12-13)
+- Experiências: o título e a barra dos separadores ficam sempre visíveis no
+  topo da janela
+- Comparação: indica um único melhor cenário por indicador (★ Melhor); os
+  outros ficam "≈ Empatado" (sem diferença significativa para o melhor) ou
+  "▼ Pior"; resumo "Melhor cenário por indicador" no topo
+- Evoluções gráficas: barras verticais, com o IC e o valor de cada cenário
+- Resultados (normais e das Experiências): as colunas têm a mesma largura em
+  todas as secções e o deslocamento horizontal de uma secção é seguido pelas
+  outras
+
 ## v0.5.6 (2026-12-13)
 - Modelos › iCloud: instruções mais claras para não acumular cópias (o
   ficheiro tem sempre o mesmo nome; escolher Substituir quando o iOS
