@@ -80,7 +80,7 @@ export const IDENTIFIER_RE = /^[A-Za-z_\u00C0-\u024F][A-Za-z0-9_\u00C0-\u024F]*$
 
 /** Nome da fila de um bloco, se o bloco tiver fila. */
 export function blockQueueName(b: Block): string | undefined {
-  if (b.type === 'seize' || b.type === 'hold') return b.queueName;
+  if (b.type === 'seize' || b.type === 'hold' || b.type === 'batch') return b.queueName;
   if (b.type === 'process' && processSeizes(b)) return b.queueName;
   return undefined;
 }
@@ -253,6 +253,21 @@ export function validateModel(model: Model): ValidationIssue[] {
         else checkExpr(b.signal, `${where}, sinal`, b.id);
         checkExpr(b.limit, `${where}, limite`, b.id);
         if (!model.blocks.some((x) => x.type === 'hold' && x.mode === 'signal')) add(`${where}: não há nenhum bloco Reter à espera de sinal`, b.id);
+        break;
+      case 'batch':
+        if (!b.size.trim()) add(`${where}: falta o tamanho do lote`, b.id);
+        else checkExpr(b.size, `${where}, tamanho do lote`, b.id);
+        if (b.groupBy === 'attribute' && !(b.attribute && attributes.has(b.attribute))) add(`${where}: escolha o atributo que as entidades têm de ter igual`, b.id);
+        if (b.queueDiscipline === 'lowestAttribute' || b.queueDiscipline === 'highestAttribute') {
+          if (!b.priorityAttribute || !attributes.has(b.priorityAttribute))
+            add(`${where}: a disciplina por atributo exige um atributo declarado`, b.id);
+        }
+        break;
+      case 'separate':
+        if (b.mode === 'duplicate') {
+          if (!b.copies?.trim()) add(`${where}: falta o número de cópias`, b.id);
+          else checkExpr(b.copies, `${where}, cópias`, b.id);
+        } else if (!model.blocks.some((x) => x.type === 'batch' && x.temporary)) add(`${where}: não há nenhum bloco Juntar com lote temporário`, b.id);
         break;
       case 'match':
         if (!(Number.isInteger(b.inputs) && b.inputs >= 2 && b.inputs <= 5)) add(`${where}: o número de entradas tem de estar entre 2 e 5`, b.id);

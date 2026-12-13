@@ -17,6 +17,8 @@ export const BLOCK_CATALOG: Record<BlockType, BlockInfo> = {
   assign: { label: 'Atribuir', color: '#0891b2', icon: '=', description: 'Calcula variáveis globais ou atributos' },
   decide: { label: 'Decidir', color: '#db2777', icon: '◇', description: 'Escolhe o caminho por probabilidade ou condição' },
   hold: { label: 'Reter', color: '#0d9488', icon: '✋', description: 'Retém as entidades numa fila até uma condição ser verdadeira ou até receber um sinal' },
+  batch: { label: 'Juntar', color: '#4d7c0f', icon: '📦', description: 'Junta N entidades num lote que segue como uma só (temporário ou permanente)' },
+  separate: { label: 'Separar', color: '#0369a1', icon: '✂️', description: 'Desfaz um lote temporário ou cria cópias da entidade' },
   match: { label: 'Sincronizar', color: '#b45309', icon: '🔗', description: 'Espera até haver uma entidade em cada entrada (com o mesmo atributo, se quiser) e deixa-as sair juntas' },
   signal: { label: 'Sinal', color: '#7e22ce', icon: '📣', description: 'Envia um sinal que liberta as entidades retidas num Reter à espera desse sinal' },
   record: { label: 'Registar', color: '#4b5563', icon: '✎', description: 'Regista uma estatística definida pelo utilizador' },
@@ -24,7 +26,7 @@ export const BLOCK_CATALOG: Record<BlockType, BlockInfo> = {
 };
 
 /** Ordem dos blocos na paleta. */
-export const PALETTE_ORDER: BlockType[] = ['create', 'process', 'decide', 'hold', 'signal', 'match', 'assign', 'seize', 'release', 'delay', 'record', 'dispose'];
+export const PALETTE_ORDER: BlockType[] = ['create', 'process', 'decide', 'hold', 'signal', 'match', 'batch', 'separate', 'assign', 'seize', 'release', 'delay', 'record', 'dispose'];
 
 export const PROCESS_ACTION_LABELS = {
   seizeDelayRelease: 'Ocupar, esperar, libertar',
@@ -66,6 +68,8 @@ export function summarizeBlock(b: Block, resourceName: (id: string) => string): 
       return b.mode === 'chance'
         ? b.branches.map((br) => `${br.label} ${pct(br.probability ?? 0)}`).join(' · ') + ` · senão ${pct(elseProbability(b))}`
         : `por condição (${b.branches.length + 1} saídas)`;
+    case 'batch': return `lote de ${b.size}` + (b.groupBy === 'attribute' ? ` · mesmo ${b.attribute ?? '?'}` : '') + (b.temporary ? ' · temporário' : ' · permanente');
+    case 'separate': return b.mode === 'duplicate' ? `${b.copies ?? '1'} cópia(s)` : 'desfaz o lote';
     case 'match': return `${b.inputs} entradas` + (b.matchBy === 'attribute' ? ` · mesmo ${b.attribute ?? '?'}` : '');
     case 'signal': return `sinal ${b.signal}` + (b.limit?.trim() ? ` · máx. ${b.limit}` : ' · todas');
     case 'hold':
@@ -88,6 +92,7 @@ export function elseProbability(b: Extract<Block, { type: 'decide' }>): number {
 
 /** Etiqueta mostrada sobre a ligação que sai de uma porta (só no Decidir). */
 export function edgeLabel(b: Block, port: string): string {
+  if (b.type === 'separate' && b.mode === 'duplicate') return port === 'dup' ? 'Cópias' : 'Original';
   if (b.type !== 'decide') return '';
   const br = b.branches.find((x) => x.port === port);
   if (b.mode === 'chance') return br ? `${br.label} (${pct(br.probability ?? 0)})` : `Senão (${pct(elseProbability(b))})`;
@@ -96,6 +101,7 @@ export function edgeLabel(b: Block, port: string): string {
 
 /** Etiqueta curta junto à porta de saída do bloco. */
 export function portLabel(b: Block, port: string): string {
+  if (b.type === 'separate' && b.mode === 'duplicate') return port === 'dup' ? 'Cópias' : 'Original';
   if (b.type !== 'decide') return '';
   const br = b.branches.find((x) => x.port === port);
   if (b.mode === 'chance') return br ? `${br.label} ${pct(br.probability ?? 0)}` : `Senão ${pct(elseProbability(b))}`;

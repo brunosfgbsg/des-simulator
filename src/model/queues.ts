@@ -17,7 +17,7 @@ export function queueNameFor(blockName: string): string {
 
 /** Indica se o bloco tem fila de espera (ocupa um recurso). */
 export function blockHasQueue(b: Block): boolean {
-  return b.type === 'seize' || b.type === 'hold' || b.type === 'match' || (b.type === 'process' && processSeizes(b));
+  return b.type === 'seize' || b.type === 'hold' || b.type === 'match' || b.type === 'batch' || (b.type === 'process' && processSeizes(b));
 }
 
 function escapeRe(s: string): string {
@@ -42,6 +42,8 @@ export function mapExprs(m: Model, fn: (e: string) => string): Model {
         case 'assign': return { ...b, assignments: b.assignments.map((a) => ({ ...a, expression: fn(a.expression) })) };
         case 'decide': return { ...b, branches: b.branches.map((br) => (br.condition === undefined ? br : { ...br, condition: fn(br.condition) })) };
         case 'hold': return { ...b, condition: fn(b.condition), ...(b.releaseCount === undefined ? {} : { releaseCount: fn(b.releaseCount) }), ...(b.signal === undefined ? {} : { signal: fn(b.signal) }) };
+        case 'batch': return { ...b, size: fn(b.size) };
+        case 'separate': return b.copies === undefined ? b : { ...b, copies: fn(b.copies) };
         case 'signal': return { ...b, signal: fn(b.signal), ...(b.limit === undefined ? {} : { limit: fn(b.limit) }) };
         case 'record': return b.expression === undefined ? b : { ...b, expression: fn(b.expression) };
         default: return b;
@@ -59,7 +61,7 @@ export function syncQueueNames(m: Model): Model {
   const renames: [string, string][] = [];
   let changed = false;
   const blocks = m.blocks.map((b): Block => {
-    if (b.type !== 'seize' && b.type !== 'process' && b.type !== 'hold' && b.type !== 'match') return b;
+    if (b.type !== 'seize' && b.type !== 'process' && b.type !== 'hold' && b.type !== 'match' && b.type !== 'batch') return b;
     const want = blockHasQueue(b) ? queueNameFor(b.name) : '';
     if (b.queueName === want) return b;
     changed = true;

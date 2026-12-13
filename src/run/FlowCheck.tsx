@@ -18,7 +18,7 @@ import type { FlowCheckResult } from './flowCheck';
 export const SPEEDS = [0.25, 0.5, 1, 2, 5, 10, 20, 50, 100];
 const TYPE_COLORS = ['#2563eb', '#16a34a', '#db2777', '#ea580c', '#7c3aed', '#0891b2', '#ca8a04', '#4b5563'];
 
-type Status = 'in' | 'queue' | 'delay' | 'gone';
+type Status = 'in' | 'queue' | 'delay' | 'gone' | 'batched';
 interface EntityState {
   id: number;
   type: string;
@@ -186,8 +186,18 @@ function entityStates(
         e.until = s.until;
         e.changedAt = i;
         break;
+      case 'unbatch':
+        e.blockId = s.blockId;
+        e.status = 'in';
+        e.changedAt = i;
+        break;
       case 'delayEnd':
         e.status = 'in';
+        e.changedAt = i;
+        break;
+      case 'batch':
+        leaveQueue(e);
+        e.status = 'batched';
         e.changedAt = i;
         break;
       case 'dispose':
@@ -202,7 +212,7 @@ function entityStates(
 /** Blocos com entidades neste momento (os outros aparecem esbatidos). */
 export function activeBlockIds(player: FlowPlayer): Set<string> {
   const { list } = entityStates(player.result.steps, player.cursor);
-  const ids = new Set(list.filter((e) => e.status !== 'gone').map((e) => e.blockId));
+  const ids = new Set(list.filter((e) => e.status !== 'gone' && e.status !== 'batched').map((e) => e.blockId));
   const cur = player.cursor > 0 ? player.result.steps[player.cursor - 1] : undefined;
   if (cur) ids.add(cur.kind === 'move' ? cur.to! : cur.blockId);
   return ids;
@@ -242,7 +252,7 @@ export function FlowOverlay({ player, model, selected, onSelect }: { player: Flo
   const delayIdx = new Map<string, number>();
   const inIdx = new Map<string, number>();
   const dots = list
-    .filter((e) => e.status !== 'gone' || e.changedAt === player.cursor - 1)
+    .filter((e) => (e.status !== 'gone' && e.status !== 'batched') || e.changedAt === player.cursor - 1)
     .map((e) => {
       const g = geom.get(e.blockId);
       if (!g) return null;
@@ -376,6 +386,8 @@ const KIND_ICON: Record<TraceEntry['kind'], string> = {
   release: '⏏',
   record: '✎',
   signal: '📣',
+  batch: '📦',
+  unbatch: '✂',
   dispose: '■',
 };
 
@@ -422,7 +434,7 @@ export function FlowCheckPanel({
   }, [rows.length, shown, view]);
 
   const statusLabel = (e: EntityState) =>
-    e.status === 'gone' ? 'saiu' : e.status === 'queue' ? `na fila em ${blockName(e.blockId)}` : e.status === 'delay' ? `em ${blockName(e.blockId)} até t = ${fmtT(e.until ?? 0)}` : `em ${blockName(e.blockId)}`;
+    e.status === 'gone' ? 'saiu' : e.status === 'batched' ? 'dentro de um lote' : e.status === 'queue' ? `na fila em ${blockName(e.blockId)}` : e.status === 'delay' ? `em ${blockName(e.blockId)} até t = ${fmtT(e.until ?? 0)}` : `em ${blockName(e.blockId)}`;
 
   return (
     <section className="flow-panel" aria-label="Verificar fluxo">

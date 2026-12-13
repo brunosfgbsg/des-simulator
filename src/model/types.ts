@@ -219,6 +219,34 @@ export interface MatchBlock extends BlockBase {
   queueName: string;
 }
 
+/**
+ * Juntar (Batch): as entidades esperam na fila do bloco até haver `size`
+ * (com o mesmo valor do atributo, se `groupBy` = "attribute"). Formam então um
+ * lote que segue como uma só entidade: a primeira da fila, que leva as outras.
+ * Lote temporário: o Separar devolve as originais. Permanente: as outras saem
+ * do sistema nesse momento.
+ */
+export interface BatchBlock extends BlockBase, QueueProps {
+  type: 'batch';
+  /** Tamanho do lote (expressão). */
+  size: string;
+  groupBy: 'any' | 'attribute';
+  attribute?: string;
+  temporary: boolean;
+}
+
+/**
+ * Separar: modo "split" desfaz um lote temporário (o representante e as
+ * entidades que levava saem todas pela saída "out"); modo "duplicate" cria
+ * `copies` cópias da entidade (mesmos atributos), que saem pela saída "dup",
+ * seguindo a original pela "out".
+ */
+export interface SeparateBlock extends BlockBase {
+  type: 'separate';
+  mode: 'split' | 'duplicate';
+  copies?: string;
+}
+
 /** Libertar recurso: devolve unidades e serve a próxima entidade em espera. */
 export interface ReleaseBlock extends BlockBase {
   type: 'release';
@@ -307,6 +335,8 @@ export type Block =
   | HoldBlock
   | SignalBlock
   | MatchBlock
+  | BatchBlock
+  | SeparateBlock
   | RecordBlock
   | DisposeBlock;
 
@@ -359,6 +389,8 @@ export function outputPorts(block: Block): string[] {
       return [...block.branches.map((b) => b.port), block.elsePort];
     case 'match':
       return matchPorts(block, 'out');
+    case 'separate':
+      return block.mode === 'duplicate' ? [DEFAULT_PORT, 'dup'] : [DEFAULT_PORT];
     default:
       return [DEFAULT_PORT];
   }

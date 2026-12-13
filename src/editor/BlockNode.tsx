@@ -44,7 +44,7 @@ export function BlockNode({ data, selected }: NodeProps<BlockNodeType>) {
           className="h-out"
           style={{ top: `${((i + 1) / (ports.length + 1)) * 100}%` }}
         >
-          {block.type === 'decide' && <span className="port-label">{portLabel(block, p)}</span>}
+          {(block.type === 'decide' || block.type === 'separate') && portLabel(block, p) && <span className="port-label">{portLabel(block, p)}</span>}
           {block.type === 'match' && <span className="port-label">{i + 1}</span>}
         </Handle>
       ))}

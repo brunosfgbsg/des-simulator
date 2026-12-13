@@ -67,6 +67,8 @@ const NAMES: Record<BlockType, string> = {
   hold: 'Reter',
   signal: 'Sinal',
   match: 'Sincronizar',
+  batch: 'Juntar',
+  separate: 'Separar',
   record: 'Registar',
   dispose: 'Saída',
 };
@@ -100,6 +102,10 @@ export function createBlock(type: BlockType, position: Position, model: Model): 
       return { ...base, type, mode: 'condition', condition: '', releaseCount: '1', signal: '1', queueName: queueName(), queueDiscipline: 'FIFO' };
     case 'signal':
       return { ...base, type, signal: '1', limit: '' };
+    case 'batch':
+      return { ...base, type, size: '2', groupBy: 'any', temporary: true, queueName: queueName(), queueDiscipline: 'FIFO' };
+    case 'separate':
+      return { ...base, type, mode: 'split', copies: '1' };
     case 'match':
       return { ...base, type, inputs: 2, matchBy: 'any', queueName: queueName() };
     case 'record':

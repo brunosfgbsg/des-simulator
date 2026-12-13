@@ -3,6 +3,15 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.4.5 (2026-12-13)
+- Novo bloco Juntar (Batch): forma lotes de N entidades (número ou
+  expressão), opcionalmente só com o mesmo valor de um atributo. O lote segue
+  como uma só entidade (a primeira da fila leva as outras). Temporário: o
+  Separar devolve as originais; permanente: as outras saem do sistema
+- Novo bloco Separar: desfaz um lote temporário ou duplica a entidade (as
+  cópias saem pela saída "Cópias", a original pela "Original")
+- Verificar fluxo mostra as entidades que estão dentro de um lote
+
 ## v0.4.4 (2026-12-13)
 - Novo bloco Sincronizar (Match): 2 a 5 entradas, cada uma com a sua fila
   (Fila_<nome>_1, _2, …). Quando há uma entidade em cada fila saem todas ao

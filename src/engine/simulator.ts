@@ -10,7 +10,7 @@
  * (Atribuir, Decidir, Registar, Ocupar com recurso livre, Libertar...) até
  * ficarem numa fila, num atraso, ou saírem do sistema.
  */
-import type { Block, CreateBlock, Distribution, HoldBlock, MatchBlock, Model, ProcessBlock, QueueDiscipline, SeizeBlock } from '../model/types';
+import type { Block, CreateBlock, Distribution, BatchBlock, HoldBlock, MatchBlock, Model, SeparateBlock, ProcessBlock, QueueDiscipline, SeizeBlock } from '../model/types';
 import { matchPorts, processSeizes } from '../model/types';
 import { type EvalContext, type Expr, evalExpr, explainTerms, parseExpr, substituteExpr } from '../model/expr';
 import { describeDistribution } from '../editor/blockCatalog';
@@ -65,6 +65,8 @@ interface Entity {
   attrs: Map<string, number>;
   /** Instante de entrada na fila atual. */
   queuedAt: number;
+  /** Lote temporário: entidades que este representante leva (bloco Juntar). */
+  members?: Entity[];
 }
 
 interface Waiting {
@@ -200,6 +202,8 @@ export type TraceKind =
   | 'release'
   | 'record'
   | 'signal'
+  | 'batch'
+  | 'unbatch'
   | 'dispose';
 
 export interface TraceEntry {
@@ -320,7 +324,7 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
     }
     const qn = blockQueueName(b);
     if (qn === undefined) continue;
-    const sb = b as SeizeBlock | ProcessBlock | HoldBlock;
+    const sb = b as SeizeBlock | ProcessBlock | HoldBlock | BatchBlock;
     const q = new Queue(qn, 'resourceId' in sb ? (sb.resourceId ?? '') : '', sb.queueDiscipline, sb.priorityAttribute);
     queues.set(b.id, q);
     queuesByName.set(qn, q);
@@ -585,11 +589,78 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
     });
   };
 
+  // --- Juntar e Separar
+  /**
+   * A entidade entra na fila do Juntar. Se passa a haver `size` entidades
+   * (com o mesmo valor do atributo, no modo atributo), formam um lote: a
+   * primeira da fila segue como representante e leva as outras.
+   */
+  const tryBatch = (entity: Entity, b: BatchBlock) => {
+    const q = queues.get(b.id)!;
+    q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++ }, tnow);
+    const size = Math.max(1, Math.floor(evaluate(b.size, entity)));
+    const byAttr = b.groupBy === 'attribute';
+    const key = (e: Entity) => e.attrs.get(b.attribute ?? '') ?? 0;
+    const want = key(entity);
+    const group = byAttr ? q.items.filter((w) => key(w.entity) === want) : q.items;
+    if (group.length < size) {
+      if (T)
+        tr(entity, 'queue', b.id, `espera na fila ${q.name} (${group.length} de ${size} para o lote)`, {
+          details: byAttr ? [`só junta entidades com ${b.attribute} = ${fmt(want)}`] : undefined,
+        });
+      return;
+    }
+    const chosen = group.slice(0, size);
+    const out = chosen.map((w) => q.removeAt(q.items.indexOf(w), tnow));
+    const head = out[0].entity;
+    const others = out.slice(1).map((w) => w.entity);
+    const note = `lote de ${size}${byAttr ? ` com ${b.attribute} = ${fmt(want)}` : ''}: ${out.map((w) => `n.º ${w.entity.id}`).join(', ')}`;
+    for (const o of others) {
+      if (b.temporary) {
+        if (T) tr(o, 'batch', b.id, `entra no lote da entidade n.º ${head.id}`, { details: [note] });
+      } else {
+        if (T) tr(o, 'batch', b.id, `junta-se de vez à entidade n.º ${head.id} (lote permanente)`, { details: [note] });
+        dispose(o, b.id);
+      }
+    }
+    if (b.temporary) head.members = [...(head.members ?? []), ...others];
+    if (T) tr(head, 'leaveQueue', b.id, `forma o lote e segue (após esperar ${fmt(tnow - out[0].enterTime)})`, { details: [note, b.temporary ? 'lote temporário: o Separar devolve as entidades' : 'lote permanente'] });
+    ready.push({ entity: head, blockId: b.id, phase: 1 });
+  };
+
+  /** Separar: desfaz o lote (as entidades seguem logo depois do representante) ou cria cópias. */
+  const separate = (entity: Entity, b: SeparateBlock) => {
+    if (b.mode === 'duplicate') {
+      const n = Math.max(0, Math.floor(evaluate(b.copies?.trim() || '1', entity)));
+      for (let i = 0; i < n; i++) {
+        const s = typeStats(entity.type);
+        s.created++;
+        s.wip.add(tnow, 1);
+        wipTotal.add(tnow, 1);
+        const c: Entity = { id: ++entitySeq, type: entity.type, typeIndex: entity.typeIndex, createTime: entity.createTime, attrs: new Map(entity.attrs), queuedAt: 0 };
+        if (T) tr(c, 'create', b.id, `cópia n.º ${i + 1} da entidade n.º ${entity.id}`, { details: ['mesmos atributos e instante de criação da original'] });
+        ready.push({ entity: c, blockId: b.id, phase: 1, port: 'dup' });
+      }
+      if (T) tr(entity, 'unbatch', b.id, `cria ${n} cópia(s) e segue pela saída Original`);
+      return;
+    }
+    const ms = entity.members ?? [];
+    entity.members = undefined;
+    if (T) tr(entity, 'unbatch', b.id, ms.length ? `desfaz o lote: saem ${ms.length + 1} entidades` : 'não traz lote: segue sozinha');
+    for (const m of ms) {
+      if (T) tr(m, 'unbatch', b.id, `sai do lote da entidade n.º ${entity.id}`);
+      ready.push({ entity: m, blockId: b.id, phase: 1 });
+    }
+  };
+
   // --- Movimento das entidades
   const ready: { entity: Entity; blockId: string; phase: number; port?: string }[] = [];
 
   const wipTotal = new TimeWeighted(0, 0);
   const dispose = (entity: Entity, blockId: string) => {
+    // Um lote que sai sem ser separado leva as entidades que transporta.
+    for (const m of entity.members ?? []) dispose(m, blockId);
+    entity.members = undefined;
     wipTotal.add(tnow, -1);
     if (T) tr(entity, 'dispose', blockId, `sai do sistema; tempo no sistema ${fmt(tnow - entity.createTime)}`);
     const s = typeStats(entity.type);
@@ -710,6 +781,19 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
         case 'seize':
           if (phase === 0 && !trySeize(entity, b)) return;
           blockId = go(b.id);
+          phase = 0;
+          continue;
+        case 'batch':
+          if (phase === 0) {
+            tryBatch(entity, b);
+            return;
+          }
+          blockId = go(b.id);
+          phase = 0;
+          continue;
+        case 'separate':
+          if (phase === 0) separate(entity, b);
+          blockId = go(b.id, startPort && phase === 1 && blockId === startBlock ? startPort : 'out');
           phase = 0;
           continue;
         case 'match':

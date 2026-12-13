@@ -146,6 +146,78 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
         </>
       )}
 
+      {block.type === 'batch' && (
+        <>
+          <Field label="Tamanho do lote" hint="Número de entidades por lote (número ou expressão).">
+            <ExprInput value={block.size} onChange={(size) => set({ size })} />
+          </Field>
+          <Field label="Juntar">
+            <Select
+              value={block.groupBy}
+              onChange={(groupBy) => set({ groupBy, attribute: groupBy === 'attribute' ? (block.attribute ?? model.attributes[0]?.name) : block.attribute })}
+              options={[
+                { value: 'any', label: 'Quaisquer entidades' },
+                { value: 'attribute', label: 'Com o mesmo valor de atributo' },
+              ]}
+            />
+          </Field>
+          {block.groupBy === 'attribute' &&
+            (model.attributes.length === 0 ? (
+              <span className="field-error">Ainda não há atributos. Crie um no painel do modelo (clique numa zona vazia).</span>
+            ) : (
+              <Field label="Atributo" hint="Só formam lote entidades com o mesmo valor deste atributo.">
+                <Select value={block.attribute ?? ''} onChange={(attribute) => set({ attribute })} options={[{ value: '', label: '(escolha)' }, ...model.attributes.map((a) => ({ value: a.name, label: a.name }))]} />
+              </Field>
+            ))}
+          <Field label="Tipo de lote">
+            <Select
+              value={block.temporary ? 'temp' : 'perm'}
+              onChange={(v) => set({ temporary: v === 'temp' })}
+              options={[
+                { value: 'temp', label: 'Temporário (o Separar desfaz)' },
+                { value: 'perm', label: 'Permanente' },
+              ]}
+            />
+          </Field>
+          {queueFields(block)}
+          <p className="panel-desc">
+            O lote segue como uma só entidade: a primeira da fila, com os seus atributos, leva as outras.{' '}
+            {block.temporary
+              ? 'Num bloco Separar as entidades originais voltam a seguir, cada uma com os seus atributos.'
+              : 'As outras entidades saem do sistema nesse momento (contam como saídas).'}
+          </p>
+        </>
+      )}
+
+      {block.type === 'separate' && (
+        <>
+          <Field label="Ação">
+            <Select
+              value={block.mode}
+              onChange={(mode) => {
+                if (mode === 'split') onRemovePort('dup');
+                set({ mode, copies: block.copies ?? '1' });
+              }}
+              options={[
+                { value: 'split', label: 'Desfazer o lote' },
+                { value: 'duplicate', label: 'Duplicar a entidade' },
+              ]}
+            />
+          </Field>
+          {block.mode === 'duplicate' && (
+            <Field label="Número de cópias" hint="Número ou expressão. As cópias têm os mesmos atributos e saem pela saída Cópias; a original sai pela saída Original.">
+              <ExprInput value={block.copies ?? '1'} onChange={(copies) => set({ copies })} />
+            </Field>
+          )}
+          {block.mode === 'split' && (
+            <p className="panel-desc">
+              Desfaz um lote temporário formado num bloco Juntar: a entidade que leva o lote e as que ela transporta seguem pela saída, cada uma com
+              os seus atributos. Uma entidade sem lote passa sem mudar nada.
+            </p>
+          )}
+        </>
+      )}
+
       {block.type === 'match' && (
         <>
           <Field label="Número de entradas" hint="De 2 a 5. Cada entrada tem a sua fila e a sua saída (a entidade que entra pela entrada 2 sai pela saída 2).">
