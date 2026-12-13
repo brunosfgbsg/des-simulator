@@ -1,4 +1,5 @@
-import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
+import { useEffect } from 'react';
+import { Handle, Position, useUpdateNodeInternals, type Node, type NodeProps } from '@xyflow/react';
 import type { Block } from '../model/types';
 import { outputPorts, hasInput, inputPorts } from '../model/types';
 import { BLOCK_CATALOG, portLabel } from './blockCatalog';
@@ -6,12 +7,17 @@ import { BLOCK_CATALOG, portLabel } from './blockCatalog';
 export type BlockNodeData = { block: Block; summary: string; issues: string[]; queueName?: string };
 export type BlockNodeType = Node<BlockNodeData, 'block'>;
 
-export function BlockNode({ data, selected }: NodeProps<BlockNodeType>) {
+export function BlockNode({ id, data, selected }: NodeProps<BlockNodeType>) {
   const { block, summary, issues, queueName } = data;
   const info = BLOCK_CATALOG[block.type];
   const ports = outputPorts(block);
   const ins = inputPorts(block);
   const bad = issues.length > 0;
+  // Quando as portas mudam (Separar → Duplicar, entradas do Sincronizar, ramos do Decidir),
+  // o React Flow tem de voltar a medir os pontos de ligação, senão os novos não aceitam ligações.
+  const updateInternals = useUpdateNodeInternals();
+  const portsKey = `${ports.join(',')}|${ins.join(',')}`;
+  useEffect(() => updateInternals(id), [id, portsKey, updateInternals]);
 
   return (
     <div

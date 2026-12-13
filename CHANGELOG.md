@@ -3,6 +3,11 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.4.7 (2026-12-13)
+- Corrigido: ao mudar o Separar para Duplicar, a saída "Cópias" não aceitava
+  ligações. O editor volta a medir os pontos de ligação sempre que as portas
+  de um bloco mudam (também nas entradas do Sincronizar e nos ramos do Decidir)
+
 ## v0.4.6 (2026-12-13)
 - Juntar: opção "Completo ou antes" — o lote forma-se também com as
   entidades que estiverem à espera quando acontecer primeiro: uma condição
