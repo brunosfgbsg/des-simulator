@@ -466,6 +466,12 @@ export interface Experiment {
   referenceId?: string;
   /** Suporte à decisão: critérios (indicadores) com pesos, para ordenar os cenários. */
   decision?: DecisionCriterion[];
+  /**
+   * AHP: comparações par a par dos critérios do separador Decisão, na escala
+   * de Saaty. Chave "chaveA||chaveB" → quanto A é mais importante que B
+   * (1/9 … 9). Os pares em falta valem 1 (igual importância).
+   */
+  ahp?: Record<string, number>;
 }
 
 /** Critério da análise multicritério: um indicador do relatório, o seu peso e o sentido do melhor. */
