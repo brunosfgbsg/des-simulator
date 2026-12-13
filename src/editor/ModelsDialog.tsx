@@ -64,7 +64,8 @@ export function ModelsDialog({ current, currentId, onClose, onOpen, onNew, onImp
     if (r === 'cancelled') return setCloudMsg('Cancelado. Nada foi guardado.');
     setLastCloudSave(data.exportedAt);
     setCloudMsg(r === 'shared'
-      ? `${data.models.length} modelo(s) enviados. Se escolheu "Guardar em Ficheiros" › iCloud Drive, o outro dispositivo já os pode abrir.`
+      ? `${data.models.length} modelo(s) enviados. Se escolheu "Guardar em Ficheiros" › iCloud Drive, o outro dispositivo já os pode abrir. ` +
+        'Se o iOS criou uma cópia com outro nome (por exemplo "… 2.json"), pode apagar a antiga na app Ficheiros.'
       : `${data.models.length} modelo(s) guardados em "${LIBRARY_FILE_NAME}".`);
   };
 
@@ -115,9 +116,11 @@ export function ModelsDialog({ current, currentId, onClose, onOpen, onNew, onImp
             <button className="small-btn" onClick={() => cloudRef.current?.click()}>☁↓ Abrir do iCloud</button>
           </div>
           <p className="panel-desc">
-            <b>Guardar:</b> na folha de partilha escolha "Guardar em Ficheiros" › iCloud Drive (se já existir, substitua).{' '}
-            <b>Abrir:</b> no outro dispositivo escolha o ficheiro "{LIBRARY_FILE_NAME}". Os modelos juntam-se aos deste dispositivo:
-            fica sempre a versão mais recente de cada um e nada é apagado. Os ficheiros ficam só na sua conta iCloud.
+            <b>Guardar:</b> na folha de partilha escolha "Guardar em Ficheiros" › iCloud Drive, sempre na mesma pasta. O ficheiro tem
+            sempre o mesmo nome; se o iOS perguntar, escolha <b>Substituir</b>. Quem decide o nome final é o iOS (a app não consegue ver o
+            iCloud), por isso, se aparecer uma cópia como "… 2.json", apague a antiga na app Ficheiros.{' '}
+            <b>Abrir:</b> no outro dispositivo escolha o ficheiro mais recente (pode escolher vários). Os modelos juntam-se aos deste
+            dispositivo: fica sempre a versão mais recente de cada um e nada é apagado. Os ficheiros ficam só na sua conta iCloud.
           </p>
           <p className="panel-desc">
             {lastSave ? `Última cópia para o iCloud: ${fmtDate(lastSave)}.` : 'Ainda não guardou os modelos no iCloud neste dispositivo.'}
