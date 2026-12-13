@@ -3,6 +3,12 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.6.0 (2026-12-13)
+- AHP: a escala de Saaty passa a ter só 1, 5 e 9. Cada par de indicadores
+  tem cinco botões (9 · 5 · 1 · 5 · 9): à esquerda favorece o primeiro, à
+  direita o segundo. Comparações antigas com 3 ou 7 são arredondadas para o
+  valor mais próximo
+
 ## v0.5.9 (2026-12-13)
 - Experiências: novo separador "7 AHP". Os indicadores escolhidos no
   separador Decisão comparam-se dois a dois na escala de Saaty (1 a 9),

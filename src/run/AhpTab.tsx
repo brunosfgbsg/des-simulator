@@ -1,28 +1,18 @@
 import { useState } from 'react';
 import type { Experiment, Model } from '../model/types';
-import { ahp, criteriaMatrix, judgment, pairKey, priorities } from './ahp';
+import { ahp, criteriaMatrix, judgment, pairKey, priorities, SAATY_VALUES } from './ahp';
 import { rowLabel, type ExperimentResults, type ScenarioRow } from './experiment';
 import { tableWidth } from './syncScroll';
 
 const CUSTOM = 'Indicadores personalizados';
 const num = (v: number, d = 1) => (Number.isFinite(v) ? v.toLocaleString('pt-PT', { maximumFractionDigits: d }) : '–');
 
-/** Escala de Saaty. */
+/** Escala de Saaty reduzida: 1, 5 e 9. */
 const SAATY: Record<number, string> = {
   1: 'igualmente importantes',
-  2: 'entre igual e moderadamente',
-  3: 'moderadamente mais importante',
-  4: 'entre moderada e fortemente',
   5: 'fortemente mais importante',
-  6: 'entre forte e muito fortemente',
-  7: 'muito fortemente mais importante',
-  8: 'entre muito forte e extremamente',
   9: 'extremamente mais importante',
 };
-
-/** Posição do cursor (−8 … 8) ↔ valor a_ij (1/9 … 9). */
-const toSlider = (a: number) => (a >= 1 ? Math.round(a) - 1 : -(Math.round(1 / a) - 1));
-const fromSlider = (s: number) => (s >= 0 ? s + 1 : 1 / (1 - s));
 
 /**
  * Separador AHP: comparações par a par dos indicadores escolhidos no
@@ -87,7 +77,7 @@ export function AhpTab({ results, model, setExp, goDecision }: {
       </p>
       {showMethod && (
         <div className="decision-method panel-desc">
-          <p><strong>1. Pesos dos indicadores.</strong> Cada comparação usa a escala de Saaty (1 = igual, 3 = moderadamente, 5 = fortemente, 7 = muito fortemente, 9 = extremamente mais importante). Os pesos são o vetor próprio principal da matriz de comparações.</p>
+          <p><strong>1. Pesos dos indicadores.</strong> Cada comparação usa a escala de Saaty com três níveis: 1 = igual importância, 5 = fortemente mais importante, 9 = extremamente mais importante. Os botões da esquerda favorecem o primeiro indicador e os da direita o segundo. Os pesos são o vetor próprio principal da matriz de comparações.</p>
           <p><strong>2. Consistência.</strong> RC = IC / IA, com IC = (λmáx − n)/(n − 1) e IA o índice aleatório de Saaty. Com RC abaixo de 10% os julgamentos são aceitáveis; acima disso convém rever as comparações (por exemplo, se A &gt; B e B &gt; C, então A deve ser mais importante que C).</p>
           <p><strong>3. Cenários.</strong> Em cada indicador, os cenários são comparados a partir dos resultados simulados: o melhor contra o pior vale 9, cenários iguais valem 1, e os restantes ficam proporcionalmente no meio. Daí sai a prioridade de cada cenário nesse indicador.</p>
           <p><strong>4. Prioridade global</strong> = Σ peso do indicador × prioridade do cenário (soma 100% entre cenários). O cálculo repete-se em cada replicação para ver em que % delas cada cenário fica em 1.º lugar.</p>
@@ -100,17 +90,24 @@ export function AhpTab({ results, model, setExp, goDecision }: {
         {pairs.map(([i, j]) => {
           const a = criteria[i].key;
           const b = criteria[j].key;
-          const s = toSlider(judgment(stored, a, b));
-          const v = Math.abs(s) + 1;
-          const who = s > 0 ? label(a) : s < 0 ? label(b) : null;
+          const cur = judgment(stored, a, b);
+          const v = Math.round(cur >= 1 ? cur : 1 / cur);
+          const who = cur > 1 ? label(a) : cur < 1 ? label(b) : null;
+          const s = cur > 1 ? 1 : cur < 1 ? -1 : 0;
           return (
             <div key={pairKey(a, b)} className="ahp-pair">
               <div className="ahp-names">
                 <span className={s > 0 ? 'win' : ''}>{label(a)}</span>
                 <span className={s < 0 ? 'win' : ''}>{label(b)}</span>
               </div>
-              <input type="range" min={-8} max={8} step={1} value={-s} aria-label={`${label(a)} contra ${label(b)}`}
-                onChange={(e) => setPair(a, b, fromSlider(-Number(e.target.value)))} />
+              <div className="segmented ahp-scale" role="radiogroup" aria-label={`${label(a)} contra ${label(b)}`}>
+                {SAATY_VALUES.map((x) => (
+                  <button key={x} role="radio" aria-checked={Math.abs(cur - x) < 1e-9} className={Math.abs(cur - x) < 1e-9 ? 'active' : ''} onClick={() => setPair(a, b, x)}
+                    title={x === 1 ? SAATY[1] : `${x > 1 ? label(a) : label(b)}: ${SAATY[Math.round(x > 1 ? x : 1 / x)]}`}>
+                    {x === 1 ? '1' : Math.round(x > 1 ? x : 1 / x)}
+                  </button>
+                ))}
+              </div>
               <div className="ahp-verdict">{who ? <><strong>{who}</strong> é {SAATY[v]} ({v})</> : <>Os dois são {SAATY[1]} (1)</>}</div>
             </div>
           );
