@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react';
 import type { Model } from '../model/types';
-import { deleteFromLibrary, listModels, loadFromLibrary, newLibraryId, saveToLibrary } from './modelLibrary';
+import {
+  deleteFromLibrary, exportLibrary, getLastCloudSave, isLibraryFile, LIBRARY_FILE_NAME, listModels, loadFromLibrary,
+  mergeLibrary, newLibraryId, saveToLibrary, setLastCloudSave,
+} from './modelLibrary';
 
 interface Props {
   current: Model;
@@ -18,15 +21,19 @@ function fileName(m: Model): string {
 
 /** Exporta o modelo: no iPhone/iPad usa a folha de partilha (Guardar em Ficheiros, AirDrop...). */
 async function exportModel(m: Model): Promise<string> {
-  const text = JSON.stringify(m, null, 2);
-  const file = new File([text], fileName(m), { type: 'application/json' });
+  const r = await shareFile(new File([JSON.stringify(m, null, 2)], fileName(m), { type: 'application/json' }), m.name);
+  return r === 'downloaded' ? `Exportado para ${fileName(m)}.` : '';
+}
+
+/** Partilha um ficheiro (folha de partilha no iPad/iPhone) ou descarrega-o no computador. */
+async function shareFile(file: File, title: string): Promise<'shared' | 'cancelled' | 'downloaded'> {
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   if (nav.share && nav.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
     try {
-      await nav.share({ files: [file], title: m.name });
-      return '';
+      await nav.share({ files: [file], title });
+      return 'shared';
     } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return '';
+      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
     }
   }
   const a = document.createElement('a');
@@ -34,17 +41,57 @@ async function exportModel(m: Model): Promise<string> {
   a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  return `Exportado para ${file.name}.`;
+  return 'downloaded';
 }
 
 const fmtDate = (t: number) => new Date(t).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' });
 
 export function ModelsDialog({ current, currentId, onClose, onOpen, onNew, onImport, onNotice }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const cloudRef = useRef<HTMLInputElement>(null);
   const [, refresh] = useState(0);
+  const [cloudMsg, setCloudMsg] = useState('');
+  const lastSave = getLastCloudSave();
   // garante que o modelo atual aparece com o estado mais recente
   saveToLibrary(currentId, current);
   const list = listModels();
+  const changedSince = lastSave === null ? list.length : list.filter((e) => e.updated > lastSave).length;
+
+  const saveToCloud = async () => {
+    const data = exportLibrary();
+    const file = new File([JSON.stringify(data, null, 1)], LIBRARY_FILE_NAME, { type: 'application/json' });
+    const r = await shareFile(file, 'Modelos DES Simulator');
+    if (r === 'cancelled') return setCloudMsg('Cancelado. Nada foi guardado.');
+    setLastCloudSave(data.exportedAt);
+    setCloudMsg(r === 'shared'
+      ? `${data.models.length} modelo(s) enviados. Se escolheu "Guardar em Ficheiros" › iCloud Drive, o outro dispositivo já os pode abrir.`
+      : `${data.models.length} modelo(s) guardados em "${LIBRARY_FILE_NAME}".`);
+  };
+
+  const openFromCloud = async (files: File[]) => {
+    const msgs: string[] = [];
+    let reloadCurrent = false;
+    for (const f of files) {
+      let data: unknown;
+      try { data = JSON.parse(await f.text()); } catch { msgs.push(`${f.name}: não é um ficheiro de modelos.`); continue; }
+      if (isLibraryFile(data)) {
+        const r = mergeLibrary(data);
+        if (r.updated.includes(currentId)) reloadCurrent = true;
+        msgs.push(
+          [`${r.added.length} modelo(s) novo(s)`, `${r.updated.length} atualizado(s)`, `${r.unchanged} sem alterações`].join(', ') + '.' +
+          (r.newerHere.length ? ` Mantive a versão deste dispositivo, mais recente, de: ${r.newerHere.join(', ')}.` : ''),
+        );
+      } else if (files.length === 1) {
+        return onImport(f);
+      } else msgs.push(`${f.name}: abra os modelos soltos um de cada vez.`);
+    }
+    if (reloadCurrent) {
+      const m = loadFromLibrary(currentId);
+      if (m) { onOpen(m, currentId); onNotice(`Modelos do iCloud: ${msgs.join(' ')}`); return; }
+    }
+    setCloudMsg(msgs.join(' '));
+    refresh((x) => x + 1);
+  };
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -53,13 +100,31 @@ export function ModelsDialog({ current, currentId, onClose, onOpen, onNew, onImp
           Modelos
           <button className="icon-btn close" onClick={onClose} title="Fechar">✕</button>
         </div>
-        <p className="panel-desc">Os modelos ficam guardados neste dispositivo e funcionam sem internet. Exporte para os passar para outro dispositivo.</p>
+        <p className="panel-desc">Os modelos ficam guardados neste dispositivo e funcionam sem internet. Para os ter também no outro dispositivo, use o iCloud (abaixo).</p>
         <div className="models-actions">
           <button className="primary-btn" onClick={onNew}>＋ Novo</button>
           <button className="small-btn" onClick={() => fileRef.current?.click()}>📂 Importar ficheiro</button>
           <button className="small-btn" onClick={async () => { const msg = await exportModel(current); if (msg) onNotice(msg); }}>⤓ Exportar atual</button>
         </div>
-        <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ''; }} />
+        <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void openFromCloud([f]); }} />
+        <input ref={cloudRef} type="file" accept=".json,application/json" multiple hidden onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) void openFromCloud(fs); }} />
+        <fieldset className="cloud-sync">
+          <legend>☁ iCloud: passar os modelos entre o iPad e o iPhone</legend>
+          <div className="models-actions">
+            <button className="primary-btn" onClick={saveToCloud}>☁↑ Guardar todos no iCloud</button>
+            <button className="small-btn" onClick={() => cloudRef.current?.click()}>☁↓ Abrir do iCloud</button>
+          </div>
+          <p className="panel-desc">
+            <b>Guardar:</b> na folha de partilha escolha "Guardar em Ficheiros" › iCloud Drive (se já existir, substitua).{' '}
+            <b>Abrir:</b> no outro dispositivo escolha o ficheiro "{LIBRARY_FILE_NAME}". Os modelos juntam-se aos deste dispositivo:
+            fica sempre a versão mais recente de cada um e nada é apagado. Os ficheiros ficam só na sua conta iCloud.
+          </p>
+          <p className="panel-desc">
+            {lastSave ? `Última cópia para o iCloud: ${fmtDate(lastSave)}.` : 'Ainda não guardou os modelos no iCloud neste dispositivo.'}
+            {lastSave && changedSince > 0 ? ` ${changedSince} modelo(s) alterado(s) desde então.` : ''}
+          </p>
+          {cloudMsg && <p className="cloud-msg">{cloudMsg}</p>}
+        </fieldset>
         <ul className="models-list">
           {list.map((e) => (
             <li key={e.id} className={e.id === currentId ? 'current' : ''}>

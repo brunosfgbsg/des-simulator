@@ -3,6 +3,15 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.4.3 (2026-12-13)
+- Modelos: secção iCloud para passar os modelos entre o iPad e o iPhone.
+  "Guardar todos no iCloud" cria o ficheiro "DES Simulator - modelos.json"
+  (Guardar em Ficheiros › iCloud Drive); "Abrir do iCloud" junta os modelos
+  desse ficheiro aos do dispositivo, ficando a versão mais recente de cada um
+  (nada é apagado). Mostra a data da última cópia e quantos modelos mudaram
+- Importar ficheiro aceita também o ficheiro com todos os modelos
+- Gravar um modelo sem alterações já não muda a sua data
+
 ## v0.4.2 (2026-12-13)
 - Resultados com separadores Tabelas e Gráficos. Os gráficos mostram ao longo
   do tempo o número em cada fila, as unidades ocupadas de cada recurso e as
