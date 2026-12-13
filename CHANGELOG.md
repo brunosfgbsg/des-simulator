@@ -3,7 +3,7 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
-## v0.5.4 (2026-12-13)
+## v0.5.5 (2026-12-13)
 - Submodelos: selecione blocos e toque em "▦ Agrupar" para os juntar numa
   só caixa, com entradas à esquerda e saídas à direita (criadas a partir das
   ligações que entravam e saíam do grupo). Sem seleção, o botão cria um
@@ -20,6 +20,10 @@ volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
   "Linha A › Montar") funcionam como se os blocos estivessem no modelo
   principal: os resultados são iguais
 - Ajuda: explicação dos submodelos
+
+## v0.5.4 (2026-12-13)
+- Ao tocar num campo, o valor fica todo selecionado: basta escrever o novo
+  valor, sem apagar o anterior (exceto nos campos de expressão)
 
 ## v0.5.3 (2026-12-13)
 - Experiências: as linhas dos cenários (incluindo a Base) podem ser
