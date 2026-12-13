@@ -23,6 +23,10 @@ export function usePaletteDrag(opts: {
   isOverCanvas: (x: number, y: number) => boolean;
   onDrop: (type: BlockType, x: number, y: number) => void;
   onTap: (type: BlockType) => void;
+  /** Chamado enquanto se arrasta (para realçar onde o bloco vai ficar). */
+  onMove?: (type: BlockType, x: number, y: number) => void;
+  /** Chamado quando o arrastar acaba (largado ou cancelado). */
+  onEnd?: () => void;
 }) {
   const optsRef = useRef(opts);
   optsRef.current = opts;
@@ -45,6 +49,7 @@ export function usePaletteDrag(opts: {
     if (s?.timer) clearTimeout(s.timer);
     st.current = null;
     setGhost(null);
+    optsRef.current.onEnd?.();
   }, []);
 
   useEffect(() => {
@@ -65,7 +70,9 @@ export function usePaletteDrag(opts: {
         }
         s.dragging = true;
       }
-      setGhost({ type: s.type, x: e.clientX, y: e.clientY, overCanvas: optsRef.current.isOverCanvas(e.clientX, e.clientY) });
+      const over = optsRef.current.isOverCanvas(e.clientX, e.clientY);
+      setGhost({ type: s.type, x: e.clientX, y: e.clientY, overCanvas: over });
+      optsRef.current.onMove?.(s.type, e.clientX, e.clientY);
     };
     const up = (e: PointerEvent) => {
       const s = st.current;

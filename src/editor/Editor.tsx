@@ -36,6 +36,7 @@ import { FlowCheckPanel, FlowOverlay, activeBlockIds, useFlowPlayer } from '../r
 import { usePaletteDrag } from './usePaletteDrag';
 import { copyBlocks, pasteClip, type Clip } from './clipboard';
 import { autoLayout } from './layout';
+import { canSplice, edgeUnderRect, spliceBlock } from './splice';
 import { useTheme } from '../theme';
 
 const nodeTypes = { block: BlockNode };
@@ -75,6 +76,8 @@ function EditorInner() {
   const [selectMode, setSelectMode] = useState(false);
   const [clip, setClip] = useState<Clip | null>(null);
   const [sideTab, setSideTab] = useState<'block' | 'model'>('block');
+  /** Ligação onde o bloco arrastado vai ser inserido (realçada). */
+  const [spliceEdge, setSpliceEdge] = useState<string | null>(null);
 
   useEffect(() => localStorage.setItem(SNAP_KEY, snap ? '1' : '0'), [snap]);
 
@@ -137,6 +140,7 @@ function EditorInner() {
       target: c.to,
       type: 'smoothstep',
       selected: selectedEdges.has(c.id),
+      className: c.id === spliceEdge ? 'splice-target' : undefined,
       interactionWidth: 28,
       markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
       ...(label
@@ -214,7 +218,7 @@ function EditorInner() {
   );
 
   const addBlock = useCallback(
-    (type: BlockType, screen?: { x: number; y: number }) => {
+    (type: BlockType, screen?: { x: number; y: number }, intoConnection?: string | null) => {
       let point = screen;
       if (!point) {
         const r = canvasRef.current!.getBoundingClientRect();
@@ -226,11 +230,43 @@ function EditorInner() {
       update((m) => {
         const b = createBlock(type, { x: Math.round(position.x / g) * g, y: Math.round(position.y / g) * g }, m);
         newId = b.id;
-        return { ...m, blocks: [...m.blocks, b] };
+        const next = { ...m, blocks: [...m.blocks, b] };
+        return intoConnection ? spliceBlock(next, b.id, intoConnection) : next;
       });
       setTimeout(() => { justAdded.current = newId; selectOnly([newId]); }, 0);
     },
     [flow, update, snap, selectOnly],
+  );
+
+  // --- Inserir um bloco solto numa ligação, ao largá-lo em cima dela
+  const BLOCK_W = 190;
+  const BLOCK_H = 60;
+  const edgeAtFlowRect = useCallback(
+    (x: number, y: number, w: number, h: number, exclude?: string) =>
+      edgeUnderRect({ x, y, w, h }, model.connections.filter((c) => c.from !== exclude && c.to !== exclude).map((c) => c.id)),
+    [model.connections],
+  );
+  const paletteEdge = (type: BlockType, sx: number, sy: number) => {
+    if (type === 'create' || type === 'dispose') return null; // sem entrada ou sem saída
+    const p = flow.screenToFlowPosition({ x: sx - 95, y: sy - 25 });
+    return edgeAtFlowRect(p.x, p.y, BLOCK_W, BLOCK_H);
+  };
+  const onNodeDrag = useCallback(
+    (_e: unknown, node: BlockNodeType) => {
+      const b = model.blocks.find((x) => x.id === node.id);
+      if (selectedIds.length > 1 || !canSplice(model, b)) { setSpliceEdge(null); return; }
+      const w = node.measured?.width ?? BLOCK_W;
+      const h = node.measured?.height ?? BLOCK_H;
+      setSpliceEdge(edgeAtFlowRect(node.position.x, node.position.y, w, h, node.id));
+    },
+    [model, selectedIds.length, edgeAtFlowRect],
+  );
+  const onNodeDragStop = useCallback(
+    (_e: unknown, node: BlockNodeType) => {
+      if (spliceEdge) update((m) => spliceBlock(m, node.id, spliceEdge));
+      setSpliceEdge(null);
+    },
+    [spliceEdge, update],
   );
 
   const palette = usePaletteDrag({
@@ -241,8 +277,10 @@ function EditorInner() {
       const sheet = document.querySelector('.side.sheet:not(.hidden)')?.getBoundingClientRect();
       return !(sheet && y > sheet.top);
     },
-    onDrop: (type, x, y) => addBlock(type, { x: x - 95, y: y - 25 }),
+    onDrop: (type, x, y) => addBlock(type, { x: x - 95, y: y - 25 }, paletteEdge(type, x, y)),
     onTap: (type) => addBlock(type),
+    onMove: (type, x, y) => setSpliceEdge(paletteEdge(type, x, y)),
+    onEnd: () => setSpliceEdge(null),
   });
 
   const updateBlock = (b: Block) => update((m) => ({ ...m, blocks: m.blocks.map((x) => (x.id === b.id ? b : x)) }), `edit:${b.id}`);
@@ -458,6 +496,8 @@ function EditorInner() {
             edges={edges}
             nodeTypes={nodeTypes}
             onNodesChange={onNodesChange}
+            onNodeDrag={onNodeDrag}
+            onNodeDragStop={onNodeDragStop}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
             onPaneClick={() => { if (selectMode) selectOnly([]); }}
