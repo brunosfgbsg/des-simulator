@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { APP_VERSION, checkForUpdates } from '../updates';
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../theme';
+import { getFlowHighlight, setFlowHighlight } from '../prefs';
 
 /** Menu de definições: aspeto, versão instalada e procura de atualizações. */
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
@@ -8,6 +9,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [msg, setMsg] = useState('');
   const [theme, setTheme] = useState<ThemeChoice>(getThemeChoice);
   const chooseTheme = (t: ThemeChoice) => { setTheme(t); setThemeChoice(t); };
+  const [flowHl, setFlowHl] = useState(getFlowHighlight);
 
   const check = async () => {
     setState('checking');
@@ -34,6 +36,17 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             ))}
           </div>
           <p className="panel-desc">Automático segue o modo claro/escuro do iPad ou iPhone.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Verificar fluxo</legend>
+          <label className="inline-check">
+            <input type="checkbox" checked={flowHl} onChange={(e) => { setFlowHl(e.target.checked); setFlowHighlight(e.target.checked); }} />
+            Realçar os blocos durante a verificação
+          </label>
+          <p className="panel-desc">
+            Ativo: o bloco onde a entidade está fica com uma moldura amarela e os blocos sem entidades ficam esbatidos.
+            Desativo: o fluxograma mantém o aspeto normal e só se veem as entidades a mover-se.
+          </p>
         </fieldset>
         <fieldset>
           <legend>Atualizações</legend>
