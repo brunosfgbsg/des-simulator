@@ -3,6 +3,10 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.3.7 (2026-12-13)
+- Atribuir: cada atribuição num cartão, com tipo e nome numa linha e o novo
+  valor a toda a largura na linha seguinte (sem o sinal =)
+
 ## v0.3.6 (2026-12-13)
 - Largar um bloco sem ligações (novo da paleta ou já existente) em cima de
   uma ligação insere-o no meio: A → bloco → B, com espaço aberto à direita;
