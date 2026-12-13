@@ -464,6 +464,17 @@ export interface Experiment {
   indicators?: Indicator[];
   /** Cenário de referência da comparação (por omissão, a Base). */
   referenceId?: string;
+  /** Suporte à decisão: critérios (indicadores) com pesos, para ordenar os cenários. */
+  decision?: DecisionCriterion[];
+}
+
+/** Critério da análise multicritério: um indicador do relatório, o seu peso e o sentido do melhor. */
+export interface DecisionCriterion {
+  /** Chave da linha nos resultados (ex.: "queue|Fila_Processo_1|Tempo de espera"). */
+  key: string;
+  /** Peso em % (a soma dos critérios deve dar 100). */
+  weight: number;
+  better: 'lower' | 'higher';
 }
 
 /** Porta de saída por omissão. */

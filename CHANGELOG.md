@@ -3,6 +3,16 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.5.8 (2026-12-13)
+- Experiências: novo separador "6 Decisão" (suporte à decisão). Escolhem-se
+  os indicadores que contam, o peso de cada um (soma 100%, com "Pesos
+  iguais" e "Ajustar para 100%") e se é melhor menos ou mais
+- Cada indicador é convertido numa nota de 0 a 1 entre os cenários (melhor =
+  1, pior = 0); a pontuação (0–100) é a soma das notas × pesos e dá o
+  ranking dos cenários, com os pontos de cada indicador
+- Robustez: o cálculo repete-se em cada replicação (mesmas sementes) e
+  mostra em que % das replicações cada cenário fica em 1.º lugar
+
 ## v0.5.7 (2026-12-13)
 - Experiências: o título e a barra dos separadores ficam sempre visíveis no
   topo da janela

@@ -8,6 +8,7 @@ import { ExprInput, NumberInput } from '../editor/fields';
 import { ModelContext } from '../editor/modelContext';
 import { modelFingerprint } from './lastResults';
 import { tableWidth, useSyncedScroll } from './syncScroll';
+import { DecisionTab } from './DecisionTab';
 import type { ExperimentWorkerOut } from '../engine/experimentWorker';
 import {
   bestScenario,
@@ -27,13 +28,14 @@ import {
   type ScenarioRow,
 } from './experiment';
 
-type Tab = 'params' | 'scenarios' | 'results' | 'charts' | 'compare';
+type Tab = 'params' | 'scenarios' | 'results' | 'charts' | 'compare' | 'decision';
 const TABS: { id: Tab; label: string; short: string }[] = [
   { id: 'params', label: '1 Parâmetros', short: 'Parâm.' },
   { id: 'scenarios', label: '2 Cenários', short: 'Cenários' },
   { id: 'results', label: '3 Resultados', short: 'Result.' },
   { id: 'charts', label: '4 Evoluções gráficas', short: 'Gráficos' },
   { id: 'compare', label: '5 Comparação', short: 'Comparar' },
+  { id: 'decision', label: '6 Decisão', short: 'Decisão' },
 ];
 
 export const fmtNum = (v: number | undefined, unit?: ScenarioRow['unit']) => {
@@ -189,7 +191,7 @@ export function ExperimentsDialog({ model, modelId, modelIssues, update, onClose
             />
           )}
 
-          {(tab === 'results' || tab === 'charts' || tab === 'compare') && (
+          {(tab === 'results' || tab === 'charts' || tab === 'compare' || tab === 'decision') && (
             <>
               {running && (
                 <div className="exp-running">
@@ -216,6 +218,7 @@ export function ExperimentsDialog({ model, modelId, modelIssues, update, onClose
               {shown && !running && tab === 'results' && <ResultsTab results={shown} model={model} />}
               {shown && !running && tab === 'charts' && <ChartsTab results={shown} model={model} setExp={setExp} />}
               {shown && !running && tab === 'compare' && <CompareTab results={shown} model={model} setExp={setExp} />}
+              {shown && !running && tab === 'decision' && <DecisionTab results={shown} model={model} setExp={setExp} />}
             </>
           )}
         </div>
