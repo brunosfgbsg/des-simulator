@@ -423,11 +423,16 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 
 /* Resultados centrados sobre a área do fluxograma (ecrãs grandes) */
 @media (min-width: 701px) and (min-height: 501px) {
+  /* O fundo cobre a app toda (nada por baixo pode ser tocado ou deslocado),
+     mas o espaço interior centra a janela sobre a área do fluxograma. */
   .modal-backdrop:has(> .modal.results) {
-    inset: var(--cv-top, 0) var(--cv-right, 0) var(--cv-bottom, 0) var(--cv-left, 0);
-    padding: 12px;
-    background: rgba(17,24,39,0.25);
+    inset: 0;
+    padding: calc(var(--cv-top, 0px) + 12px) calc(var(--cv-right, 0px) + 12px) calc(var(--cv-bottom, 0px) + 12px) calc(var(--cv-left, 0px) + 12px);
+    background: rgba(17,24,39,0.3);
+    overscroll-behavior: contain;
+    touch-action: none;
   }
+  .modal-backdrop:has(> .modal.results) > .modal.results { touch-action: pan-x pan-y; }
   .modal.results { max-height: 100%; }
 }
 /* Ligação onde o bloco arrastado vai ser inserido */

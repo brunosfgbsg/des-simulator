@@ -3,6 +3,11 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.4.9 (2026-12-13)
+- Com a janela de resultados aberta, o resto da app deixa de responder a
+  toques e a deslocamentos (o fundo escurecido cobre a app toda); a janela
+  continua centrada na área de modelação
+
 ## v0.4.8 (2026-12-13)
 - Juntar: a lista "Formar o lote" passa a ser uma caixa "Flexível"; só
   quando está marcada aparecem a condição, o sinal e o tempo máximo de espera
