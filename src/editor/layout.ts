@@ -1,4 +1,5 @@
-import type { Model } from '../model/types';
+import type { Block, Model, Position } from '../model/types';
+import { connectionLevel, connectionNodes, findSubmodel, portNodeId, type Level } from '../model/submodels';
 import { outputPorts } from '../model/types';
 
 const COL_W = 240;
@@ -94,4 +95,42 @@ export function autoLayout(m: Model, only?: Set<string>): Model {
     ...m,
     blocks: m.blocks.map((b) => (ids.has(b.id) ? { ...b, position: { x: x0 + col.get(b.id)! * COL_W, y: y0 + row.get(b.id)! * ROW_H } } : b)),
   };
+}
+
+/**
+ * Alinha os nós de um nível do editor: blocos e submodelos desse nível e, dentro
+ * de um submodelo, os seus pontos de entrada (à esquerda) e saída (à direita).
+ */
+export function autoLayoutLevel(m: Model, level: Level, only?: Set<string>): Model {
+  if (!m.submodels?.length) return autoLayout(m, only);
+  const at = (p?: string) => (p ?? null) === level;
+  const pseudo: Block[] = m.blocks.filter((b) => at(b.parent));
+  const fake = (id: string, type: 'delay' | 'create' | 'dispose', position: Position) =>
+    ({ id, type, name: id, position, ...(type === 'delay' ? { duration: { type: 'constant', value: 0 } } : {}) }) as Block;
+  for (const s of m.submodels) if (at(s.parent)) pseudo.push(fake(s.id, 'delay', s.position));
+  const cur = findSubmodel(m, level);
+  cur?.inputs.forEach((p, i) => pseudo.push(fake(portNodeId(`in${i + 1}`), 'create', p.position)));
+  cur?.outputs.forEach((p, i) => pseudo.push(fake(portNodeId(`out${i + 1}`), 'dispose', p.position)));
+  const isSub = (id: string) => m.submodels!.some((s) => s.id === id);
+  const connections = m.connections
+    .filter((c) => connectionLevel(m, c) === level)
+    .map((c) => {
+      const { source, target } = connectionNodes(m, c);
+      // as saídas dos submodelos contam como a saída "out" do nó falso
+      return { id: c.id, from: source, fromPort: isSub(source) || source.startsWith('port:') ? 'out' : c.fromPort, to: target };
+    });
+  const laid = autoLayout({ ...m, blocks: pseudo, connections }, only);
+  const pos = new Map(laid.blocks.map((b) => [b.id, b.position]));
+  const subs = m.submodels.map((s) => {
+    let r = pos.has(s.id) && at(s.parent) ? { ...s, position: pos.get(s.id)! } : s;
+    if (s.id === level) {
+      r = {
+        ...r,
+        inputs: r.inputs.map((p, i) => ({ ...p, position: pos.get(portNodeId(`in${i + 1}`)) ?? p.position })),
+        outputs: r.outputs.map((p, i) => ({ ...p, position: pos.get(portNodeId(`out${i + 1}`)) ?? p.position })),
+      };
+    }
+    return r;
+  });
+  return { ...m, blocks: m.blocks.map((b) => (at(b.parent) && pos.has(b.id) ? { ...b, position: pos.get(b.id)! } : b)), submodels: subs };
 }

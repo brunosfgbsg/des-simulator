@@ -101,3 +101,37 @@ describe('submodelos', () => {
     expect(migrateModel(bad).blocks[0].parent).toBeUndefined();
   });
 });
+
+describe('submodelos no editor', () => {
+  it('copiar e colar um submodelo copia o conteúdo com ids e nomes novos', async () => {
+    const { copyBlocks, pasteClip } = await import('../editor/clipboard');
+    const m = base();
+    const procs = m.blocks.filter((b) => b.type === 'process').map((b) => b.id);
+    const g = groupIntoSubmodel(m, null, new Set(procs))!;
+    const clip = copyBlocks(g.model, new Set([g.id]))!;
+    expect(clip.submodels!.length).toBe(1);
+    expect(clip.blocks.length).toBe(procs.length);
+    const r = pasteClip(g.model, clip, null);
+    expect(r.ids.length).toBe(1);
+    const copy = r.model.submodels!.find((s) => s.id === r.ids[0])!;
+    expect(copy.name).toMatch(/cópia/);
+    const inside = r.model.blocks.filter((b) => b.parent === copy.id);
+    expect(inside.length).toBe(procs.length);
+    // as ligações internas da cópia apontam para a cópia
+    expect(r.model.connections.some((c) => c.from === copy.id && c.fromPort === 'in1' && inside.some((b) => b.id === c.to))).toBe(true);
+    // a cópia não está ligada por fora; o resto continua válido exceto os avisos de portas soltas
+    expect(validateModel(r.model).every((i) => i.ref !== g.id)).toBe(true);
+  });
+
+  it('alinhar dentro de um submodelo mexe só nesse nível', async () => {
+    const { autoLayoutLevel } = await import('../editor/layout');
+    const m = base();
+    const procs = m.blocks.filter((b) => b.type === 'process').map((b) => b.id);
+    const g = groupIntoSubmodel(m, null, new Set(procs))!;
+    const laid = autoLayoutLevel(g.model, g.id);
+    const outside = (x: Model) => x.blocks.filter((b) => !b.parent).map((b) => b.position);
+    expect(outside(laid)).toEqual(outside(g.model));
+    const sub = laid.submodels!.find((s) => s.id === g.id)!;
+    expect(sub.inputs[0].position.x).toBeLessThan(Math.min(...laid.blocks.filter((b) => b.parent === g.id).map((b) => b.position.x)));
+  });
+});

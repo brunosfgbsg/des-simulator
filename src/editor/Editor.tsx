@@ -15,7 +15,7 @@ import {
   type NodeChangeset,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import type { Block, BlockType, Model } from '../model/types';
+import type { Block, BlockType, Model, Position, Submodel } from '../model/types';
 import { MODEL_FORMAT_VERSION, inputPorts } from '../model/types';
 import { validateModel, type ValidationIssue } from '../model/validate';
 import { createBlock, defaultModel, uniqueId } from '../model/factory';
@@ -23,6 +23,29 @@ import { migrateModel } from '../model/migrate';
 import { blockHasQueue } from '../model/queues';
 import { ModelContext } from './modelContext';
 import { BlockNode, type BlockNodeType } from './BlockNode';
+import { PortNode, SubmodelNode, type PortNodeType, type SubmodelNodeType } from './SubmodelNode';
+import { SubmodelPanel } from './SubmodelPanel';
+import {
+  addEmptySubmodel,
+  addPort,
+  blocksInside,
+  connectionLevel,
+  connectionNodes,
+  deleteItems,
+  findSubmodel,
+  flattenModel,
+  groupIntoSubmodel,
+  isInPort,
+  levelOfItem,
+  portNodeId,
+  portOfNode,
+  removeLastPort,
+  representative,
+  submodelPath,
+  submodelsOf,
+  ungroupSubmodel,
+  type Level,
+} from '../model/submodels';
 import { BLOCK_CATALOG, PALETTE_ORDER, edgeLabel, summarizeBlock } from './blockCatalog';
 import { PropertiesPanel } from './PropertiesPanel';
 import { ModelPanel } from './ModelPanel';
@@ -37,11 +60,28 @@ import { runFlowCheck, type FlowCheckResult } from '../run/flowCheck';
 import { FlowCheckPanel, FlowOverlay, activeBlockIds, useFlowPlayer } from '../run/FlowCheck';
 import { usePaletteDrag } from './usePaletteDrag';
 import { copyBlocks, pasteClip, type Clip } from './clipboard';
-import { autoLayout } from './layout';
+import { autoLayoutLevel } from './layout';
 import { canSplice, edgeUnderRect, spliceBlock } from './splice';
 import { useTheme } from '../theme';
 
-const nodeTypes = { block: BlockNode };
+const nodeTypes = { block: BlockNode, submodel: SubmodelNode, port: PortNode };
+type AnyNode = BlockNodeType | SubmodelNodeType | PortNodeType;
+
+/** Aplica posições de nós (blocos, submodelos e portas do submodelo aberto). */
+function applyPositions(m: Model, pos: Map<string, Position>, level: Level): Model {
+  const subs = m.submodels?.map((s) => {
+    let r: Submodel = pos.has(s.id) ? { ...s, position: pos.get(s.id)! } : s;
+    if (s.id === level) {
+      const mv = (kind: 'in' | 'out') => (p: Submodel['inputs'][number], i: number) => {
+        const q = pos.get(portNodeId(`${kind}${i + 1}`));
+        return q ? { ...p, position: q } : p;
+      };
+      r = { ...r, inputs: r.inputs.map(mv('in')), outputs: r.outputs.map(mv('out')) };
+    }
+    return r;
+  });
+  return { ...m, blocks: m.blocks.map((b) => (pos.has(b.id) ? { ...b, position: pos.get(b.id)! } : b)), ...(subs ? { submodels: subs } : {}) };
+}
 const SNAP_KEY = 'des-simulator:snap';
 
 function isTyping(): boolean {
@@ -85,48 +125,103 @@ function EditorInner() {
 
   useEffect(() => localStorage.setItem(SNAP_KEY, snap ? '1' : '0'), [snap]);
 
-  const issuesByBlock = useMemo(() => {
+  // --- Submodelo aberto (null = modelo principal)
+  const [level, setLevel] = useState<Level>(null);
+  const levelSub = findSubmodel(model, level);
+  useEffect(() => {
+    if (level && !levelSub) setLevel(null);
+  }, [level, levelSub]);
+  const flatModel = useMemo(() => flattenModel(model), [model]);
+
+  /** Problemas de cada nó visível (um submodelo junta os dos blocos lá dentro). */
+  const issuesByNode = useMemo(() => {
     const map = new Map<string, ValidationIssue[]>();
-    for (const i of issues) if (i.ref) map.set(i.ref, [...(map.get(i.ref) ?? []), i]);
+    for (const i of issues) {
+      if (!i.ref) continue;
+      const node = representative(model, i.ref, level);
+      if (node) map.set(node, [...(map.get(node) ?? []), i]);
+    }
     return map;
-  }, [issues]);
+  }, [issues, model, level]);
+
+  const openSubmodel = useCallback((id: string | null) => {
+    setLevel(id);
+    setNodes([]);
+    setSelectedEdges(new Set());
+    setTimeout(() => flow.fitView({ padding: 0.15, duration: 250 }), 220);
+  }, [flow]);
 
   // --- Nós: o modelo é a fonte de verdade; o estado local guarda medidas e seleção.
-  const [nodes, setNodes] = useState<BlockNodeType[]>([]);
+  const [nodes, setNodes] = useState<AnyNode[]>([]);
   useEffect(() => {
     const resourceName = (id: string) => model.resources.find((r) => r.id === id)?.name ?? (id ? `?${id}` : '(sem recurso)');
+    const msgs = (id: string) => (issuesByNode.get(id) ?? []).map((i) => i.message);
     setNodes((prev) => {
       const byId = new Map(prev.map((n) => [n.id, n]));
-      return model.blocks.map((b) => ({
-        ...byId.get(b.id),
+      const keep = (id: string) => byId.get(id) ?? {};
+      const out: AnyNode[] = model.blocks.filter((b) => (b.parent ?? null) === level).map((b) => ({
+        ...keep(b.id),
         id: b.id,
         type: 'block' as const,
         position: b.position,
         data: {
           block: b,
           summary: summarizeBlock(b, resourceName),
-          issues: (issuesByBlock.get(b.id) ?? []).map((i) => i.message),
+          issues: msgs(b.id),
           queueName: b.type === 'match' ? `${b.queueName}_1…${b.inputs}` : blockHasQueue(b) && 'queueName' in b ? b.queueName : undefined,
         },
       }));
+      for (const s of submodelsOf(model)) {
+        if ((s.parent ?? null) !== level) continue;
+        out.push({
+          ...keep(s.id),
+          id: s.id,
+          type: 'submodel' as const,
+          position: s.position,
+          data: { sub: s, blockCount: blocksInside(model, s.id).length, issues: msgs(s.id), onOpen: openSubmodel },
+        });
+      }
+      const cur = findSubmodel(model, level);
+      if (cur) {
+        cur.inputs.forEach((p, i) => {
+          const port = `in${i + 1}`;
+          const id = portNodeId(port);
+          out.push({ ...keep(id), id, type: 'port' as const, position: p.position, deletable: false, data: { kind: 'in', port, label: p.label, linked: model.connections.some((c) => c.to === cur.id && c.toPort === port) } });
+        });
+        cur.outputs.forEach((p, i) => {
+          const port = `out${i + 1}`;
+          const id = portNodeId(port);
+          out.push({ ...keep(id), id, type: 'port' as const, position: p.position, deletable: false, data: { kind: 'out', port, label: p.label, linked: model.connections.some((c) => c.from === cur.id && c.fromPort === port) } });
+        });
+      }
+      return out;
     });
-  }, [model, issuesByBlock]);
+  }, [model, issuesByNode, level, openSubmodel]);
 
   // No modo "Verificar fluxo" os blocos sem entidades ficam esbatidos.
-  const flowActive = useMemo(() => (flowPlayer ? activeBlockIds(flowPlayer) : null), [flowPlayer]);
+  const flowActive = useMemo(() => {
+    if (!flowPlayer) return null;
+    const set = new Set<string>();
+    for (const id of activeBlockIds(flowPlayer)) {
+      const node = representative(model, id, level);
+      if (node) set.add(node);
+    }
+    return set;
+  }, [flowPlayer, model, level]);
   const shownNodes = useMemo(
-    () => (flowActive ? nodes.map((n) => ({ ...n, className: flowActive.has(n.id) ? 'flow-on' : 'flow-off' })) : nodes),
+    () => (flowActive ? nodes.map((n) => ({ ...n, className: n.type === 'port' || flowActive.has(n.id) ? 'flow-on' : 'flow-off' })) : nodes),
     [nodes, flowActive],
   );
 
-  const selectedIds = nodes.filter((n) => n.selected).map((n) => n.id);
+  const selectedIds = nodes.filter((n) => n.selected && n.type !== 'port').map((n) => n.id);
   const selectedBlock = selectedIds.length === 1 ? model.blocks.find((b) => b.id === selectedIds[0]) : undefined;
+  const selectedSub = selectedIds.length === 1 ? findSubmodel(model, selectedIds[0]) : undefined;
   const hasSelection = selectedIds.length > 0 || selectedEdges.size > 0;
 
   // Ao selecionar um bloco mostra as suas propriedades (no iPhone abre a folha).
   // Um bloco acabado de largar da paleta fica selecionado mas não abre a folha,
   // para se poderem pôr vários blocos seguidos no iPhone.
-  const selectedBlockId = selectedBlock?.id;
+  const selectedBlockId = selectedBlock?.id ?? selectedSub?.id;
   const justAdded = useRef<string | null>(null);
   useEffect(() => {
     if (selectedBlockId) setSideTab('block');
@@ -134,14 +229,15 @@ function EditorInner() {
     justAdded.current = null;
   }, [phone, selectedBlockId]);
 
-  const edges: Edge[] = model.connections.map((c) => {
+  const edges: Edge[] = model.connections.filter((c) => connectionLevel(model, c) === level).map((c) => {
     const from = model.blocks.find((b) => b.id === c.from);
     const label = from ? edgeLabel(from, c.fromPort) : '';
+    const { source, target } = connectionNodes(model, c);
     return {
       id: c.id,
-      source: c.from,
+      source,
       sourceHandle: c.fromPort,
-      target: c.to,
+      target,
       targetHandle: c.toPort ?? null,
       type: 'smoothstep',
       selected: selectedEdges.has(c.id),
@@ -154,15 +250,7 @@ function EditorInner() {
     };
   });
 
-  const removeBlocks = useCallback(
-    (ids: Set<string>) =>
-      update((m) => ({
-        ...m,
-        blocks: m.blocks.filter((b) => !ids.has(b.id)),
-        connections: m.connections.filter((c) => !ids.has(c.from) && !ids.has(c.to)),
-      })),
-    [update],
-  );
+  const removeBlocks = useCallback((ids: Set<string>) => update((m) => deleteItems(m, ids)), [update]);
 
   const selectOnly = useCallback((ids: string[]) => {
     const set = new Set(ids);
@@ -171,7 +259,7 @@ function EditorInner() {
   }, []);
 
   const onNodesChange = useCallback(
-    (changes: NodeChangeset<BlockNodeType>) => {
+    (changes: NodeChangeset<AnyNode>) => {
       // No modo de seleção múltipla, tocar num bloco acrescenta-o à seleção.
       if (selectMode && changes.getByType('select').some((c) => c.selected)) {
         const add = new Set(changes.getByType('select').filter((c) => c.selected).map((c) => c.id));
@@ -182,12 +270,12 @@ function EditorInner() {
       const moved = changes.getByType('position').filter((c) => c.position);
       if (moved.length) {
         const pos = new Map(moved.map((c) => [c.id, c.position!]));
-        update((m) => ({ ...m, blocks: m.blocks.map((b) => (pos.has(b.id) ? { ...b, position: pos.get(b.id)! } : b)) }), `move:${[...pos.keys()].join(',')}`);
+        update((m) => applyPositions(m, pos, level), `move:${[...pos.keys()].join(',')}`);
       }
-      const removed = changes.getByType('remove');
+      const removed = changes.getByType('remove').filter((c) => !portOfNode(c.id));
       if (removed.length) removeBlocks(new Set(removed.map((c) => c.id)));
     },
-    [update, removeBlocks, selectMode],
+    [update, removeBlocks, selectMode, level],
   );
 
   const onEdgesChange = useCallback(
@@ -209,27 +297,41 @@ function EditorInner() {
   const onConnect = useCallback(
     (c: FlowConnection) => {
       if (!c.source || !c.target || c.source === c.target) return;
-      const port = c.sourceHandle ?? 'out';
+      // Pontos de entrada/saída do submodelo aberto: a ligação usa o id do submodelo.
+      const srcPort = portOfNode(c.source);
+      const tgtPort = portOfNode(c.target);
+      if ((srcPort || tgtPort) && !level) return;
+      const source = srcPort ? level! : c.source;
+      const port = srcPort ?? c.sourceHandle ?? 'out';
+      const targetId = tgtPort ? level! : c.target;
       update((m) => {
-        // Blocos com várias entradas (Sincronizar): fica a entrada escolhida ou a 1.ª livre.
-        const target = m.blocks.find((b) => b.id === c.target);
-        const ins = target ? inputPorts(target) : [];
         let toPort: string | undefined;
-        if (ins.length) {
-          const taken = new Set(m.connections.filter((x) => x.to === c.target && !(x.from === c.source && x.fromPort === port)).map((x) => x.toPort));
-          toPort = c.targetHandle && ins.includes(c.targetHandle) ? c.targetHandle : (ins.find((p) => !taken.has(p)) ?? ins[0]);
+        const targetSub = !tgtPort ? findSubmodel(m, c.target) : undefined;
+        if (tgtPort) toPort = tgtPort;
+        else if (targetSub) {
+          // Entrada de um submodelo: a escolhida, ou a 1.ª.
+          toPort = c.targetHandle && isInPort(c.targetHandle) ? c.targetHandle : targetSub.inputs.length ? 'in1' : undefined;
+          if (!toPort) return m;
+        } else {
+          // Blocos com várias entradas (Sincronizar): fica a entrada escolhida ou a 1.ª livre.
+          const target = m.blocks.find((b) => b.id === c.target);
+          const ins = target ? inputPorts(target) : [];
+          if (ins.length) {
+            const taken = new Set(m.connections.filter((x) => x.to === c.target && !(x.from === source && x.fromPort === port)).map((x) => x.toPort));
+            toPort = c.targetHandle && ins.includes(c.targetHandle) ? c.targetHandle : (ins.find((p) => !taken.has(p)) ?? ins[0]);
+          }
         }
         return {
           ...m,
           // Cada saída tem uma só ligação: uma ligação nova substitui a anterior.
           connections: [
-            ...m.connections.filter((x) => !(x.from === c.source && x.fromPort === port)),
-            { id: uniqueId('c', m.connections.map((x) => x.id)), from: c.source, fromPort: port, to: c.target, ...(toPort ? { toPort } : {}) },
+            ...m.connections.filter((x) => !(x.from === source && x.fromPort === port)),
+            { id: uniqueId('c', m.connections.map((x) => x.id)), from: source, fromPort: port, to: targetId, ...(toPort ? { toPort } : {}) },
           ],
         };
       });
     },
-    [update],
+    [update, level],
   );
 
   const addBlock = useCallback(
@@ -243,14 +345,15 @@ function EditorInner() {
       const g = snap ? 10 : 1;
       let newId = '';
       update((m) => {
-        const b = createBlock(type, { x: Math.round(position.x / g) * g, y: Math.round(position.y / g) * g }, m);
+        const created = createBlock(type, { x: Math.round(position.x / g) * g, y: Math.round(position.y / g) * g }, m);
+        const b = (level ? { ...created, parent: level } : created) as Block;
         newId = b.id;
         const next = { ...m, blocks: [...m.blocks, b] };
         return intoConnection ? spliceBlock(next, b.id, intoConnection) : next;
       });
       setTimeout(() => { justAdded.current = newId; selectOnly([newId]); }, 0);
     },
-    [flow, update, snap, selectOnly],
+    [flow, update, snap, selectOnly, level],
   );
 
   // --- Inserir um bloco solto numa ligação, ao largá-lo em cima dela
@@ -267,7 +370,7 @@ function EditorInner() {
     return edgeAtFlowRect(p.x, p.y, BLOCK_W, BLOCK_H);
   };
   const onNodeDrag = useCallback(
-    (_e: unknown, node: BlockNodeType) => {
+    (_e: unknown, node: AnyNode) => {
       const b = model.blocks.find((x) => x.id === node.id);
       if (selectedIds.length > 1 || !canSplice(model, b)) { setSpliceEdge(null); return; }
       const w = node.measured?.width ?? BLOCK_W;
@@ -277,7 +380,7 @@ function EditorInner() {
     [model, selectedIds.length, edgeAtFlowRect],
   );
   const onNodeDragStop = useCallback(
-    (_e: unknown, node: BlockNodeType) => {
+    (_e: unknown, node: AnyNode) => {
       if (spliceEdge) update((m) => spliceBlock(m, node.id, spliceEdge));
       setSpliceEdge(null);
     },
@@ -300,10 +403,41 @@ function EditorInner() {
 
   const updateBlock = (b: Block) => update((m) => ({ ...m, blocks: m.blocks.map((x) => (x.id === b.id ? b : x)) }), `edit:${b.id}`);
 
+  const updateSub = (s: Submodel) => update((m) => ({ ...m, submodels: submodelsOf(m).map((x) => (x.id === s.id ? s : x)) }), `edit:${s.id}`);
+
   const focusBlock = (id: string) => {
-    selectOnly([id]);
-    const b = model.blocks.find((x) => x.id === id);
-    if (b) flow.setCenter(b.position.x + 95, b.position.y + 30, { zoom: 1, duration: 300 });
+    const item = model.blocks.find((x) => x.id === id) ?? findSubmodel(model, id);
+    if (!item) return;
+    const lvl = levelOfItem(model, id);
+    const go = () => {
+      selectOnly([id]);
+      flow.setCenter(item.position.x + 95, item.position.y + 30, { zoom: 1, duration: 300 });
+    };
+    if (lvl !== level) {
+      setLevel(lvl);
+      setNodes([]);
+      setTimeout(go, 120);
+    } else go();
+  };
+
+  // --- Submodelos: agrupar a seleção (ou criar um vazio), desagrupar
+  const groupSel = () => {
+    let id = '';
+    if (selectedIds.length === 0) {
+      const r = canvasRef.current!.getBoundingClientRect();
+      const p = flow.screenToFlowPosition({ x: r.left + r.width / 2 - 95, y: r.top + r.height / 2 - 30 });
+      update((m) => { const x = addEmptySubmodel(m, level, { x: Math.round(p.x / 10) * 10, y: Math.round(p.y / 10) * 10 }); id = x.id; return x.model; });
+      setNotice('Submodelo vazio criado. Toque em "Abrir" para lhe pôr blocos.');
+    } else {
+      const ids = new Set(selectedIds);
+      update((m) => { const x = groupIntoSubmodel(m, level, ids); if (!x) return m; id = x.id; return x.model; });
+      setNotice(`${selectedIds.length} elemento(s) agrupados num submodelo. Toque em "Abrir" para ver o conteúdo.`);
+    }
+    setTimeout(() => { if (id) { justAdded.current = id; selectOnly([id]); } }, 0);
+  };
+  const ungroup = (id: string) => {
+    update((m) => ungroupSubmodel(m, id));
+    setSelectedEdges(new Set());
   };
 
   // --- Edição: copiar, colar, duplicar, apagar, alinhar
@@ -314,26 +448,25 @@ function EditorInner() {
   const paste = useCallback((c: Clip | null = clip) => {
     if (!c) return;
     let ids: string[] = [];
-    update((m) => { const r = pasteClip(m, c); ids = r.ids; return r.model; });
+    update((m) => { const r = pasteClip(m, c, level); ids = r.ids; return r.model; });
     setTimeout(() => selectOnly(ids), 0);
-  }, [clip, update, selectOnly]);
+  }, [clip, update, selectOnly, level]);
   const duplicate = useCallback(() => paste(copyBlocks(model, new Set(selectedIds))), [model, selectedIds, paste]);
   const deleteSel = useCallback(() => {
     const ids = new Set(selectedIds);
     const eds = selectedEdges;
-    update((m) => ({
-      ...m,
-      blocks: m.blocks.filter((b) => !ids.has(b.id)),
-      connections: m.connections.filter((c) => !eds.has(c.id) && !ids.has(c.from) && !ids.has(c.to)),
-    }));
+    update((m) => {
+      const r = deleteItems(m, ids);
+      return { ...r, connections: r.connections.filter((c) => !eds.has(c.id)) };
+    });
     setSelectedEdges(new Set());
   }, [selectedIds, selectedEdges, update]);
   const arrange = () => {
     const only = selectedIds.length > 1 ? new Set(selectedIds) : undefined;
-    update((m) => autoLayout(m, only));
+    update((m) => autoLayoutLevel(m, level, only));
     setTimeout(() => flow.fitView({ padding: 0.1, duration: 300 }), 50);
   };
-  const selectAll = () => selectOnly(model.blocks.map((b) => b.id));
+  const selectAll = () => selectOnly(nodes.filter((n) => n.type !== 'port').map((n) => n.id));
 
   // Guarda a posição da área do fluxograma em variáveis CSS, para centrar a
   // janela dos resultados sobre ela (e não sobre a app inteira).
@@ -380,6 +513,7 @@ function EditorInner() {
   // --- Ficheiros e biblioteca
   const loadModel = (m: Model, msg: string, id?: string) => {
     open(m, id);
+    setLevel(null);
     setNodes([]);
     setSelectedEdges(new Set());
     setNotice(msg);
@@ -518,7 +652,7 @@ function EditorInner() {
           </div>
           <p className="palette-help">Arraste um bloco para o fluxograma (ou toque para o pôr ao centro). Para ligar, arraste da saída (direita) até outro bloco, ou toque na saída e depois na entrada.</p>
         </nav>
-        <main className="canvas" ref={canvasRef}>
+        <main className={`canvas ${level ? 'in-sub' : ''}`} ref={canvasRef}>
           <ReactFlow
             nodes={shownNodes}
             edges={edges}
@@ -543,7 +677,7 @@ function EditorInner() {
           >
             <Background variant={snap ? BackgroundVariant.Lines : BackgroundVariant.Dots} gap={20} lineWidth={0.5} color={theme === 'dark' ? (snap ? '#1c2230' : '#2a3140') : snap ? '#f1f2f5' : '#e5e7eb'} />
             <Controls showInteractive={false} />
-            {flowCheck && flowPlayer && <FlowOverlay player={flowPlayer} model={model} selected={flowSelected} onSelect={setFlowSelected} />}
+            {flowCheck && flowPlayer && <FlowOverlay player={flowPlayer} model={flatModel} nodeOf={(id) => representative(model, id, level)} selected={flowSelected} onSelect={setFlowSelected} />}
             {!phone && !flowCheck && <MiniMap pannable zoomable bgColor={theme === 'dark' ? '#111827' : undefined} maskColor={theme === 'dark' ? 'rgba(0,0,0,0.5)' : undefined} />}
           </ReactFlow>
           <div className="canvas-tools">
@@ -552,9 +686,25 @@ function EditorInner() {
             {tool('Duplicar', '⧉', duplicate, { disabled: selectedIds.length === 0, title: 'Duplicar a seleção (Ctrl+D)' })}
             {tool('Copiar', '⎘', copySel, { disabled: selectedIds.length === 0, title: 'Copiar a seleção (Ctrl+C)' })}
             {tool('Colar', '📋', () => paste(), { disabled: !clip, title: 'Colar (Ctrl+V)' })}
+            {tool(selectedIds.length ? 'Agrupar' : 'Submodelo', '▦', groupSel, { title: selectedIds.length ? 'Agrupar os blocos selecionados num submodelo' : 'Criar um submodelo vazio (para agrupar blocos, selecione-os primeiro)' })}
+            {selectedSub && tool('Desagrupar', '⊞', () => ungroup(selectedSub.id), { title: 'Desfazer o submodelo: os blocos passam para este nível' })}
             {tool('Apagar', '🗑', deleteSel, { disabled: !hasSelection, title: 'Apagar blocos e ligações selecionados (Delete)' })}
             {tool('Alinhar', '⇶', arrange, { disabled: model.blocks.length === 0, title: selectedIds.length > 1 ? 'Alinhar automaticamente os blocos selecionados' : 'Alinhar automaticamente todo o fluxograma' })}
             {tool('Grelha', '#', () => setSnap((s) => !s), { active: snap, title: 'Grelha magnética' })}
+            {level && (
+              <div className="level-bar">
+                <button className="level-up" onClick={() => openSubmodel(levelSub?.parent ?? null)} title="Voltar ao nível de cima">‹ Voltar</button>
+                <span className="crumbs">
+                  <button onClick={() => openSubmodel(null)}>Modelo</button>
+                  {submodelPath(model, level).map((s) => (
+                    <span key={s.id}>
+                      <span className="crumb-sep">›</span>
+                      <button className={s.id === level ? 'here' : ''} onClick={() => (s.id === level ? undefined : openSubmodel(s.id))}>▦ {s.name}</button>
+                    </span>
+                  ))}
+                </span>
+              </div>
+            )}
           </div>
           {palette.ghost && (
             <div className={`drag-ghost ${palette.ghost.overCanvas ? 'ok' : ''}`} style={{ left: palette.ghost.x, top: palette.ghost.y, borderColor: BLOCK_CATALOG[palette.ghost.type].color }}>
@@ -565,18 +715,32 @@ function EditorInner() {
         </main>
         <ModelContext.Provider value={model}>
         <aside className={`side ${phone ? 'sheet' : ''} ${phone && !sheetOpen ? 'hidden' : ''}`}>
-          {selectedBlock && (
+          {(selectedBlock || selectedSub) && (
             <div className="side-tabs">
               <button className={sideTab === 'block' ? 'active' : ''} onClick={() => setSideTab('block')}>Bloco</button>
               <button className={sideTab === 'model' ? 'active' : ''} onClick={() => setSideTab('model')}>Modelo</button>
             </div>
           )}
-          {showBlockTab ? (
+          {selectedSub && sideTab === 'block' ? (
+            <SubmodelPanel
+              key={selectedSub.id}
+              sub={selectedSub}
+              model={model}
+              issues={(issuesByNode.get(selectedSub.id) ?? []).map((i) => i.message)}
+              onChange={updateSub}
+              onOpen={() => { openSubmodel(selectedSub.id); if (phone) setSheetOpen(false); }}
+              onUngroup={() => ungroup(selectedSub.id)}
+              onDelete={() => removeBlocks(new Set([selectedSub.id]))}
+              onAddPort={(k) => update((m) => addPort(m, selectedSub.id, k))}
+              onRemovePort={(k) => update((m) => removeLastPort(m, selectedSub.id, k))}
+              onSelectBlock={(id) => { focusBlock(id); }}
+            />
+          ) : showBlockTab ? (
             <PropertiesPanel
               key={selectedBlock.id}
               block={selectedBlock}
               model={model}
-              issues={(issuesByBlock.get(selectedBlock.id) ?? []).map((i) => i.message)}
+              issues={(issuesByNode.get(selectedBlock.id) ?? []).map((i) => i.message)}
               onChange={updateBlock}
               onDelete={() => removeBlocks(new Set([selectedBlock.id]))}
               onRemovePort={(port) => update((m) => ({ ...m, connections: m.connections.filter((c) => !(c.from === selectedBlock.id && c.fromPort === port) && !(c.to === selectedBlock.id && c.toPort === port)) }))}
@@ -593,7 +757,7 @@ function EditorInner() {
           <div className="issues-title">Problemas no modelo ({issues.length}) <button className="icon-btn" onClick={() => setIssuesOpen(false)} title="Esconder">✕</button></div>
           <ul>
             {issues.map((i, k) => (
-              <li key={k} className={i.ref && model.blocks.some((b) => b.id === i.ref) ? 'clickable' : ''} onClick={() => { if (i.ref && model.blocks.some((b) => b.id === i.ref)) focusBlock(i.ref); if (phone) setIssuesOpen(false); }}>
+              <li key={k} className={i.ref && (model.blocks.some((b) => b.id === i.ref) || findSubmodel(model, i.ref)) ? 'clickable' : ''} onClick={() => { if (i.ref && (model.blocks.some((b) => b.id === i.ref) || findSubmodel(model, i.ref))) focusBlock(i.ref); if (phone) setIssuesOpen(false); }}>
                 {i.message}
               </li>
             ))}

@@ -237,7 +237,21 @@ const colorOf = (types: string[], type: string) => TYPE_COLORS[Math.max(0, types
 // Camada sobre o fluxograma
 // ---------------------------------------------------------------------------
 
-export function FlowOverlay({ player, model, selected, onSelect }: { player: FlowPlayer; model: Model; selected: number | null; onSelect: (id: number) => void }) {
+export function FlowOverlay({
+  player,
+  model,
+  nodeOf = (id) => id,
+  selected,
+  onSelect,
+}: {
+  player: FlowPlayer;
+  /** Modelo sem submodelos (achatado). */
+  model: Model;
+  /** Nó visível que mostra o bloco (o próprio ou o submodelo onde está); null se não está à vista. */
+  nodeOf?: (blockId: string) => string | null;
+  selected: number | null;
+  onSelect: (id: number) => void;
+}) {
   const nodes = useNodes();
   const { zoom } = useViewport();
   /** Com pouco zoom as entidades crescem um pouco para continuarem visíveis. */
@@ -254,11 +268,19 @@ export function FlowOverlay({ player, model, selected, onSelect }: { player: Flo
   const dots = list
     .filter((e) => (e.status !== 'gone' && e.status !== 'batched') || e.changedAt === player.cursor - 1)
     .map((e) => {
-      const g = geom.get(e.blockId);
-      if (!g) return null;
+      const node = nodeOf(e.blockId);
+      const g = node ? geom.get(node) : undefined;
+      if (!g || !node) return null;
       let x = g.x + g.w / 2;
       let y = g.y + g.h / 2;
-      if (e.status === 'queue') {
+      if (node !== e.blockId && (e.status === 'queue' || e.status === 'delay')) {
+        // Dentro de um submodelo fechado: as entidades ficam em fila no fundo da caixa.
+        const i = delayIdx.get(node) ?? 0;
+        delayIdx.set(node, i + 1);
+        if (i >= Math.floor((g.w - 8) / (16 * k))) return null;
+        x = g.x + 4 + 8 * k + i * 16 * k;
+        y = g.y + g.h - 9 * k;
+      } else if (e.status === 'queue') {
         // Só se desenham as que cabem por cima do bloco; o contador mostra o total.
         const i = (queues.get(e.blockId) ?? []).indexOf(e.id);
         if (i >= fitOver(g.w)) return null;
@@ -297,8 +319,8 @@ export function FlowOverlay({ player, model, selected, onSelect }: { player: Flo
             </div>
           );
         }
-        const i = inIdx.get(e.blockId) ?? 0;
-        inIdx.set(e.blockId, i + 1);
+        const i = inIdx.get(node) ?? 0;
+        inIdx.set(node, i + 1);
         x += i * 6;
         y += i * 6;
       }
@@ -321,8 +343,22 @@ export function FlowOverlay({ player, model, selected, onSelect }: { player: Flo
   // Contadores: tamanho da fila (por cima, à direita) e recurso ocupado / capacidade ou entidades em curso (por baixo, à direita).
   const inDelay = new Map<string, number>();
   for (const e of list) if (e.status === 'delay') inDelay.set(e.blockId, (inDelay.get(e.blockId) ?? 0) + 1);
+  const inSub = new Map<string, number>();
+  for (const e of list) {
+    if (e.status === 'gone' || e.status === 'batched') continue;
+    const node = nodeOf(e.blockId);
+    if (node && node !== e.blockId) inSub.set(node, (inSub.get(node) ?? 0) + 1);
+  }
+  const subBadges = [...inSub].map(([node, n]) => {
+    const bg = geom.get(node);
+    return bg ? (
+      <div key={`s-${node}`} className="flow-badge res busy" style={{ transform: `translate(${bg.x + bg.w}px, ${bg.y + bg.h + 3 * k}px) translate(-100%, 0) scale(${k})`, ['--pct' as string]: '0%' }} title={`${n} entidade(s) dentro do submodelo`}>
+        lá dentro {n}
+      </div>
+    ) : null;
+  });
   const badges = model.blocks.flatMap((b) => {
-    const bg = geom.get(b.id);
+    const bg = nodeOf(b.id) === b.id ? geom.get(b.id) : undefined;
     if (!bg) return [];
     const out = [];
     const qn = blockQueueNames(b).join(', ');
@@ -359,10 +395,12 @@ export function FlowOverlay({ player, model, selected, onSelect }: { player: Flo
     return out;
   });
 
-  const g = current ? geom.get(current.kind === 'move' ? current.to! : current.blockId) : undefined;
+  const activeNode = current ? nodeOf(current.kind === 'move' ? current.to! : current.blockId) : null;
+  const g = activeNode ? geom.get(activeNode) : undefined;
   return (
     <ViewportPortal>
       {badges}
+      {subBadges}
       {g && <div className="flow-active" style={{ transform: `translate(${g.x - 6}px, ${g.y - 6}px)`, width: g.w + 12, height: g.h + 12 }} />}
       {dots}
     </ViewportPortal>

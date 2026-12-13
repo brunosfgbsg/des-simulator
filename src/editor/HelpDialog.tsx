@@ -58,6 +58,7 @@ export function HelpDialog({ onClose, onOpenExample }: { onClose: () => void; on
                 <li><b>Validar:</b> o botão de estado no canto mostra os problemas do modelo; os blocos com problemas ficam marcados.</li>
                 <li><b>Verificar fluxo</b> mostra algumas entidades a percorrer o modelo, passo a passo, com a explicação de cada decisão.</li>
                 <li><b>Experiências</b>: escolha parâmetros (capacidades, durações, variáveis…), crie cenários com outros valores e simule-os todos com as mesmas sementes. Veja os resultados lado a lado, os gráficos por cenário e a comparação com a Base (t emparelhado, com correção de Bonferroni). “+ Indicador” junta qualquer valor do relatório ou uma expressão calculada no fim de cada replicação.</li>
+                <li><b>Submodelos:</b> num modelo grande, selecione vários blocos (botão <b>Selecionar</b>) e toque em <b>▦ Agrupar</b>. Ficam numa só caixa, com entradas à esquerda e saídas à direita. Toque em <b>Abrir</b> (ou duas vezes na caixa) para ver e editar o conteúdo; a barra no topo mostra onde está e o botão <b>‹ Voltar</b> regressa ao nível de cima. Sem nada selecionado, o mesmo botão cria um submodelo vazio.</li>
                 <li><b>Simular</b> corre as replicações e mostra os resultados em tabelas e gráficos.</li>
               </ol>
               <p className="panel-desc">Os modelos ficam guardados neste dispositivo (menu Modelos) e a app funciona sem internet.</p>
@@ -73,6 +74,20 @@ export function HelpDialog({ onClose, onOpenExample }: { onClose: () => void; on
               </section>
             );
           })}
+
+          {tab === 'blocos' && (
+            <section className="help-item">
+              <h3><span className="help-icon" style={{ background: '#475569' }}>▦</span>Submodelo</h3>
+              <p>Agrupa blocos numa só caixa, para os modelos grandes ficarem legíveis no iPhone e no iPad. Pode haver submodelos dentro de submodelos.</p>
+              <ul>
+                <li><b>Criar:</b> selecione os blocos e toque em <b>▦ Agrupar</b>. As ligações que entravam no grupo passam a usar as <b>entradas</b> do submodelo (uma por cada bloco de destino lá dentro) e as que saíam passam a usar as <b>saídas</b>. Sem seleção, o botão cria um submodelo vazio, com uma entrada e uma saída.</li>
+                <li><b>Abrir:</b> toque em <b>Abrir</b> na caixa (ou duas vezes nela). Lá dentro, as entradas e saídas aparecem como pontos que se ligam aos blocos como qualquer outro. A barra no topo mostra o caminho; <b>‹ Voltar</b> sobe um nível.</li>
+                <li><b>Editar:</b> no painel do submodelo muda-se o nome, os nomes das entradas e saídas, e acrescentam-se ou retiram-se portas.</li>
+                <li><b>Desagrupar</b> devolve os blocos ao nível de cima, com as mesmas ligações. <b>Apagar</b> apaga o submodelo e tudo o que está dentro.</li>
+              </ul>
+              <p>O submodelo é só organização: a simulação, as filas (<code>Fila_</code> + nome do bloco), os recursos, as expressões, os parâmetros das Experiências e o Verificar fluxo funcionam como se os blocos estivessem no modelo principal. Os nomes dos blocos continuam a ter de ser únicos em todo o modelo. No Verificar fluxo, as entidades dentro de um submodelo fechado aparecem no fundo da caixa, com o contador «lá dentro».</p>
+            </section>
+          )}
 
           {tab === 'funcoes' && (
             <>

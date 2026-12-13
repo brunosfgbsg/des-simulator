@@ -217,7 +217,7 @@ export function addEmptySubmodel(m: Model, level: Level, position: Position): { 
     position,
     ...(level ? { parent: level } : {}),
     inputs: [{ label: 'Entrada 1', position: { x: 0, y: 100 } }],
-    outputs: [{ label: 'Saída 1', position: { x: 600, y: 100 } }],
+    outputs: [{ label: 'Saída 1', position: { x: 420, y: 100 } }],
   };
   return { model: { ...m, submodels: [...submodelsOf(m), sub] }, id };
 }
@@ -279,7 +279,9 @@ export function groupIntoSubmodel(m: Model, level: Level, ids: Set<string>): { m
   const minY = Math.min(...pos.map((p) => p.y));
   const avgY = pos.reduce((a, p) => a + p.y, 0) / pos.length;
   const posOf = (node: string) => itemPosition(m, node);
-  const portY = (node: string, k: number) => posOf(node)?.y ?? minY + k * 80;
+  /** Os pontos são mais baixos que os blocos: centra-os na altura do bloco ligado. */
+  const PORT_DY = 10;
+  const portY = (node: string, k: number) => (posOf(node)?.y ?? minY + k * 80) + PORT_DY;
   const sub: Submodel = {
     id,
     name: uniqueSubName(m),
@@ -292,7 +294,7 @@ export function groupIntoSubmodel(m: Model, level: Level, ids: Set<string>): { m
   sub.outputs.forEach((o, k) => {
     const feeder = connections.find((c) => c.to === id && c.toPort === `out${k + 1}`);
     const y = feeder ? posOf(feeder.from)?.y : undefined;
-    if (y !== undefined) o.position = { ...o.position, y };
+    if (y !== undefined) o.position = { ...o.position, y: y + PORT_DY };
   });
 
   return {
