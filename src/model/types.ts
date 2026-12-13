@@ -103,6 +103,8 @@ interface BlockBase {
   id: string;
   name: string;
   position: Position;
+  /** Submodelo onde o bloco está (vazio = modelo principal). Só afeta o editor. */
+  parent?: string;
 }
 
 /** Criar entidades (chegadas ao sistema). Não tem entrada. */
@@ -374,6 +376,38 @@ export interface TimeStatistic {
   expression: string;
 }
 
+/** Ponto de entrada ou de saída de um submodelo (desenhado lá dentro). */
+export interface SubmodelPort {
+  label: string;
+  /** Posição do ponto dentro do submodelo. */
+  position: Position;
+}
+
+/**
+ * Submodelo: agrupa blocos numa só caixa, para os modelos grandes ficarem
+ * legíveis. É só organização visual: o motor "achata" o modelo antes de
+ * simular (ver src/model/submodels.ts), por isso filas, recursos, expressões e
+ * estatísticas não mudam.
+ *
+ * As portas são referidas nas ligações pelo id do submodelo e pelo nome da
+ * porta: entradas "in1", "in2", … e saídas "out1", "out2", …
+ * - por fora: A → (submodelo, "in1") e (submodelo, "out1") → D
+ * - por dentro: (submodelo, "in1") → B e C → (submodelo, "out1")
+ * Como os nomes de entrada e saída são diferentes, a ligação que continua uma
+ * porta é sempre a que sai de (submodelo, porta).
+ */
+export interface Submodel {
+  id: string;
+  name: string;
+  description?: string;
+  /** Posição da caixa no nível de cima. */
+  position: Position;
+  /** Submodelo onde este está (vazio = modelo principal). */
+  parent?: string;
+  inputs: SubmodelPort[];
+  outputs: SubmodelPort[];
+}
+
 export interface Model {
   formatVersion: typeof MODEL_FORMAT_VERSION;
   name: string;
@@ -386,6 +420,8 @@ export interface Model {
   timeStatistics?: TimeStatistic[];
   blocks: Block[];
   connections: Connection[];
+  /** Submodelos (opcional): grupos de blocos, que podem estar uns dentro dos outros. */
+  submodels?: Submodel[];
   /** Experiências: cenários que alteram parâmetros do modelo (opcional). */
   experiment?: Experiment;
 }

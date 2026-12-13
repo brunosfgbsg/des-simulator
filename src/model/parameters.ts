@@ -1,3 +1,4 @@
+import { submodelPath } from './submodels';
 import type { Block, Distribution, Experiment, Model, ParameterValue, Scenario } from './types';
 
 /**
@@ -38,30 +39,32 @@ export function listParameters(model: Model): ParameterDef[] {
     });
   }
   const blockOf = (m: Model, id: string) => m.blocks.find((x) => x.id === id);
+  // Blocos dentro de submodelos aparecem com o caminho, ex.: "Linha A › Montar".
+  const elName = (b: { name: string; parent?: string }) => [...submodelPath(model, b.parent ?? null).map((s) => s.name), b.name].join(' › ');
   for (const b of model.blocks) {
     const id = b.id;
     if (b.type === 'create') {
       out.push({
-        key: `block:${id}:interarrival`, group: 'Chegadas', element: b.name, label: 'Tempo entre chegadas', kind: 'distribution',
+        key: `block:${id}:interarrival`, group: 'Chegadas', element: elName(b), label: 'Tempo entre chegadas', kind: 'distribution',
         get: (m) => (blockOf(m, id) as typeof b).interarrival,
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), interarrival: keepStream((x as typeof b).interarrival, v as Distribution) })),
       });
       out.push({
-        key: `block:${id}:batchSize`, group: 'Chegadas', element: b.name, label: 'Entidades por chegada', kind: 'int',
+        key: `block:${id}:batchSize`, group: 'Chegadas', element: elName(b), label: 'Entidades por chegada', kind: 'int',
         get: (m) => (blockOf(m, id) as typeof b).batchSize ?? 1,
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), batchSize: Number(v) })),
       });
     }
     if (b.type === 'process' || b.type === 'delay') {
       out.push({
-        key: `block:${id}:duration`, group: 'Processos', element: b.name, label: 'Duração', kind: 'distribution',
+        key: `block:${id}:duration`, group: 'Processos', element: elName(b), label: 'Duração', kind: 'distribution',
         get: (m) => (blockOf(m, id) as typeof b).duration,
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), duration: keepStream((x as typeof b).duration, v as Distribution) })),
       });
     }
     if ((b.type === 'process' && (b.action === 'seizeDelayRelease' || b.action === 'seizeDelay')) || b.type === 'seize') {
       out.push({
-        key: `block:${id}:quantity`, group: 'Processos', element: b.name, label: 'Quantidade do recurso', kind: 'int',
+        key: `block:${id}:quantity`, group: 'Processos', element: elName(b), label: 'Quantidade do recurso', kind: 'int',
         get: (m) => (blockOf(m, id) as typeof b).quantity,
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), quantity: Number(v) })),
       });
@@ -69,7 +72,7 @@ export function listParameters(model: Model): ParameterDef[] {
     if (b.type === 'decide' && b.mode === 'chance') {
       for (const br of b.branches) {
         out.push({
-          key: `block:${id}:prob:${br.port}`, group: 'Decisões', element: b.name, label: `Probabilidade "${br.label}"`, kind: 'prob',
+          key: `block:${id}:prob:${br.port}`, group: 'Decisões', element: elName(b), label: `Probabilidade "${br.label}"`, kind: 'prob',
           get: (m) => (blockOf(m, id) as typeof b).branches.find((x) => x.port === br.port)?.probability ?? 0,
           set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), branches: (x as typeof b).branches.map((y) => (y.port === br.port ? { ...y, probability: Number(v) } : y)) })),
         });
@@ -77,13 +80,13 @@ export function listParameters(model: Model): ParameterDef[] {
     }
     if (b.type === 'batch') {
       out.push({
-        key: `block:${id}:size`, group: 'Lotes', element: b.name, label: 'Tamanho do lote', kind: 'expression',
+        key: `block:${id}:size`, group: 'Lotes', element: elName(b), label: 'Tamanho do lote', kind: 'expression',
         get: (m) => (blockOf(m, id) as typeof b).size,
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), size: String(v) })),
       });
       if (b.early && b.maxWait?.trim()) {
         out.push({
-          key: `block:${id}:maxWait`, group: 'Lotes', element: b.name, label: 'Tempo máximo de espera', kind: 'expression',
+          key: `block:${id}:maxWait`, group: 'Lotes', element: elName(b), label: 'Tempo máximo de espera', kind: 'expression',
           get: (m) => (blockOf(m, id) as typeof b).maxWait ?? '',
           set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), maxWait: String(v) })),
         });
@@ -91,14 +94,14 @@ export function listParameters(model: Model): ParameterDef[] {
     }
     if (b.type === 'separate' && b.mode === 'duplicate') {
       out.push({
-        key: `block:${id}:copies`, group: 'Lotes', element: b.name, label: 'Número de cópias', kind: 'expression',
+        key: `block:${id}:copies`, group: 'Lotes', element: elName(b), label: 'Número de cópias', kind: 'expression',
         get: (m) => (blockOf(m, id) as typeof b).copies ?? '1',
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), copies: String(v) })),
       });
     }
     if (b.type === 'hold' && b.mode !== 'signal') {
       out.push({
-        key: `block:${id}:releaseCount`, group: 'Reter', element: b.name, label: 'Entidades a libertar', kind: 'expression',
+        key: `block:${id}:releaseCount`, group: 'Reter', element: elName(b), label: 'Entidades a libertar', kind: 'expression',
         get: (m) => (blockOf(m, id) as typeof b).releaseCount ?? '1',
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), releaseCount: String(v) })),
       });

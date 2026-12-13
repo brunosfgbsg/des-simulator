@@ -159,5 +159,16 @@ html[data-theme='dark'] .verdict.good { color: #4ade80; }
 html[data-theme='dark'] .verdict.bad { color: #f87171; }
 html[data-theme='dark'] .verdict.neutral { color: #9ca3af; }
 html[data-theme='dark'] .verdict.diff { color: #c4b5fd; }
+
+/* Submodelos */
+html[data-theme='dark'] .block-node.t-submodel { background: #1e293b; }
+html[data-theme='dark'] .sub-stack { background: #0f172a; border-color: #475569; }
+html[data-theme='dark'] .port-node { background: #1e293b; color: #e2e8f0; border-color: #64748b; }
+html[data-theme='dark'] .port-node-icon { color: #94a3b8; }
+html[data-theme='dark'] .port-label.sub-port { color: #e2e8f0; background: rgba(15,23,42,0.9); }
+html[data-theme='dark'] .level-bar .crumbs { background: rgba(31,41,55,0.95); border-color: #374151; }
+html[data-theme='dark'] .canvas-tools .level-bar .crumbs button { color: #93c5fd; }
+html[data-theme='dark'] .canvas-tools .level-bar .crumbs button.here { color: #f3f4f6; }
+html[data-theme='dark'] .canvas.in-sub { background: repeating-linear-gradient(135deg, transparent 0 14px, rgba(148,163,184,0.05) 14px 28px); }
 html[data-theme='dark'] .toolbar .exp-btn { background: #7c3aed; color: #fff; border-color: #8b5cf6; }
 html[data-theme='dark'] .toolbar .exp-btn.active { background: #5b21b6; }
