@@ -47,6 +47,8 @@ export interface ReplicationResult {
   records: Record<string, TallyResult & { kind: string; count: number }>;
   timeStatistics: Record<string, TimeResult>;
   variables: Record<string, number>;
+  /** Valor das expressões de RunOptions.finalExpressions no fim da replicação. */
+  custom?: Record<string, number>;
   /** Médias no tempo por intervalo (inclui o warm-up), se pedidas em RunOptions.seriesBins. */
   series?: { binWidth: number; queues: Record<string, number[]>; resources: Record<string, number[]>; system: number[] };
 }
@@ -241,6 +243,8 @@ export interface RunOptions {
   maxEntities?: number;
   /** Número de intervalos iguais em [0, duração] para as séries no tempo (gráficos). */
   seriesBins?: number;
+  /** Expressões calculadas no fim da replicação (indicadores das experiências). */
+  finalExpressions?: { name: string; expression: string }[];
 }
 
 // ---------------------------------------------------------------------------
@@ -1056,6 +1060,7 @@ export function runReplication(model: Model, replication: number, opts: RunOptio
     records: Object.fromEntries([...records].map(([k, r]) => [k, { ...tally(r.tally), kind: r.kind, count: r.count }])),
     timeStatistics: Object.fromEntries(timeStats.map((t) => [t.name, tw(t.stat)])),
     variables: Object.fromEntries(vars),
+    ...(opts.finalExpressions ? { custom: Object.fromEntries(opts.finalExpressions.map((f) => [f.name, evaluate(f.expression, null)])) } : {}),
     ...(series ? { series } : {}),
   };
 }

@@ -386,6 +386,48 @@ export interface Model {
   timeStatistics?: TimeStatistic[];
   blocks: Block[];
   connections: Connection[];
+  /** Experiências: cenários que alteram parâmetros do modelo (opcional). */
+  experiment?: Experiment;
+}
+
+// ---------------------------------------------------------------------------
+// Experiências (cenários)
+// ---------------------------------------------------------------------------
+
+/** Valor de um parâmetro num cenário: número, distribuição ou expressão. */
+export type ParameterValue = number | string | Distribution;
+
+export interface Scenario {
+  id: string;
+  name: string;
+  /** Valores dos parâmetros escolhidos; os que faltam ficam com o valor do modelo. */
+  values: Record<string, ParameterValue>;
+}
+
+/**
+ * Indicador de desempenho usado nos gráficos e na comparação de cenários:
+ * uma linha do relatório (`rowKey`) ou uma expressão calculada no fim de cada
+ * replicação (ex.: "TMF(Fila_Processo_1) * 60").
+ */
+export interface Indicator {
+  id: string;
+  name: string;
+  kind: 'report' | 'expression';
+  rowKey?: string;
+  expression?: string;
+  /** Sentido do "melhor" na comparação. */
+  better: 'lower' | 'higher' | 'none';
+}
+
+export interface Experiment {
+  /** Parâmetros escolhidos para variar (ver src/model/parameters.ts). */
+  parameters: string[];
+  /** O primeiro é a Base (valores do modelo). */
+  scenarios: Scenario[];
+  /** Indicadores dos gráficos e da comparação. Se omitido, usa os principais do relatório. */
+  indicators?: Indicator[];
+  /** Cenário de referência da comparação (por omissão, a Base). */
+  referenceId?: string;
 }
 
 /** Porta de saída por omissão. */

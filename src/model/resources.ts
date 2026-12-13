@@ -1,4 +1,4 @@
-import type { Model } from './types';
+import type { Experiment, Model } from './types';
 import { mapExprs } from './queues';
 
 /** Funções de expressão cujo argumento é um recurso. */
@@ -30,6 +30,19 @@ export function renameResourceInExpr(expr: string, from: string, to: string): st
  * expressões que usavam o identificador antigo. Devolve o mesmo objeto se
  * nada mudou.
  */
+/** Atualiza as chaves "resource:<id>:capacity" da experiência (todas de uma vez). */
+function renameResourcesInExperiment(exp: Experiment, map: Map<string, string>): Experiment {
+  const fix = (k: string) => {
+    const m = /^resource:(.*):capacity$/.exec(k);
+    return m && map.has(m[1]) ? `resource:${map.get(m[1])}:capacity` : k;
+  };
+  return {
+    ...exp,
+    parameters: exp.parameters.map(fix),
+    scenarios: exp.scenarios.map((s) => ({ ...s, values: Object.fromEntries(Object.entries(s.values).map(([k, v]) => [fix(k), v])) })),
+  };
+}
+
 export function syncResourceIds(m: Model): Model {
   const taken = new Set<string>();
   const renames: [string, string][] = [];
@@ -47,6 +60,7 @@ export function syncResourceIds(m: Model): Model {
     ...m,
     resources,
     blocks: m.blocks.map((b) => ('resourceId' in b && b.resourceId && map.has(b.resourceId) ? { ...b, resourceId: map.get(b.resourceId)! } : b)),
+    ...(m.experiment ? { experiment: renameResourcesInExperiment(m.experiment, map) } : {}),
   };
   // Passo intermédio evita colisões quando dois recursos trocam de identificador.
   const tmp = renames.map((_, i) => `__rec_tmp_${i}__`);

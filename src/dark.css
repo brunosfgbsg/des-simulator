@@ -141,3 +141,21 @@ html[data-theme='dark'] .help-body code { background: #374151; }
 html[data-theme='dark'] .help-item + .help-item, html[data-theme='dark'] .help-fns > div { border-color: #374151; }
 html[data-theme='dark'] .help-fns dd { color: #9ca3af; }
 html[data-theme='dark'] .cloud-msg { background: #064e3b; border-color: #065f46; color: #d1fae5; }
+
+/* Experiências */
+html[data-theme='dark'] .results-table .sticky { background: #111827; }
+html[data-theme='dark'] .exp-table tr.base td { background: #1f2937; }
+html[data-theme='dark'] .exp-param { border-color: #1f2937; }
+html[data-theme='dark'] .exp-param-value, html[data-theme='dark'] .base-cell, html[data-theme='dark'] .exp-col-el, html[data-theme='dark'] .exp-hw { color: #9ca3af; }
+html[data-theme='dark'] .exp-metric, html[data-theme='dark'] .bar-name { color: #d1d5db; }
+html[data-theme='dark'] .exp-table input, html[data-theme='dark'] .dist-cell { background: #1f2937; color: #e5e7eb; border-color: #374151; }
+html[data-theme='dark'] .exp-chart { background: #111827; border-color: #374151; }
+html[data-theme='dark'] .bar { background: #60a5fa; }
+html[data-theme='dark'] .bar.ref { background: #1e40af; }
+html[data-theme='dark'] .whisker, html[data-theme='dark'] .whisker::before, html[data-theme='dark'] .whisker::after { border-color: #f9fafb; }
+html[data-theme='dark'] .bar-value { color: #f3f4f6; }
+html[data-theme='dark'] .bar-row.sel { background: #1e293b; }
+html[data-theme='dark'] .verdict.good { color: #4ade80; }
+html[data-theme='dark'] .verdict.bad { color: #f87171; }
+html[data-theme='dark'] .verdict.neutral { color: #9ca3af; }
+html[data-theme='dark'] .verdict.diff { color: #c4b5fd; }
