@@ -624,3 +624,29 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 .best-tie { color: #92400e; }
 .best-win strong, .best-tie strong { color: inherit; }
 .compare-table tr.best td { background: #f0fdf4; }
+
+/* Experiências: suporte à decisão */
+.link-btn { background: none; border: none; padding: 0; color: #2563eb; text-decoration: underline; font-size: inherit; cursor: pointer; }
+.decision-method { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 4px 10px; }
+.decision-method p { margin: 6px 0; }
+.decision-group { margin-bottom: 6px; }
+.decision-group-title { font-size: 12px; font-weight: 600; color: #6b7280; margin: 8px 0 2px; }
+.decision-crit { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 5px 2px; border-bottom: 1px solid #f3f4f6; }
+.decision-crit.on { background: #eff6ff; }
+.decision-crit-name { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; font-size: 14px; min-width: 0; }
+.decision-crit-name input { width: 20px; height: 20px; flex: none; }
+.decision-crit-opts { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.decision-weight { display: flex; align-items: center; gap: 3px; }
+.decision-weight input { width: 70px; font-size: 15px; padding: 5px 6px; border: 1px solid #d1d5db; border-radius: 4px; text-align: right; }
+.decision-crit-opts select { font-size: 13px; padding: 5px 4px; }
+.decision-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0; padding: 8px 10px; border-radius: 6px; font-size: 14px; }
+.decision-sum.ok { background: #f0fdf4; color: #166534; }
+.decision-sum.bad { background: #fffbeb; color: #92400e; }
+.decision-sum-actions { display: flex; gap: 6px; margin-left: auto; }
+.decision-sum-actions .small-btn { margin-top: 0; }
+.decision-winner { font-size: 14px; margin: 6px 0 10px; }
+.decision-table tr.best td { background: #f0fdf4; }
+.score-cell { display: flex; align-items: center; gap: 6px; }
+.score-track { flex: 1; height: 10px; background: #e5e7eb; border-radius: 5px; overflow: hidden; }
+.score-bar { display: block; height: 100%; background: #2563eb; border-radius: 5px; }
+@media (max-width: 700px) { .exp-tabs button { font-size: 11px; padding: 8px 1px; } }
