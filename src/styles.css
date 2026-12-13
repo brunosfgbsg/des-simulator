@@ -666,3 +666,6 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
   .exp-tabs .short { display: inline; }
   .exp-tabs button { font-size: 13px; padding: 8px 2px; }
 }
+.ahp-scale { margin: 6px 0 4px; }
+.ahp-scale button { min-height: 38px; font-size: 15px; font-weight: 600; }
+.ahp-scale button:nth-child(3) { font-weight: 400; }

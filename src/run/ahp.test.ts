@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ahp, alternativesMatrix, pairKey, priorities } from './ahp';
+import { ahp, alternativesMatrix, judgment, pairKey, priorities, snapSaaty } from './ahp';
 import type { ExperimentResults, ScenarioResult } from './experiment';
 
 describe('AHP', () => {
@@ -47,5 +47,11 @@ describe('AHP', () => {
     r = ahp(res, crit, { [pairKey('w', 'o')]: 1 / 9 })!;
     expect(r.ranking[0].scenarioId).toBe('C');
     expect(r.ranking.reduce((a, x) => a + x.priority, 0)).toBeCloseTo(1);
+  });
+
+  it('escala só com 1, 5 e 9', () => {
+    expect([2, 3, 4, 6, 7, 8].map(snapSaaty)).toEqual([1, 5, 5, 5, 9, 9]);
+    expect(snapSaaty(1 / 3)).toBeCloseTo(1 / 5);
+    expect(judgment({ [pairKey('a', 'b')]: 7 }, 'b', 'a')).toBeCloseTo(1 / 9);
   });
 });

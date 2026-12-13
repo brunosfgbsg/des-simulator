@@ -6,7 +6,7 @@ import { rowOf, type ExperimentResults } from './experiment';
  * Método AHP (Analytic Hierarchy Process, Saaty).
  *
  * 1. Pesos dos critérios: o utilizador compara os indicadores dois a dois na
- *    escala de 1 a 9; os pesos são o vetor próprio principal da matriz, com a
+ *    escala 1 (igual), 5 (fortemente) e 9 (extremamente mais importante); os pesos são o vetor próprio principal da matriz, com a
  *    razão de consistência RC = IC / IA (aceitável se < 0,10).
  * 2. Prioridades dos cenários em cada critério: calculadas a partir dos
  *    resultados simulados. A nota 0–1 de cada cenário (1 = melhor) é
@@ -21,12 +21,21 @@ const RI = [0, 0, 0, 0.58, 0.9, 1.12, 1.24, 1.32, 1.41, 1.45, 1.49, 1.51, 1.48, 
 
 export const pairKey = (a: string, b: string) => `${a}||${b}`;
 
-/** Valor a_ij da comparação guardada (procura também o par inverso). */
+/** Escala usada nas comparações dos indicadores (pedido do Bruno: só 1, 5 e 9). */
+export const SAATY_VALUES = [9, 5, 1, 1 / 5, 1 / 9];
+
+/** Arredonda para o valor mais próximo da escala (em escala logarítmica). */
+export function snapSaaty(a: number): number {
+  if (!(a > 0)) return 1;
+  return SAATY_VALUES.reduce((best, v) => (Math.abs(Math.log(v / a)) < Math.abs(Math.log(best / a)) ? v : best));
+}
+
+/** Valor a_ij da comparação guardada (procura também o par inverso), na escala 1, 5, 9. */
 export function judgment(stored: Record<string, number> | undefined, a: string, b: string): number {
   const v = stored?.[pairKey(a, b)];
-  if (v !== undefined && v > 0) return v;
+  if (v !== undefined && v > 0) return snapSaaty(v);
   const w = stored?.[pairKey(b, a)];
-  if (w !== undefined && w > 0) return 1 / w;
+  if (w !== undefined && w > 0) return snapSaaty(1 / w);
   return 1;
 }
 
