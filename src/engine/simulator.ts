@@ -17,6 +17,7 @@ import { describeDistribution } from '../editor/blockCatalog';
 import { blockQueueName, blockQueueNames } from '../model/validate';
 import { Rng, sample, sampleExpo, sampleNormal, sampleTriangular, sampleUniform } from './rng';
 import { Tally, TimeWeighted } from './stats';
+import { flattenModel } from '../model/submodels';
 
 // ---------------------------------------------------------------------------
 // Resultados de uma replicação
@@ -251,7 +252,8 @@ export interface RunOptions {
 // Simulação de uma replicação
 // ---------------------------------------------------------------------------
 
-export function runReplication(model: Model, replication: number, opts: RunOptions = {}): ReplicationResult {
+export function runReplication(original: Model, replication: number, opts: RunOptions = {}): ReplicationResult {
+  const model = flattenModel(original);
   const { runLength, warmUp, seed } = model.settings;
   const maxEvents = opts.maxEvents ?? 50_000_000;
   const T = opts.trace;

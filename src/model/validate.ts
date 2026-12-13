@@ -11,6 +11,7 @@ import {
   processUsesResource,
 } from './types';
 import { ExprError, collectRefs, parseExpr } from './expr';
+import { flattenModel, validateSubmodels } from './submodels';
 
 export interface ValidationIssue {
   /** Bloco ou ligação em causa, para o editor poder destacá-lo. */
@@ -96,8 +97,10 @@ export function blockQueueNames(b: Block): string[] {
  * Verifica a consistência estrutural do modelo: referências, parâmetros e
  * ligações do fluxograma. Não avalia expressões (isso cabe ao motor).
  */
-export function validateModel(model: Model): ValidationIssue[] {
-  const issues: ValidationIssue[] = [];
+export function validateModel(original: Model): ValidationIssue[] {
+  // Os submodelos são só organização: valida-se o modelo achatado.
+  const model = flattenModel(original);
+  const issues: ValidationIssue[] = [...validateSubmodels(original)];
   const add = (message: string, ref?: string) => issues.push({ message, ref });
 
   if (model.formatVersion !== MODEL_FORMAT_VERSION) {

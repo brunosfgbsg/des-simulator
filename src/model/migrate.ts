@@ -2,6 +2,7 @@ import type { Model } from './types';
 import { renameLegacyFunctions } from './expr';
 import { mapExprs, syncQueueNames } from './queues';
 import { syncResourceIds } from './resources';
+import { cleanSubmodels } from './submodels';
 
 /** Atualiza modelos gravados com versões anteriores do editor. */
 export function migrateModel(m: Model): Model {
@@ -14,5 +15,5 @@ export function migrateModel(m: Model): Model {
     }),
   };
   // Funções de estado com nomes em português: NQ → NEF, NR → NRO, livres → NRL, MR → CR.
-  return syncResourceIds(syncQueueNames(mapExprs(withKinds, renameLegacyFunctions)));
+  return cleanSubmodels(syncResourceIds(syncQueueNames(mapExprs(withKinds, renameLegacyFunctions))));
 }
