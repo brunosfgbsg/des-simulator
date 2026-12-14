@@ -22,6 +22,7 @@ export function RoutineTabs({ routines, active, issues, onOpen, onAdd }: Props) 
           <button
             key={r.id}
             role="tab"
+            data-routine={r.id}
             aria-selected={r.id === active}
             className={`routine-tab ${r.type === 'evStart' ? 'start' : ''} ${r.id === active ? 'active' : ''}`}
             onClick={() => onOpen(r.id)}

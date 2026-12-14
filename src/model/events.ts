@@ -52,7 +52,7 @@ export function renameEventInExprs(m: Model, from: string, to: string): Model {
  * TRIA(0.5, 1, 1.5)), escrito com rotinas de acontecimentos.
  */
 /** Diferença de altura entre um bloco quadrado (início/fim de rotina) e um bloco normal, a dividir por 2. */
-export const SQUARE_OFFSET = 18;
+export const SQUARE_OFFSET = 5;
 
 export function defaultEventsModel(): Model {
   const svc = { type: 'triangular', min: 0.5, mode: 1, max: 1.5 } as const;

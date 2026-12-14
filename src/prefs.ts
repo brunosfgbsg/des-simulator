@@ -17,3 +17,24 @@ export function setFlowHighlight(on: boolean) {
 export function applyPrefs() {
   document.documentElement.dataset.flowHighlight = getFlowHighlight() ? 'on' : 'off';
 }
+
+const DBL_DELETE_KEY = 'des-simulator:double-tap-delete';
+const AUTO_CONNECT_KEY = 'des-simulator:auto-connect';
+
+/** Editor: dois toques seguidos num bloco ou numa ligação apagam-no (por omissão, não). */
+export function getDoubleTapDelete(): boolean {
+  return localStorage.getItem(DBL_DELETE_KEY) === 'on';
+}
+export function setDoubleTapDelete(on: boolean) {
+  localStorage.setItem(DBL_DELETE_KEY, on ? 'on' : 'off');
+  window.dispatchEvent(new Event('des-prefs'));
+}
+
+/** Editor: um bloco novo liga-se ao bloco mais próximo com uma saída livre (por omissão, não). */
+export function getAutoConnect(): boolean {
+  return localStorage.getItem(AUTO_CONNECT_KEY) === 'on';
+}
+export function setAutoConnect(on: boolean) {
+  localStorage.setItem(AUTO_CONNECT_KEY, on ? 'on' : 'off');
+  window.dispatchEvent(new Event('des-prefs'));
+}

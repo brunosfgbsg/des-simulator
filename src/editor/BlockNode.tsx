@@ -32,7 +32,7 @@ export function BlockNode({ id, data, selected }: NodeProps<BlockNodeType>) {
         </Handle>
       ))}
       <div className="block-head" style={{ background: info.color }}>
-        <span className="block-icon">{info.icon}</span> {info.label}
+        <span className="block-icon">{info.icon}</span> <span className="block-label">{info.label}</span>
         {bad && <span className="issue-badge" aria-label={`${issues.length} problema(s)`}>⚠ {issues.length}</span>}
       </div>
       <div className="block-body">

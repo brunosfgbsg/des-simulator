@@ -53,3 +53,42 @@ export function runEventsCheck(model: Model, maxSteps = 150): EventsCheckResult 
   }
   return { steps, error, truncated };
 }
+
+/** Tabela de acontecimentos (como num exercício feito à mão): uma linha por acontecimento executado. */
+export interface EventsTable {
+  head: string[];
+  rows: (string | number)[][];
+}
+
+export function eventsTable(result: EventsCheckResult, model: Model): EventsTable {
+  const name = (id: string) => model.blocks.find((b) => b.id === id)?.name ?? '?';
+  const files = (model.files ?? []).map((f) => f.name);
+  const vars = model.variables.map((v) => v.name);
+  const fmt = (v: number) => (Number.isInteger(v) ? String(v) : Number(v.toFixed(3)).toString());
+  const head = ['N.º', 'TNOW', 'Acontecimento', 'Entidade', ...files.map((f) => `NEF(${f})`), ...vars, 'Lista de acontecimentos futuros'];
+  const rows = result.steps.map((s, i) => {
+    const isStart = model.blocks.find((b) => b.id === s.routineId)?.type === 'evStart';
+    const fel = s.snap
+      ? s.snap.fel.map((x) => `${fmt(x.t)} ${name(x.eventId)} (${x.newType !== undefined ? 'nova' : x.entity ? `n.º ${x.entity}` : '—'})`).join(' · ')
+      : 'erro';
+    return [
+      i + 1,
+      s.t,
+      isStart ? 'Início' : name(s.routineId),
+      s.entity ? s.entity : '—',
+      ...files.map((f) => (s.snap ? s.snap.files[f]?.length ?? 0 : '')),
+      ...vars.map((v) => (s.snap ? s.snap.variables[v] ?? '' : '')),
+      fel,
+    ];
+  });
+  return { head, rows };
+}
+
+/** CSV para o Excel em português: separador ";" e vírgula decimal. */
+export function eventsTableCsv(t: EventsTable): string {
+  const cell = (c: string | number) => {
+    const s = typeof c === 'number' ? String(Number(c.toFixed(6))).replace('.', ',') : c;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  return [t.head, ...t.rows].map((r) => r.map(cell).join(';')).join('\n');
+}

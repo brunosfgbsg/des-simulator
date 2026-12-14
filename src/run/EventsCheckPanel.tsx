@@ -1,5 +1,8 @@
 import type { Model } from '../model/types';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EventsCheckResult } from './eventsCheck';
+import { eventsTable, eventsTableCsv } from './eventsCheck';
+import { shareFile } from '../editor/ModelsDialog';
 
 const fmt = (v: number) => (Number.isInteger(v) ? String(v) : Number(v.toFixed(3)).toString());
 
@@ -12,6 +15,8 @@ interface Props {
   /** Reprodução automática (o token percorre cada rotina e passa à seguinte). */
   auto: boolean;
   onAuto: (on: boolean) => void;
+  /** O token chegou ao fim da rotina: realça o próximo acontecimento da lista. */
+  ended?: boolean;
 }
 
 /**
@@ -19,12 +24,27 @@ interface Props {
  * acontecimento e mostra o que a rotina fez, a lista de acontecimentos futuros
  * e o conteúdo dos ficheiros no fim de cada rotina.
  */
-export function EventsCheckPanel({ result, model, step, onStep, onClose, auto, onAuto }: Props) {
+export function EventsCheckPanel({ result, model, step, onStep, onClose, auto, onAuto, ended }: Props) {
   const { steps } = result;
   const n = steps.length;
   const cur = steps[step];
   const name = (id: string) => model.blocks.find((b) => b.id === id)?.name ?? '?';
   const last = step === n - 1;
+  const [view, setView] = useState<'step' | 'table'>('step');
+  const table = useMemo(() => (view === 'table' ? eventsTable(result, model) : null), [view, result, model]);
+  const curRow = useRef<HTMLTableRowElement | null>(null);
+  useEffect(() => { curRow.current?.scrollIntoView({ block: 'nearest' }); }, [step, view]);
+  const exportCsv = () => {
+    const t = table ?? eventsTable(result, model);
+    void shareFile(new File(['\ufeff' + eventsTableCsv(t)], `${model.name || 'modelo'} - acontecimentos.csv`, { type: 'text/csv' }), model.name);
+  };
+  const printPdf = () => {
+    const html = document.documentElement;
+    html.classList.add('print-ev');
+    const done = () => { html.classList.remove('print-ev'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    setTimeout(() => { window.print(); setTimeout(done, 1000); }, 50);
+  };
   const shown = (cur?.actions ?? []).filter((a) => a.kind !== 'move' && (a.kind !== 'create' || a.blockId !== cur!.routineId));
   const capOf = (file: string) => {
     const f = model.files?.find((x) => x.name === file);
@@ -44,11 +64,35 @@ export function EventsCheckPanel({ result, model, step, onStep, onClose, auto, o
         <button onClick={() => onStep(n - 1)} disabled={last} title="Último">⏭</button>
         <input type="range" min={0} max={Math.max(0, n - 1)} value={step} onChange={(e) => onStep(Number(e.target.value))} aria-label="Acontecimento" />
         <span className="flow-clock">{n ? `${step + 1} de ${n}` : 'sem acontecimentos'}{cur ? ` · TNOW = ${fmt(cur.t)} ${model.settings.timeUnit}` : ''}</span>
+        <span className="seg ev-view" role="radiogroup" aria-label="Vista">
+          <button className={view === 'step' ? 'active' : ''} onClick={() => setView('step')}>Passo a passo</button>
+          <button className={view === 'table' ? 'active' : ''} onClick={() => setView('table')}>Tabela</button>
+        </span>
         <button className="flow-close" onClick={onClose} title="Fechar">✕</button>
       </div>
       {result.error && last && <div className="flow-error">⚠ {result.error}</div>}
       {result.truncated && last && <div className="flow-note">Mostram-se só os primeiros {n} acontecimentos.</div>}
-      {cur ? (
+      {view === 'table' && table ? (
+        <div className="ev-table-wrap">
+          <div className="ev-table-tools">
+            <span className="muted">Uma linha por acontecimento, com o estado no fim da rotina. Toque numa linha para a ver passo a passo.</span>
+            <button className="small-btn" onClick={exportCsv} title="Ficheiro CSV para abrir no Excel">⤓ Excel (CSV)</button>
+            <button className="small-btn" onClick={printPdf} title="Imprimir ou guardar em PDF">🖨 PDF</button>
+          </div>
+          <h3 className="ev-print-title">{model.name} · tabela de acontecimentos</h3>
+          <table className="ev-table">
+            <thead><tr>{table.head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
+            <tbody>
+              {table.rows.map((r, i) => (
+                <tr key={i} ref={i === step ? curRow : undefined} className={i === step ? 'current' : ''} onClick={() => { onStep(i); setView('step'); }}>
+                  {r.map((c, j) => <td key={j} className={j === r.length - 1 ? 'fel' : ''}>{typeof c === 'number' && j === 1 ? fmt(c) : c}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {result.error && <div className="flow-error">⚠ {result.error}</div>}
+        </div>
+      ) : cur ? (
         <div className="flow-body ev-body">
           <section className="ev-col">
             <div className="flow-log-head">
@@ -73,7 +117,7 @@ export function EventsCheckPanel({ result, model, step, onStep, onClose, auto, o
                   <thead><tr><th>Instante</th><th>Acontecimento</th><th>Entidade</th></tr></thead>
                   <tbody>
                     {cur.snap.fel.map((x, i) => (
-                      <tr key={i} className={i === 0 ? 'next' : ''}>
+                      <tr key={i} className={i === 0 ? `next ${ended ? 'pulse' : ''}` : ''}>
                         <td>{fmt(x.t)}</td>
                         <td>{name(x.eventId)}</td>
                         <td>{x.newType !== undefined ? `nova (${x.newType})` : x.entity ? `n.º ${x.entity}` : '—'}</td>

@@ -215,3 +215,12 @@ html[data-theme="dark"] .ev-col { border-color: #374151; }
 html[data-theme="dark"] .ev-fel th, html[data-theme="dark"] .ev-fel td { border-color: #1f2937; }
 html[data-theme="dark"] .ev-fel tr.next td { background: #422006; }
 html[data-theme="dark"] .help-group { color: #e5e7eb; border-color: #374151; }
+html[data-theme="dark"] .ev-view { border-color: #374151; }
+html[data-theme="dark"] .flow-controls .ev-view button { background: #1f2937; color: #e5e7eb; }
+html[data-theme="dark"] .flow-controls .ev-view button.active { background: #2563eb; color: #fff; }
+html[data-theme="dark"] .ev-table th { background: #1f2937; }
+html[data-theme="dark"] .ev-table th, html[data-theme="dark"] .ev-table td { border-color: #374151; }
+html[data-theme="dark"] .ev-table td.fel { color: #d1d5db; }
+html[data-theme="dark"] .ev-table tbody tr:hover { background: #111827; }
+html[data-theme="dark"] .ev-table tbody tr.current { background: #422006; }
+html[data-theme="dark"] .ev-jump-label { background: #e5e7eb; color: #111827; }
