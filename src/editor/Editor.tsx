@@ -371,8 +371,7 @@ function EditorInner() {
   };
   const onNodeDrag = useCallback(
     (_e: unknown, node: AnyNode) => {
-      const b = model.blocks.find((x) => x.id === node.id);
-      if (selectedIds.length > 1 || !canSplice(model, b)) { setSpliceEdge(null); return; }
+      if (selectedIds.length > 1 || !canSplice(model, node.id)) { setSpliceEdge(null); return; }
       const w = node.measured?.width ?? BLOCK_W;
       const h = node.measured?.height ?? BLOCK_H;
       setSpliceEdge(edgeAtFlowRect(node.position.x, node.position.y, w, h, node.id));
