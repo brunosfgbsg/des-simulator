@@ -319,7 +319,14 @@ export interface DecideBranch {
  */
 export interface DecideBlock extends BlockBase {
   type: 'decide';
-  mode: 'chance' | 'condition';
+  /**
+   * chance: probabilidade; condition: condição livre. Só no Planeamento de
+   * Acontecimentos: queue (há entidades no ficheiro?) e active (o ficheiro de
+   * ativos tem lugar livre?), com a condição pré-preenchida e editável.
+   */
+  mode: 'chance' | 'condition' | 'queue' | 'active';
+  /** Ficheiro escolhido nos modos queue e active. */
+  file?: string;
   branches: DecideBranch[];
   elsePort: string;
   /** Fluxo aleatório para o modo "chance". */
@@ -401,7 +408,7 @@ export interface EvInsertBlock extends BlockBase {
 /**
  * Remover uma entidade de um ficheiro.
  * - first: retira a primeira (segundo a disciplina); passa a ser a entidade
- *   retirada. Saídas "out" (retirada) e "empty" (ficheiro vazio).
+ *   retirada. Erro se o ficheiro estiver vazio (verifique antes com um Decidir).
  * - current: retira do ficheiro a entidade do acontecimento (ex.: fim de
  *   serviço num ficheiro de ativos). Erro se não estiver lá.
  */
@@ -409,6 +416,11 @@ export interface EvRemoveBlock extends BlockBase {
   type: 'evRemove';
   file: string;
   which: 'first' | 'current';
+}
+
+/** Fim da rotina: o motor passa ao acontecimento seguinte. Não tem saída. */
+export interface EvEndBlock extends BlockBase {
+  type: 'evEnd';
 }
 
 /** A entidade sai do sistema (conta para o tempo no sistema). A rotina continua. */
@@ -432,7 +444,7 @@ export interface EventFile {
   capacity?: string;
 }
 
-export const EVENT_BLOCK_TYPES = ['evStart', 'evEvent', 'evSchedule', 'evInsert', 'evRemove', 'evDispose'] as const;
+export const EVENT_BLOCK_TYPES = ['evStart', 'evEvent', 'evSchedule', 'evInsert', 'evRemove', 'evDispose', 'evEnd'] as const;
 
 /** Blocos comuns aos dois modos. */
 export const SHARED_BLOCK_TYPES = ['assign', 'decide', 'record'] as const;
@@ -444,6 +456,7 @@ export type Block =
   | EvInsertBlock
   | EvRemoveBlock
   | EvDisposeBlock
+  | EvEndBlock
   | CreateBlock
   | ProcessBlock
   | SeizeBlock
@@ -624,8 +637,8 @@ export function outputPorts(block: Block): string[] {
   switch (block.type) {
     case 'dispose':
       return [];
-    case 'evRemove':
-      return block.which === 'current' ? [DEFAULT_PORT] : [DEFAULT_PORT, 'empty'];
+    case 'evEnd':
+      return [];
     case 'decide':
       return [...block.branches.map((b) => b.port), block.elsePort];
     case 'match':

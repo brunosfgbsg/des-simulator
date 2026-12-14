@@ -26,13 +26,14 @@ const BLOCK_HELP: Partial<Record<BlockType, ReactNode>> = {
   evEvent: <>Início da rotina de um tipo de acontecimento (ex.: Chegada, Fim de serviço). O nome do bloco é o nome do acontecimento e o nome do separador. Cria-se com <b>＋ Acontecimento</b>; tocar de novo no separador ativo seleciona este bloco para mudar o nome. Apagar este bloco apaga a rotina toda.</>,
   evSchedule: <>Põe um acontecimento na <b>lista de acontecimentos futuros</b>, para o instante <code>TNOW + atraso</code>. O atraso é uma constante, uma distribuição ou uma expressão. O acontecimento leva uma entidade: a <b>atual</b> (a do acontecimento em curso), a <b>retirada</b> (a última retirada de um ficheiro nesta rotina) ou uma <b>nova</b>. Uma entidade nova só nasce quando o acontecimento ocorre, por isso o tempo no sistema conta a partir daí.</>,
   evInsert: <>Põe a entidade (atual ou retirada) num <b>ficheiro</b>, segundo a disciplina dele (FIFO, LIFO ou por atributo). Os ficheiros são as filas de espera e os <b>ficheiros de ativos</b>, que representam as unidades ocupadas de um recurso. Inserir num ficheiro de ativos cheio dá erro: antes, verifique a capacidade com um Decidir, ex.: <code>NEF(Ativos_Servidor) &lt; CapServidor</code>.</>,
-  evRemove: <>Retira uma entidade de um ficheiro. <b>A primeira</b>: retira a primeira segundo a disciplina, que passa a ser a <b>entidade retirada</b> desta rotina; se o ficheiro estiver vazio segue pela saída <b>Vazio</b>. <b>A entidade atual</b>: retira do ficheiro a entidade do acontecimento, útil para libertar o servidor num fim de serviço. O tempo que cada entidade esteve no ficheiro entra nas estatísticas.</>,
-  evDispose: <>A entidade (atual ou retirada) sai do sistema: contam-se o tempo no sistema e as saídas. Ao contrário do Eliminar do Fluxo do Processo, a rotina continua no bloco seguinte.</>,
+  evRemove: <>Retira uma entidade de um ficheiro. <b>A primeira</b>: retira a primeira segundo a disciplina, que passa a ser a <b>entidade retirada</b> desta rotina; com o ficheiro vazio a simulação para com erro, por isso verifique antes com um Decidir do tipo <b>Fila</b>. <b>A entidade atual</b>: retira do ficheiro a entidade do acontecimento, útil para libertar o servidor num fim de serviço. O tempo que cada entidade esteve no ficheiro entra nas estatísticas.</>,
+  evDispose: <>A entidade (atual ou retirada) sai do sistema: contam-se o tempo no sistema e as saídas. Ao contrário do Eliminar do Fluxo do Processo, a rotina continua no bloco seguinte. Torna visível o momento em que a entidade sai, que é o que conta para o tempo no sistema.</>,
+  evEnd: <>Termina a rotina do acontecimento: o motor volta à lista de acontecimentos futuros e passa ao seguinte. Não tem saída. Cada caminho de uma rotina acaba num Fim de acontecimento; uma saída sem ligação é um erro de validação.</>,
 };
 
 /** Blocos de cada modo, para a Ajuda. */
 const PROCESS_ONLY: BlockType[] = PALETTE_ORDER.filter((t) => !['assign', 'decide', 'record'].includes(t));
-const EVENTS_ONLY: BlockType[] = ['evStart', 'evEvent', 'evSchedule', 'evInsert', 'evRemove', 'evDispose'];
+const EVENTS_ONLY: BlockType[] = ['evStart', 'evEvent', 'evSchedule', 'evInsert', 'evRemove', 'evDispose', 'evEnd'];
 const SHARED: BlockType[] = ['decide', 'assign', 'record'];
 
 const STAT_NOTE = 'Valor acumulado desde o início (ou desde o fim do warm-up) até ao instante atual.';
@@ -85,15 +86,15 @@ export function HelpDialog({ onClose, onOpenExample }: { onClose: () => void; on
               <ol>
                 <li>Retira da <b>lista de acontecimentos futuros</b> o acontecimento mais próximo (no mesmo instante, o que foi planeado primeiro).</li>
                 <li>Avança o relógio, <code>TNOW</code>, para o instante desse acontecimento.</li>
-                <li>Executa a rotina do acontecimento, bloco a bloco. Uma saída sem ligação termina a rotina.</li>
+                <li>Executa a rotina do acontecimento, bloco a bloco, até chegar a um <b>Fim de acontecimento</b>.</li>
                 <li>Repete até ao fim da simulação.</li>
               </ol>
               <h3>Entidades, ficheiros e recursos</h3>
               <p>Cada acontecimento traz uma entidade, a <b>entidade atual</b>. O bloco Remover do ficheiro dá uma segunda, a <b>entidade retirada</b>; os blocos escolhem com qual trabalham. Nada acontece sozinho: uma entidade que não seja planeada, inserida num ficheiro ou eliminada deixa de existir.</p>
               <p>Os <b>ficheiros</b> declaram-se no painel do modelo. Uma fila de espera é um ficheiro; um recurso é um <b>ficheiro de ativos</b> (as unidades ocupadas) comparado com uma <b>variável de capacidade</b>. Ocupar é inserir no ficheiro de ativos e libertar é remover dele. O relatório mostra, para cada ficheiro, o tempo no ficheiro, o comprimento médio no tempo e as entradas, e para os ficheiros de ativos a utilização.</p>
               <h3>O padrão de um servidor com fila</h3>
-              <p><b>Chegada:</b> planear a próxima chegada (entidade nova) · inserir a entidade atual na fila · Decidir <code>NEF(Ativos) &lt; Capacidade</code> · se sim: remover a primeira da fila, inseri-la nos ativos e planear o seu Fim de serviço.</p>
-              <p><b>Fim de serviço:</b> remover a entidade atual dos ativos · eliminá-la (ou mandá-la para a etapa seguinte) · remover a primeira da fila · se houver: inseri-la nos ativos e planear o seu Fim de serviço.</p>
+              <p><b>Chegada:</b> planear a próxima chegada (entidade nova) · inserir a entidade atual na fila · Decidir do tipo <b>Ativo</b> (<code>NEF(Ativos) &lt; Capacidade</code>) · se não: Fim de acontecimento · se sim: remover a primeira da fila, inseri-la nos ativos, planear o seu Fim de serviço e Fim de acontecimento.</p>
+              <p><b>Fim de serviço:</b> remover a entidade atual dos ativos · eliminá-la (ou mandá-la para a etapa seguinte) · Decidir do tipo <b>Fila</b> (<code>NEF(Fila) &gt; 0</code>) · se não: Fim de acontecimento · se sim: remover a primeira da fila, inseri-la nos ativos, planear o seu Fim de serviço e Fim de acontecimento.</p>
               <p>O modelo inicial deste modo e os exemplos seguem este padrão. <b>Verificar fluxo</b> executa os acontecimentos um a um e mostra o que cada rotina fez, a lista de acontecimentos futuros e o conteúdo dos ficheiros.</p>
             </>
           )}

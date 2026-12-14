@@ -139,7 +139,8 @@ Acontecimentos). O modo escolhe-se ao criar o modelo e não muda depois.
 No modo `events` o modelo é um conjunto de rotinas. Cada bloco tem o campo
 `routine` com o id do bloco que começa a sua rotina (`evStart` ou `evEvent`);
 o editor mostra cada rotina num separador. As ligações só podem unir blocos da
-mesma rotina e uma saída sem ligação termina a rotina.
+mesma rotina e todas as saídas têm de estar ligadas: cada caminho termina num
+bloco Fim de acontecimento (`evEnd`).
 
 | Bloco | `type` | Campos |
 | --- | --- | --- |
@@ -147,11 +148,14 @@ mesma rotina e uma saída sem ligação termina a rotina.
 | Acontecimento | `evEvent` | o nome é o nome do acontecimento (NAF usa o identificador) |
 | Planear acontecimento | `evSchedule` | `eventId`, `delay` (distribuição), `entity` (`current`, `removed`, `new`), `entityType` |
 | Inserir no ficheiro | `evInsert` | `file`, `entity` (`current`, `removed`) |
-| Remover do ficheiro | `evRemove` | `file`, `which` (`first`: saídas `out` e `empty`; `current`) |
+| Remover do ficheiro | `evRemove` | `file`, `which` (`first`: erro se o ficheiro estiver vazio; `current`) |
 | Eliminar entidade | `evDispose` | `entity` |
+| Fim de acontecimento | `evEnd` | sem saídas; termina a rotina |
 
 Decidir, Atribuir e Registar são comuns aos dois modos (Atribuir e Registar
-têm também `entity`). Os ficheiros declaram-se em `files`:
+têm também `entity`). Neste modo o Decidir tem mais dois tipos, `mode: "queue"`
+e `mode: "active"`, com o campo `file`: um ramo "Sim" com a condição por
+omissão `NEF(fila) > 0` ou `NEF(ativos) < capacidade` (editável) e o senão "Não". Os ficheiros declaram-se em `files`:
 `{ name, discipline, priorityAttribute?, capacity? }`, onde `capacity` é o
 nome de uma variável global; com capacidade, o ficheiro é um ficheiro de ativos
 (utilização no relatório; inserir com o ficheiro cheio dá erro).

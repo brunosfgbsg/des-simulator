@@ -112,6 +112,12 @@ export function validateEventsModel(model: Model, issues: ValidationIssue[]): Va
         }
         break;
       case 'decide':
+        if (b.mode === 'queue' || b.mode === 'active') {
+          const f = model.files?.find((x) => x.name === b.file);
+          if (!b.file) add(`${where}: escolha o ${b.mode === 'queue' ? 'ficheiro' : 'ficheiro de ativos'}`, b.id);
+          else if (!f) add(`${where}: o ficheiro "${b.file}" não existe`, b.id);
+          else if (b.mode === 'active' && !f.capacity) add(`${where}: "${b.file}" não é um ficheiro de ativos (não tem capacidade)`, b.id);
+        }
         if (b.branches.length === 0) add(`${where}: precisa de pelo menos um ramo além do "senão"`, b.id);
         if (b.mode === 'chance') {
           const total = b.branches.reduce((acc, br) => acc + (br.probability ?? NaN), 0);
@@ -136,7 +142,7 @@ export function validateEventsModel(model: Model, issues: ValidationIssue[]): Va
     else checkExpr(t.expression, `estatística contínua "${t.name}"`, `ts:${t.name}`);
   }
 
-  // --- Ligações: só dentro da mesma rotina; uma saída sem ligação termina a rotina.
+  // --- Ligações: só dentro da mesma rotina; todas as saídas ligadas (a rotina termina num Fim de acontecimento).
   const used = new Set<string>();
   for (const c of model.connections) {
     const from = blocks.get(c.from);
@@ -152,6 +158,12 @@ export function validateEventsModel(model: Model, issues: ValidationIssue[]): Va
   const hasIn = new Set(model.connections.map((c) => c.to));
   for (const b of model.blocks) {
     if (hasInput(b) && !hasIn.has(b.id)) add(`"${b.name}" não tem nenhuma ligação de entrada`, b.id);
+    if (!blockAllowedInMode(b.type, 'events')) continue;
+    for (const port of outputPorts(b)) {
+      if (used.has(`${b.id}:${port}`)) continue;
+      const label = b.type === 'decide' ? (port === b.elsePort ? 'Senão' : b.branches.find((br) => br.port === port)?.label ?? port) : '';
+      add(`"${b.name}": a saída${label ? ` "${label}"` : ''} não está ligada; termine a rotina com um bloco Fim de acontecimento`, b.id);
+    }
   }
   return issues;
 }

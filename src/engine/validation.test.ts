@@ -372,10 +372,28 @@ describe('validação: Planeamento de Acontecimentos (filas M/M/c)', () => {
     const bad: Model = {
       ...m,
       connections: m.connections.filter((c) => c.from !== 'livre' && c.to !== 'livre').concat({ id: 'x', from: 'ins_fila', fromPort: 'out', to: 'rem_fila_1' }),
-      blocks: m.blocks.filter((b) => b.id !== 'livre'),
+      blocks: m.blocks.filter((b) => b.id !== 'livre' && b.id !== 'fim_espera'),
     };
     expect(validateModel(bad)).toEqual([]);
     expect(() => runReplication(bad, 1)).toThrow(/está cheio/);
+  });
+
+  it('retirar de um ficheiro vazio dá erro', () => {
+    const m = defaultEventsModel();
+    // Sem o Decidir "Há fila?": tenta sempre retirar o próximo da fila.
+    const bad: Model = {
+      ...m,
+      connections: m.connections.filter((c) => c.from !== 'ha_fila' && c.to !== 'ha_fila').concat({ id: 'x', from: 'sair', fromPort: 'out', to: 'rem_fila_2' }),
+      blocks: m.blocks.filter((b) => b.id !== 'ha_fila' && b.id !== 'fim_livre'),
+    };
+    expect(validateModel(bad)).toEqual([]);
+    expect(() => runReplication(bad, 1)).toThrow(/está vazio/);
+  });
+
+  it('uma saída sem ligação é erro de validação (falta o Fim de acontecimento)', () => {
+    const m = defaultEventsModel();
+    const bad: Model = { ...m, connections: m.connections.filter((c) => c.to !== 'fim_chegada'), blocks: m.blocks.filter((b) => b.id !== 'fim_chegada') };
+    expect(validateModel(bad).map((i) => i.message).join('\n')).toMatch(/Planear fim de serviço.*Fim de acontecimento/);
   });
 
   it('NAF conta os acontecimentos planeados', () => {

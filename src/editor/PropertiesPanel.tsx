@@ -1,4 +1,4 @@
-import type { Assignment, Block, DecideBlock, EntityRef, Model, QueueDiscipline } from '../model/types';
+import type { Assignment, Block, DecideBlock, EntityRef, EventFile, Model, QueueDiscipline } from '../model/types';
 import { modelMode, routineOf } from '../model/types';
 import { eventBlocks, eventKey } from '../model/events';
 import { processSeizes } from '../model/types';
@@ -431,7 +431,7 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
 
       {(block.type === 'evInsert' || block.type === 'evRemove') && (
         <Field label="Ficheiro" hint={(model.files ?? []).length === 0 ? 'Ainda não há ficheiros: crie-os no painel do modelo.' : undefined}>
-          <Select value={block.file} onChange={(file) => set({ file })} options={[{ value: '', label: '(escolha)' }, ...(model.files ?? []).map((f) => ({ value: f.name, label: f.capacity ? `${f.name} (ativos, cap. ${f.capacity})` : f.name }))]} />
+          <Select value={block.file} onChange={(file) => set({ file })} options={[{ value: '', label: '(escolha)' }, ...(model.files ?? []).map((f) => ({ value: f.name, label: f.name }))]} />
         </Field>
       )}
       {block.type === 'evInsert' && entityField(block.entity, (entity) => set({ entity }))}
@@ -450,7 +450,7 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
           </Field>
           <p className="panel-desc">
             {block.which === 'first'
-              ? 'Se o ficheiro estiver vazio, segue pela saída "Vazio". Uma saída sem ligação termina a rotina.'
+              ? 'Se o ficheiro estiver vazio a simulação para com erro: verifique antes com um Decidir do tipo Fila.'
               : 'Útil no fim de um serviço: retira a entidade do ficheiro de ativos. Se ela não estiver no ficheiro, a simulação para com erro.'}
           </p>
         </>
@@ -461,7 +461,7 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
 
       {block.type === 'assign' && <AssignEditor block={block} model={model} onChange={(assignments) => set({ assignments })} />}
 
-      {block.type === 'decide' && <DecideEditor block={block} onChange={(patch) => set(patch)} onRemovePort={onRemovePort} />}
+      {block.type === 'decide' && <DecideEditor block={block} onChange={(patch) => set(patch)} onRemovePort={onRemovePort} files={evMode ? model.files ?? [] : undefined} />}
 
       {block.type === 'record' && (
         <>
@@ -554,28 +554,63 @@ function AssignEditor({ block, model, onChange }: { block: { assignments: Assign
   );
 }
 
-function DecideEditor({ block, onChange, onRemovePort }: { block: DecideBlock; onChange: (p: Partial<DecideBlock>) => void; onRemovePort: (port: string) => void }) {
+/** Condição por omissão dos tipos Fila e Ativo do Decidir. */
+function defaultFileCondition(mode: 'queue' | 'active', file: EventFile | undefined): string {
+  if (!file) return '';
+  return mode === 'queue' ? `NEF(${file.name}) > 0` : `NEF(${file.name}) < ${file.capacity ?? 1}`;
+}
+
+function DecideEditor({ block, onChange, onRemovePort, files }: { block: DecideBlock; onChange: (p: Partial<DecideBlock>) => void; onRemovePort: (port: string) => void; files?: EventFile[] }) {
   const upd = (i: number, patch: Partial<DecideBlock['branches'][number]>) =>
     onChange({ branches: block.branches.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
   const totalProb = block.branches.reduce((s, b) => s + (b.probability ?? 0), 0);
+  const fileMode = block.mode === 'queue' || block.mode === 'active';
+  const choices = !files ? [] : block.mode === 'active' ? files.filter((f) => f.capacity) : files.filter((f) => !f.capacity);
+  /** Passa ao tipo Fila/Ativo: um só ramo "Sim" com a condição por omissão; o senão é o "Não". */
+  const toFileMode = (mode: 'queue' | 'active', fileName?: string) => {
+    const list = !files ? [] : mode === 'active' ? files.filter((f) => f.capacity) : files.filter((f) => !f.capacity);
+    const f = list.find((x) => x.name === fileName) ?? list[0];
+    const first = block.branches[0] ?? { port: 'p1', label: 'Sim' };
+    for (const b of block.branches.slice(1)) onRemovePort(b.port);
+    onChange({ mode, file: f?.name ?? '', branches: [{ port: first.port, label: 'Sim', condition: defaultFileCondition(mode, f) }] });
+  };
   return (
     <>
       <Field label="Tipo de decisão">
         <Select
           value={block.mode}
-          onChange={(mode) =>
+          onChange={(mode) => {
+            if (mode === 'queue' || mode === 'active') return toFileMode(mode);
             onChange({
               mode,
+              file: undefined,
               branches: block.branches.map((b) => (mode === 'chance' ? { ...b, probability: b.probability ?? 0.5 } : { ...b, condition: b.condition ?? '' })),
-            })
-          }
+            });
+          }}
           options={[
-            { value: 'chance', label: 'Por probabilidade' },
-            { value: 'condition', label: 'Por condição (estado, atributos, variáveis)' },
+            { value: 'chance', label: 'Probabilidade' },
+            { value: 'condition', label: 'Condição (estado, atributos, variáveis)' },
+            ...(files
+              ? [
+                  { value: 'queue' as const, label: 'Fila (tem entidades?)' },
+                  { value: 'active' as const, label: 'Ativo (tem lugar livre?)' },
+                ]
+              : []),
           ]}
         />
       </Field>
-      <fieldset>
+      {fileMode && (
+        <>
+          <Field label={block.mode === 'queue' ? 'Fila' : 'Ficheiro de ativos'} hint={choices.length === 0 ? `Ainda não há ${block.mode === 'queue' ? 'filas' : 'ficheiros de ativos'}: crie-os no painel do modelo.` : undefined}>
+            <Select value={block.file ?? ''} onChange={(file) => toFileMode(block.mode as 'queue' | 'active', file)} options={[{ value: '', label: '(escolha)' }, ...choices.map((f) => ({ value: f.name, label: f.name }))]} />
+          </Field>
+          <Field label="Condição do Sim" hint={block.mode === 'queue' ? 'Por omissão: a fila não está vazia. Pode editar.' : 'Por omissão: o ativo tem lugar livre (entidades no ficheiro abaixo da capacidade). Pode editar.'}>
+            <ExprInput value={block.branches[0]?.condition ?? ''} onChange={(condition) => upd(0, { condition })} />
+          </Field>
+          <p className="panel-desc">Saídas: <b>Sim</b> se a condição for verdadeira, <b>Não</b> caso contrário.</p>
+        </>
+      )}
+      {!fileMode && <fieldset>
         <legend>Ramos</legend>
         {block.branches.map((b, i) => (
           <div className="branch" key={b.port}>
@@ -617,7 +652,7 @@ function DecideEditor({ block, onChange, onRemovePort }: { block: DecideBlock; o
         >
           + ramo
         </button>
-      </fieldset>
+      </fieldset>}
       {block.mode === 'condition' && (
         <p className="panel-desc">
           Funções de estado (use o botão ƒx): <code>NEF(fila)</code> número de entidades na fila,{' '}

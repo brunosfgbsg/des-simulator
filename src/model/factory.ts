@@ -80,6 +80,7 @@ const NAMES: Record<BlockType, string> = {
   evInsert: 'Inserir',
   evRemove: 'Remover',
   evDispose: 'Eliminar',
+  evEnd: 'Fim',
 };
 
 /** Cria um bloco novo com valores por omissão sensatos. */
@@ -133,5 +134,7 @@ export function createBlock(type: BlockType, position: Position, model: Model): 
       return { ...base, type, file: model.files?.[0]?.name ?? '', which: 'first' };
     case 'evDispose':
       return { ...base, type, entity: 'current' };
+    case 'evEnd':
+      return { ...base, type };
   }
 }

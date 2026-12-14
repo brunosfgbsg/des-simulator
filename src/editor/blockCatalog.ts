@@ -28,6 +28,7 @@ export const BLOCK_CATALOG: Record<BlockType, BlockInfo> = {
   evSchedule: { label: 'Planear acontecimento', color: '#7c3aed', icon: '⏲', description: 'Planeia um acontecimento para TNOW + atraso, com a entidade atual, a retirada ou uma nova' },
   evInsert: { label: 'Inserir no ficheiro', color: '#d97706', icon: '⤵', description: 'Insere a entidade num ficheiro (fila de espera ou ficheiro de ativos)' },
   evRemove: { label: 'Remover do ficheiro', color: '#059669', icon: '⤴', description: 'Retira a primeira entidade do ficheiro (ou a do acontecimento)' },
+  evEnd: { label: 'Fim de acontecimento', color: '#334155', icon: '⏹', description: 'Termina a rotina: o motor passa ao acontecimento seguinte da lista' },
   evDispose: { label: 'Eliminar entidade', color: '#dc2626', icon: '■', description: 'A entidade sai do sistema; a rotina continua' },
 };
 
@@ -38,7 +39,7 @@ export const PALETTE_ORDER: BlockType[] = ['create', 'process', 'decide', 'hold'
  * Paleta do Planeamento de Acontecimentos. Início e Acontecimento não aparecem:
  * cada rotina tem o seu separador no editor.
  */
-export const EVENTS_PALETTE_ORDER: BlockType[] = ['evSchedule', 'evInsert', 'evRemove', 'decide', 'assign', 'record', 'evDispose'];
+export const EVENTS_PALETTE_ORDER: BlockType[] = ['evSchedule', 'evInsert', 'evRemove', 'decide', 'assign', 'record', 'evDispose', 'evEnd'];
 
 export function paletteFor(mode: ModelMode): BlockType[] {
   return mode === 'events' ? EVENTS_PALETTE_ORDER : PALETTE_ORDER;
@@ -83,6 +84,8 @@ export function summarizeBlock(b: Block, resourceName: (id: string) => string, b
     case 'delay': return describeDistribution(b.duration);
     case 'assign': return b.assignments.map((a) => `${a.name} = ${a.expression}`).join('; ');
     case 'decide':
+      if (b.mode === 'queue') return `${b.file || '?'} tem entidades?`;
+      if (b.mode === 'active') return `${b.file || '?'} tem lugar livre?`;
       return b.mode === 'chance'
         ? b.branches.map((br) => `${br.label} ${pct(br.probability ?? 0)}`).join(' · ') + ` · senão ${pct(elseProbability(b))}`
         : `por condição (${b.branches.length + 1} saídas)`;
@@ -102,6 +105,7 @@ export function summarizeBlock(b: Block, resourceName: (id: string) => string, b
     case 'evInsert': return `${b.file || '?'} ← entidade ${ENTITY_LABELS[b.entity]}`;
     case 'evRemove': return b.which === 'current' ? `${b.file || '?'} → entidade atual` : `${b.file || '?'} → primeira`;
     case 'evDispose': return `entidade ${ENTITY_LABELS[b.entity]}`;
+    case 'evEnd': return 'próximo acontecimento';
   }
   return '';
 }
@@ -117,7 +121,7 @@ export function elseProbability(b: Extract<Block, { type: 'decide' }>): number {
 
 /** Etiqueta mostrada sobre a ligação que sai de uma porta (só no Decidir). */
 export function edgeLabel(b: Block, port: string): string {
-  if (b.type === 'evRemove' && b.which === 'first') return port === 'empty' ? 'Vazio' : 'Retirada';
+  if (b.type === 'decide' && (b.mode === 'queue' || b.mode === 'active')) return port === b.elsePort ? 'Não' : 'Sim';
   if (b.type === 'separate' && b.mode === 'duplicate') return port === 'dup' ? 'Cópias' : 'Original';
   if (b.type !== 'decide') return '';
   const br = b.branches.find((x) => x.port === port);
@@ -127,7 +131,7 @@ export function edgeLabel(b: Block, port: string): string {
 
 /** Etiqueta curta junto à porta de saída do bloco. */
 export function portLabel(b: Block, port: string): string {
-  if (b.type === 'evRemove' && b.which === 'first') return port === 'empty' ? 'Vazio' : 'Retirada';
+  if (b.type === 'decide' && (b.mode === 'queue' || b.mode === 'active')) return port === b.elsePort ? 'Não' : 'Sim';
   if (b.type === 'separate' && b.mode === 'duplicate') return port === 'dup' ? 'Cópias' : 'Original';
   if (b.type !== 'decide') return '';
   const br = b.branches.find((x) => x.port === port);
