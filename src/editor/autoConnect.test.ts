@@ -23,4 +23,13 @@ describe('ligação automática de um bloco novo', () => {
     const r = autoConnect({ ...m, blocks: [...m.blocks, nb] }, nb.id);
     expect(r.connections.length).toBe(m.connections.length);
   });
+  it('bloco arrastado entre dois blocos: liga a entrada e a saída', () => {
+    const m = defaultModel();
+    const first = m.connections[0];
+    const base = { ...m, connections: m.connections.filter((c) => c !== first) };
+    const nb = createBlock('assign', { x: 100, y: 0 }, base) as Block;
+    const r = autoConnect({ ...base, blocks: [...base.blocks, nb] }, nb.id);
+    expect(r.connections.find((c) => c.to === nb.id)?.from).toBe(first.from);
+    expect(r.connections.find((c) => c.from === nb.id)?.to).toBe(first.to);
+  });
 });

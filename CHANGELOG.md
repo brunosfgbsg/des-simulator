@@ -3,6 +3,12 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.7.6 (2026-12-14)
+- Ligação automática: um bloco arrastado da paleta liga também a sua saída ao
+  bloco mais próximo que ainda não tem ligação de entrada (para pôr um bloco
+  antes de outro ou entre dois blocos desligados), além de ligar a entrada à
+  saída livre mais próxima.
+
 ## v0.7.5 (2026-12-14)
 - Definições › Editor (os dois modos): "Dois toques num bloco ou numa ligação
   apagam-no" e "Ligar automaticamente cada bloco novo" (à saída livre mais
