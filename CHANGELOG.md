@@ -3,6 +3,13 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.7.0 (2026-12-14)
+- Planeamento de Acontecimentos: Verificar fluxo executa os acontecimentos um
+  a um. Para cada um mostra o que a rotina fez (bloco a bloco), a lista de
+  acontecimentos futuros por ordem (o próximo realçado) e as entidades em
+  cada ficheiro, além das variáveis. O separador da rotina abre sozinho e os
+  blocos executados ficam realçados
+
 ## v0.6.9 (2026-12-14)
 - Planeamento de Acontecimentos: motor de simulação próprio. Retira da lista
   de acontecimentos futuros o mais próximo, avança TNOW e executa a rotina

@@ -117,9 +117,9 @@ export class EventList<E = Ev> {
       i = p;
     }
   }
-  /** Percorre todos os acontecimentos planeados (sem ordem). */
-  forEach(fn: (time: number, ev: E) => void) {
-    for (const x of this.h) fn(x.time, x.ev);
+  /** Percorre todos os acontecimentos planeados (sem ordem), com a ordem de planeamento. */
+  forEachOrdered(fn: (time: number, seq: number, ev: E) => void) {
+    for (const x of this.h) fn(x.time, x.seq, x.ev);
   }
   pop(): ScheduledEv<E> | undefined {
     const h = this.h;
@@ -252,6 +252,22 @@ export interface RunOptions {
   seriesBins?: number;
   /** Expressões calculadas no fim da replicação (indicadores das experiências). */
   finalExpressions?: { name: string; expression: string }[];
+  /** Planeamento de Acontecimentos: estado do sistema depois de cada rotina (Verificar fluxo). */
+  eventSnapshot?: (s: EventSnapshot) => void;
+}
+
+/** Estado do sistema depois de executar a rotina de um acontecimento. */
+export interface EventSnapshot {
+  t: number;
+  /** Bloco Início ou Acontecimento executado. */
+  routineId: string;
+  /** Entidade do acontecimento (0 = nenhuma). */
+  entity: number;
+  /** Lista de acontecimentos futuros, por ordem. */
+  fel: { t: number; eventId: string; entity: number; newType?: string }[];
+  /** Entidades em cada ficheiro, pela ordem do ficheiro. */
+  files: Record<string, number[]>;
+  variables: Record<string, number>;
 }
 
 // ---------------------------------------------------------------------------
