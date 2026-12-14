@@ -713,3 +713,19 @@ html[data-flow-highlight='off'] .react-flow__node.flow-off { opacity: 1; filter:
 .canvas-tools .routine-tab.start.active { background: #eff6ff; border-color: #93c5fd; border-bottom-color: #1e40af; color: #1e3a8a; }
 .canvas-tools .routine-tab.add { color: #c2410c; border-style: dashed; }
 .routine-issues { color: #dc2626; font-size: 11px; }
+
+/* Verificar fluxo do Planeamento de Acontecimentos */
+.ev-body { gap: 0; }
+.ev-col { flex: 1; min-width: 0; overflow: auto; padding: 4px 8px; border-right: 1px solid #e5e7eb; }
+.ev-col:last-child { border-right: 0; }
+.ev-actions { margin: 2px 0; padding-left: 20px; }
+.ev-actions li { padding: 1px 0; }
+.ev-actions li.k-decide.false { color: #6b7280; }
+.ev-fel { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ev-fel th, .ev-fel td { text-align: left; padding: 2px 4px; border-bottom: 1px solid #f3f4f6; }
+.ev-fel tr.next td { background: #fef9c3; font-weight: 600; }
+.ev-file { margin: 2px 0 6px; }
+.ev-chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+.ev-chip { min-width: 20px; padding: 0 5px; border-radius: 10px; background: #c2410c; color: #fff; font-size: 11px; text-align: center; }
+@media (max-width: 700px) { .ev-body { flex-direction: column; overflow: auto; } .ev-col { border-right: 0; border-bottom: 1px solid #e5e7eb; flex: none; overflow: visible; } }
+.ev-check .flow-controls input[type="range"] { width: 180px; max-width: 30vw; }

@@ -46,3 +46,19 @@ describe('validação do Planeamento de Acontecimentos', () => {
     expect(validateModel(withExpr('NRL(Servidor) > 0')).length).toBeGreaterThan(0);
   });
 });
+
+import { runEventsCheck } from '../run/eventsCheck';
+
+describe('Verificar fluxo (acontecimentos)', () => {
+  it('guarda a lista de acontecimentos futuros e os ficheiros depois de cada rotina', () => {
+    const r = runEventsCheck(defaultModel('events'), 20);
+    expect(r.error).toBeUndefined();
+    expect(r.steps).toHaveLength(20);
+    expect(r.steps[0].routineId).toBe('inicio');
+    expect(r.steps[0].snap?.fel).toEqual([{ t: 0, eventId: 'chegada', entity: 0, newType: 'Entidade' }]);
+    expect(r.steps[1].routineId).toBe('chegada');
+    // Depois da 1.ª chegada: servidor ocupado pela entidade 1, fila vazia.
+    expect(r.steps[1].snap?.files).toEqual({ Fila_Servidor: [], Ativos_Servidor: [1] });
+    for (const s of r.steps) for (let i = 1; i < (s.snap?.fel.length ?? 0); i++) expect(s.snap!.fel[i].t).toBeGreaterThanOrEqual(s.snap!.fel[i - 1].t);
+  });
+});

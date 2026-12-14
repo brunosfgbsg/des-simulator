@@ -20,6 +20,8 @@ import { MODEL_FORMAT_VERSION, MODEL_MODE_LABELS, MODE_SHORT, inputPorts, modelM
 import { validateModel, type ValidationIssue } from '../model/validate';
 import { createBlock, defaultModel, uniqueId } from '../model/factory';
 import { NewModelDialog } from './NewModelDialog';
+import { EventsCheckPanel } from '../run/EventsCheckPanel';
+import { runEventsCheck, type EventsCheckResult } from '../run/eventsCheck';
 import { eventKey, renameEventInExprs } from '../model/events';
 import { migrateModel } from '../model/migrate';
 import { blockHasQueue } from '../model/queues';
@@ -229,9 +231,27 @@ function EditorInner() {
     }
     return set;
   }, [flowPlayer, model, level]);
+  // Verificar fluxo (acontecimentos): realça os blocos executados pela rotina atual.
+  const [evCheck, setEvCheck] = useState<EventsCheckResult | null>(null);
+  const [evStep, setEvStep] = useState(0);
+  const evActive = useMemo(() => (evCheck ? new Set(evCheck.steps[evStep]?.actions.map((a) => a.blockId) ?? []) : null), [evCheck, evStep]);
+  const gotoEvStep = (i: number, r: EventsCheckResult | null = evCheck) => {
+    if (!r) return;
+    const k = Math.max(0, Math.min(r.steps.length - 1, i));
+    setEvStep(k);
+    const rid = r.steps[k]?.routineId;
+    if (rid && rid !== routine) openRoutine(rid);
+  };
+  const startEvCheck = () => {
+    const r = runEventsCheck(model);
+    setEvCheck(r);
+    gotoEvStep(0, r);
+    if (phone) setSheetOpen(false);
+  };
+  useEffect(() => { if (!evMode) setEvCheck(null); }, [evMode]);
   const shownNodes = useMemo(
-    () => (flowActive ? nodes.map((n) => ({ ...n, className: n.type === 'port' || flowActive.has(n.id) ? 'flow-on' : 'flow-off' })) : nodes),
-    [nodes, flowActive],
+    () => (evActive ? nodes.map((n) => ({ ...n, className: evActive.has(n.id) ? 'flow-on' : 'flow-off' })) : flowActive ? nodes.map((n) => ({ ...n, className: n.type === 'port' || flowActive.has(n.id) ? 'flow-on' : 'flow-off' })) : nodes),
+    [nodes, flowActive, evActive],
   );
 
   const selectedIds = nodes.filter((n) => n.selected && n.type !== 'port').map((n) => n.id);
@@ -604,11 +624,10 @@ function EditorInner() {
             ▶<span className="lbl"> Simular</span>
           </button>
           <button
-            className={`flow-btn ${flowCheck ? 'active' : ''}`}
-            onClick={() => (flowCheck ? setFlowCheck(null) : startFlowCheck())}
-            disabled={!flowCheck && (issues.length > 0 || evMode)}
-            {...(evMode ? { title: 'Verificar fluxo no Planeamento de Acontecimentos chega numa próxima versão' } : {})}
-            title={issues.length ? 'Corrija os problemas do modelo para poder verificar o fluxo' : 'Ver as entidades a percorrer o fluxograma, passo a passo'}
+            className={`flow-btn ${flowCheck || evCheck ? 'active' : ''}`}
+            onClick={() => (evMode ? (evCheck ? setEvCheck(null) : startEvCheck()) : flowCheck ? setFlowCheck(null) : startFlowCheck())}
+            disabled={!flowCheck && !evCheck && issues.length > 0}
+            title={issues.length ? 'Corrija os problemas do modelo para poder verificar o fluxo' : evMode ? 'Executar os acontecimentos um a um e ver a lista de acontecimentos futuros e os ficheiros' : 'Ver as entidades a percorrer o fluxograma, passo a passo'}
           >
             🔍<span className="lbl"> Verificar fluxo</span>
           </button>
@@ -820,6 +839,7 @@ function EditorInner() {
         </aside>
         </ModelContext.Provider>
       </div>
+      {evCheck && evMode && <EventsCheckPanel result={evCheck} model={model} step={evStep} onStep={gotoEvStep} onClose={() => setEvCheck(null)} />}
       {flowCheck && flowPlayer && <FlowCheckPanel player={flowPlayer} model={model} selected={flowSelected} onSelect={setFlowSelected} onClose={() => setFlowCheck(null)} />}
       {!flowCheck && issues.length > 0 && issuesOpen && (
         <footer className="issues">

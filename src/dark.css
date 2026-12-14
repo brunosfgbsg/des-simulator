@@ -206,3 +206,6 @@ html[data-theme="dark"] .mode-soon { color: #fbbf24; }
 html[data-theme="dark"] .canvas-tools .routine-tab.active { background: #431407; border-color: #9a3412; border-bottom-color: #fb923c; color: #fed7aa; }
 html[data-theme="dark"] .canvas-tools .routine-tab.start.active { background: #172554; border-color: #1e40af; border-bottom-color: #60a5fa; color: #bfdbfe; }
 html[data-theme="dark"] .canvas-tools .routine-tab.add { color: #fb923c; }
+html[data-theme="dark"] .ev-col { border-color: #374151; }
+html[data-theme="dark"] .ev-fel th, html[data-theme="dark"] .ev-fel td { border-color: #1f2937; }
+html[data-theme="dark"] .ev-fel tr.next td { background: #422006; }

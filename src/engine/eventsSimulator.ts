@@ -22,7 +22,7 @@ import { flattenModel } from '../model/submodels';
 import { describeDistribution } from '../editor/blockCatalog';
 import { Rng, sample, sampleExpo, sampleNormal, sampleTriangular, sampleUniform } from './rng';
 import { Tally, TimeWeighted } from './stats';
-import { EventList, SimulationError, type ReplicationResult, type RunOptions, type TallyResult, type TimeResult, type TraceEntry, type TraceKind } from './simulator';
+import { EventList, SimulationError, type EventSnapshot, type ReplicationResult, type RunOptions, type TallyResult, type TimeResult, type TraceEntry, type TraceKind } from './simulator';
 
 interface Entity {
   id: number;
@@ -339,6 +339,23 @@ export function runEventsReplication(original: Model, replication: number, opts:
     }
   };
 
+  const snapshot = (routineId: string, entity: Entity | null) => {
+    if (!opts.eventSnapshot) return;
+    const list: (EventSnapshot['fel'][number] & { seq: number })[] = [];
+    fel.forEachOrdered((time, seq, ev) => {
+      if (ev.kind === 'event') list.push({ t: time, seq, eventId: ev.blockId, entity: ev.entity?.id ?? 0, ...(ev.newType !== undefined ? { newType: ev.newType } : {}) });
+    });
+    list.sort((a, b) => a.t - b.t || a.seq - b.seq);
+    opts.eventSnapshot({
+      t: tnow,
+      routineId,
+      entity: entity?.id ?? 0,
+      fel: list.map(({ seq: _s, ...x }) => x),
+      files: Object.fromEntries([...files.values()].map((f) => [f.def.name, f.items.map((w) => w.entity.id)])),
+      variables: Object.fromEntries(vars),
+    });
+  };
+
   const updateTimeStats = () => {
     for (const t of timeStats) t.stat.set(tnow, evalExpr(t.expr, ctxFor(null)));
   };
@@ -378,7 +395,10 @@ export function runEventsReplication(original: Model, replication: number, opts:
   };
   for (let k = 1; k <= bins; k++) fel.push(k === bins ? runLength : k * binWidth, { kind: 'sample' });
   fel.push(runLength, { kind: 'end' }, true);
-  if (startBlock) runRoutine(startBlock.id, null);
+  if (startBlock) {
+    runRoutine(startBlock.id, null);
+    snapshot(startBlock.id, null);
+  }
   updateTimeStats();
 
   // --- Ciclo principal: próximo acontecimento, avançar o relógio, executar a rotina
@@ -412,6 +432,7 @@ export function runEventsReplication(original: Model, replication: number, opts:
     const entity = ev.newType !== undefined ? newEntity(ev.newType) : ev.entity;
     if (T) tr(entity, 'create', ev.blockId, `acontecimento ${blocks.get(ev.blockId)?.name ?? '?'}${ev.newType !== undefined && entity ? ` (entidade nova n.º ${entity.id})` : ''}`);
     runRoutine(ev.blockId, entity);
+    snapshot(ev.blockId, entity);
     updateTimeStats();
   }
   tnow = runLength;
