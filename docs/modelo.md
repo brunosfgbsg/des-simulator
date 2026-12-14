@@ -140,7 +140,7 @@ No modo `events` o modelo é um conjunto de rotinas. Cada bloco tem o campo
 `routine` com o id do bloco que começa a sua rotina (`evStart` ou `evEvent`);
 o editor mostra cada rotina num separador. As ligações só podem unir blocos da
 mesma rotina e todas as saídas têm de estar ligadas: cada caminho termina num
-bloco Fim de acontecimento (`evEnd`).
+bloco Terminar acontecimento (`evEnd`).
 
 | Bloco | `type` | Campos |
 | --- | --- | --- |
@@ -150,7 +150,7 @@ bloco Fim de acontecimento (`evEnd`).
 | Inserir no ficheiro | `evInsert` | `file`, `entity` (`current`, `removed`) |
 | Remover do ficheiro | `evRemove` | `file`, `which` (`first`: erro se o ficheiro estiver vazio; `current`) |
 | Eliminar entidade | `evDispose` | `entity` |
-| Fim de acontecimento | `evEnd` | sem saídas; termina a rotina |
+| Terminar acontecimento | `evEnd` | sem saídas; termina a rotina |
 
 Decidir, Atribuir e Registar são comuns aos dois modos (Atribuir e Registar
 têm também `entity`). Neste modo o Decidir tem mais dois tipos, `mode: "queue"`

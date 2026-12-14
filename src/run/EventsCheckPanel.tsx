@@ -36,10 +36,12 @@ export function EventsCheckPanel({ result, model, step, onStep, onClose, auto, o
       <div className="flow-controls">
         <strong className="flow-title">🔍 Acontecimento a acontecimento</strong>
         <button onClick={() => onStep(0)} disabled={step === 0} title="Primeiro">⏮</button>
-        <button onClick={() => onStep(step - 1)} disabled={step === 0} title="Anterior">◀</button>
-        <button className="flow-play" onClick={() => onStep(step + 1)} disabled={last} title="Executar o acontecimento seguinte">▶</button>
+        <button onClick={() => onStep(step - 1)} disabled={step === 0} title="Acontecimento anterior">◀︎</button>
+        <button className={`flow-play ${auto ? 'on' : ''}`} onClick={() => onAuto(!auto)} disabled={last && !auto} title={auto ? 'Pausa' : 'Reproduzir: o token percorre cada rotina e passa sozinho ao acontecimento seguinte'}>
+          {auto ? '⏸︎' : '▶︎'}
+        </button>
+        <button onClick={() => onStep(step + 1)} disabled={last} title="Executar só o acontecimento seguinte">▶︎|</button>
         <button onClick={() => onStep(n - 1)} disabled={last} title="Último">⏭</button>
-        <button className={`flow-auto ${auto ? 'on' : ''}`} onClick={() => onAuto(!auto)} disabled={last && !auto} title={auto ? 'Parar a reprodução automática' : 'Reproduzir: o token percorre cada rotina e passa ao acontecimento seguinte'}>{auto ? '⏸' : '⏯'}</button>
         <input type="range" min={0} max={Math.max(0, n - 1)} value={step} onChange={(e) => onStep(Number(e.target.value))} aria-label="Acontecimento" />
         <span className="flow-clock">{n ? `${step + 1} de ${n}` : 'sem acontecimentos'}{cur ? ` · TNOW = ${fmt(cur.t)} ${model.settings.timeUnit}` : ''}</span>
         <button className="flow-close" onClick={onClose} title="Fechar">✕</button>

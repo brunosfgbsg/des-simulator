@@ -126,7 +126,7 @@ function routineBuilder(blocks: B[], connections: C[]) {
   const at = (i: number) => ({ x: (i % 4) * 230 + (i >= 4 ? 230 : 0), y: i >= 4 ? 170 * Math.floor(i / 4) : 0 });
   /** Posição de um bloco de um ramo lateral: por cima do bloco `i`. */
   const above = (i: number) => ({ x: at(i).x, y: at(i).y - 140 });
-  /** Fim de acontecimento a seguir a `from` (saída `port`). */
+  /** Terminar acontecimento a seguir a `from` (saída `port`). */
   const end = (routine: string, id: string, name: string, position: { x: number; y: number }, from: string, port = 'out') => {
     blocks.push({ id, routine, type: 'evEnd', name, position });
     link(from, id, port);
@@ -139,14 +139,14 @@ type Stage = { stage: string; queue: string; active: string; cap: string; endEve
 /**
  * Passos para servir a entidade `who` num servidor com fila: entra na fila e,
  * se o ficheiro de ativos tiver lugar, sai da fila, ocupa o servidor e planeia
- * o fim do serviço. Se não houver lugar, a rotina termina (Fim de acontecimento).
+ * o fim do serviço. Se não houver lugar, a rotina termina (Terminar acontecimento).
  * Devolve o primeiro e o último bloco do ramo principal.
  */
 function serveSteps(r: ReturnType<typeof routineBuilder>, routine: string, i0: number, p: Stage, who: 'current' | 'removed') {
   const id = (s: string) => `${routine}_${p.stage}_${s}`;
   r.add({ id: id('fila'), routine, type: 'evInsert', name: `${p.stage}: entrar na fila`, position: r.at(i0), file: p.queue, entity: who });
   r.add({ id: id('livre'), routine, type: 'decide', name: `${p.stage}: há lugar?`, position: r.at(i0 + 1), mode: 'active', file: p.active, branches: [{ port: 'p1', label: 'Sim', condition: `NEF(${p.active}) < ${p.cap}` }], elsePort: 'senao' });
-  r.end(routine, id('espera'), `${p.stage}: fim (fica à espera)`, r.above(i0 + 1), id('livre'), 'senao');
+  r.end(routine, id('espera'), `${p.stage}: terminar (fica à espera)`, r.above(i0 + 1), id('livre'), 'senao');
   r.add({ id: id('sair'), routine, type: 'evRemove', name: `${p.stage}: sair da fila`, position: r.at(i0 + 2), file: p.queue, which: 'first' });
   r.add({ id: id('ocupar'), routine, type: 'evInsert', name: `${p.stage}: ocupar`, position: r.at(i0 + 3), file: p.active, entity: 'removed' });
   r.add({ id: id('fim'), routine, type: 'evSchedule', name: `${p.stage}: planear fim`, position: r.at(i0 + 4), eventId: p.endEvent, delay: p.service, entity: 'removed' });
@@ -165,7 +165,7 @@ function resumeSteps(r: ReturnType<typeof routineBuilder>, routine: string, i0: 
   const id = (s: string) => `${routine}_${p.stage}_${s}`;
   r.add({ id: id('hafila'), routine, type: 'decide', name: `${p.stage}: há fila?`, position: r.at(i0), mode: 'queue', file: p.queue, branches: [{ port: 'p1', label: 'Sim', condition: `NEF(${p.queue}) > 0` }], elsePort: 'senao' });
   if (onEmpty) r.link(id('hafila'), onEmpty, 'senao');
-  else r.end(routine, id('livre'), `${p.stage}: fim (fica livre)`, r.above(i0), id('hafila'), 'senao');
+  else r.end(routine, id('livre'), `${p.stage}: terminar (fica livre)`, r.above(i0), id('hafila'), 'senao');
   r.add({ id: id('prox'), routine, type: 'evRemove', name: `${p.stage}: próximo da fila`, position: r.at(i0 + 1), file: p.queue, which: 'first' });
   r.add({ id: id('reocupar'), routine, type: 'evInsert', name: `${p.stage}: ocupar de novo`, position: r.at(i0 + 2), file: p.active, entity: 'removed' });
   r.add({ id: id('refim'), routine, type: 'evSchedule', name: `${p.stage}: planear novo fim`, position: r.at(i0 + 3), eventId: p.endEvent, delay: p.service, entity: 'removed' });
@@ -184,13 +184,13 @@ function bankEvents(): Model {
   r.add({ id: 'inicio', type: 'evStart', name: 'Início', position: r.at(0) });
   r.add({ id: 'primeira', routine: 'inicio', type: 'evSchedule', name: 'Primeira chegada', position: r.at(1), eventId: 'chegada', delay: { type: 'constant', value: 0 }, entity: 'new', entityType: 'Cliente' });
   r.link('inicio', 'primeira');
-  r.end('inicio', 'fim_inicio', 'Fim do Início', r.at(2), 'primeira');
+  r.end('inicio', 'fim_inicio', 'Terminar Início', r.at(2), 'primeira');
   r.add({ id: 'chegada', type: 'evEvent', name: 'Chegada', position: r.at(0) });
   r.add({ id: 'proxima', routine: 'chegada', type: 'evSchedule', name: 'Próxima chegada', position: r.at(1), eventId: 'chegada', delay: { type: 'exponential', mean: 1 }, entity: 'new', entityType: 'Cliente' });
   r.link('chegada', 'proxima');
   const serve = serveSteps(r, 'chegada', 2, stage, 'current');
   r.link('proxima', serve.first);
-  r.end('chegada', 'fim_chegada', 'Fim da chegada', r.at(7), serve.last);
+  r.end('chegada', 'fim_chegada', 'Terminar chegada', r.at(7), serve.last);
   r.add({ id: 'fim', type: 'evEvent', name: 'Fim de atendimento', position: r.at(0) });
   r.add({ id: 'libertar', routine: 'fim', type: 'evRemove', name: 'Libertar a caixa', position: r.at(1), file: 'Ativos_Caixas', which: 'current' });
   r.add({ id: 'saida', routine: 'fim', type: 'evDispose', name: 'Cliente sai', position: r.at(2), entity: 'current' });
@@ -198,7 +198,7 @@ function bankEvents(): Model {
   r.link('libertar', 'saida');
   const resume = resumeSteps(r, 'fim', 3, stage);
   r.link('saida', resume.first);
-  r.end('fim', 'fim_atend', 'Fim do atendimento', r.at(7), resume.last);
+  r.end('fim', 'fim_atend', 'Terminar atendimento', r.at(7), resume.last);
   return {
     ...emptyModel(),
     mode: 'events',
@@ -222,14 +222,14 @@ function twoStageEvents(): Model {
   r.add({ id: 'inicio', type: 'evStart', name: 'Início', position: r.at(0) });
   r.add({ id: 'primeira', routine: 'inicio', type: 'evSchedule', name: 'Primeira chegada', position: r.at(1), eventId: 'chegada', delay: { type: 'constant', value: 0 }, entity: 'new', entityType: 'Carro' });
   r.link('inicio', 'primeira');
-  r.end('inicio', 'fim_inicio', 'Fim do Início', r.at(2), 'primeira');
+  r.end('inicio', 'fim_inicio', 'Terminar Início', r.at(2), 'primeira');
 
   r.add({ id: 'chegada', type: 'evEvent', name: 'Chegada', position: r.at(0) });
   r.add({ id: 'proxima', routine: 'chegada', type: 'evSchedule', name: 'Próxima chegada', position: r.at(1), eventId: 'chegada', delay: { type: 'exponential', mean: 10 }, entity: 'new', entityType: 'Carro' });
   r.link('chegada', 'proxima');
   const serveInsp = serveSteps(r, 'chegada', 2, insp, 'current');
   r.link('proxima', serveInsp.first);
-  r.end('chegada', 'fim_chegada', 'Fim da chegada', r.at(7), serveInsp.last);
+  r.end('chegada', 'fim_chegada', 'Terminar chegada', r.at(7), serveInsp.last);
 
   // Fim da inspeção: liberta o inspetor, serve o próximo carro da inspeção (se
   // houver) e manda o carro inspecionado para a reparação.
@@ -240,7 +240,7 @@ function twoStageEvents(): Model {
   const res = resumeSteps(r, 'fim_insp', 2, insp, toRep.first);
   r.link('lib_insp', res.first);
   r.link(res.last, toRep.first);
-  r.end('fim_insp', 'fim_fim_insp', 'Fim da inspeção', r.at(11), toRep.last);
+  r.end('fim_insp', 'fim_fim_insp', 'Terminar inspeção', r.at(11), toRep.last);
 
   r.add({ id: 'fim_rep', type: 'evEvent', name: 'Fim de reparação', position: r.at(0) });
   r.add({ id: 'lib_rep', routine: 'fim_rep', type: 'evRemove', name: 'Libertar o mecânico', position: r.at(1), file: 'Ativos_Reparacao', which: 'current' });
@@ -251,7 +251,7 @@ function twoStageEvents(): Model {
   r.link('tempo', 'saida');
   const resRep = resumeSteps(r, 'fim_rep', 4, rep);
   r.link('saida', resRep.first);
-  r.end('fim_rep', 'fim_fim_rep', 'Fim da reparação', r.at(8), resRep.last);
+  r.end('fim_rep', 'fim_fim_rep', 'Terminar reparação', r.at(8), resRep.last);
   return {
     ...emptyModel(),
     mode: 'events',

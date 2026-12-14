@@ -142,7 +142,7 @@ export function validateEventsModel(model: Model, issues: ValidationIssue[]): Va
     else checkExpr(t.expression, `estatística contínua "${t.name}"`, `ts:${t.name}`);
   }
 
-  // --- Ligações: só dentro da mesma rotina; todas as saídas ligadas (a rotina termina num Fim de acontecimento).
+  // --- Ligações: só dentro da mesma rotina; todas as saídas ligadas (a rotina termina num Terminar acontecimento).
   const used = new Set<string>();
   for (const c of model.connections) {
     const from = blocks.get(c.from);
@@ -162,7 +162,7 @@ export function validateEventsModel(model: Model, issues: ValidationIssue[]): Va
     for (const port of outputPorts(b)) {
       if (used.has(`${b.id}:${port}`)) continue;
       const label = b.type === 'decide' ? (port === b.elsePort ? 'Senão' : b.branches.find((br) => br.port === port)?.label ?? port) : '';
-      add(`"${b.name}": a saída${label ? ` "${label}"` : ''} não está ligada; termine a rotina com um bloco Fim de acontecimento`, b.id);
+      add(`"${b.name}": a saída${label ? ` "${label}"` : ''} não está ligada; termine a rotina com um bloco Terminar acontecimento`, b.id);
     }
   }
   return issues;
