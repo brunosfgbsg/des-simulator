@@ -182,7 +182,9 @@ export function processUsesResource(b: ProcessBlock): boolean {
 export interface HoldBlock extends BlockBase, QueueProps {
   type: 'hold';
   /** Esperar por condição (por omissão) ou por sinal enviado por um bloco Sinal. */
-  mode?: 'condition' | 'signal';
+  mode?: 'condition' | 'signal' | 'time';
+  /** Modo tempo: tempo máximo de espera de cada entidade (expressão, avaliada à chegada). */
+  maxWait?: string;
   /** Modo sinal: código do sinal por que espera (expressão, avaliada quando a entidade chega). */
   signal?: string;
   /** Expressão lógica, ex.: "NRL(Forno) >= 2" ou "Aberto == 1". */
@@ -217,6 +219,13 @@ export interface MatchBlock extends BlockBase {
   inputs: number;
   matchBy: 'any' | 'attribute';
   attribute?: string;
+  /**
+   * Agrupar: as entidades sincronizadas formam um grupo que sai pela saída 1
+   * (a da entrada 1 leva as outras). Temporário: o Separar devolve-as;
+   * permanente: as outras saem do sistema.
+   */
+  group?: boolean;
+  groupTemporary?: boolean;
   /** Prefixo das filas: a fila da entrada i chama-se `${queueName}_${i}`. */
   queueName: string;
 }
@@ -494,7 +503,7 @@ export function outputPorts(block: Block): string[] {
     case 'decide':
       return [...block.branches.map((b) => b.port), block.elsePort];
     case 'match':
-      return matchPorts(block, 'out');
+      return block.group ? ['out1'] : matchPorts(block, 'out');
     case 'separate':
       return block.mode === 'duplicate' ? [DEFAULT_PORT, 'dup'] : [DEFAULT_PORT];
     default:

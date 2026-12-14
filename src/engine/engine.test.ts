@@ -311,3 +311,26 @@ describe('Reter por sinal e bloco Sinal', () => {
     expect(r.records.Espera.n).toBe(3);
   });
 });
+
+describe('Reter por tempo máximo de espera', () => {
+  const timed = (maxWait: string, releaseCount = '1'): Model => {
+    const m = gate();
+    m.blocks = m.blocks.map((b) => (b.type === 'hold' ? { ...b, mode: 'time' as const, maxWait, releaseCount } : b));
+    return m;
+  };
+  it('cada entidade sai quando acaba o seu tempo', () => {
+    const r = runReplication(timed('3'), 1);
+    expect(r.records.Espera.n).toBe(10);
+    expect(r.records.Espera.mean).toBeCloseTo(3, 9);
+    expect(r.records.Espera.min).toBeCloseTo(3, 9);
+  });
+  it('com 2 a libertar sai também a seguinte da fila', () => {
+    // 0 sai em 3 com a 1 (espera 2); 2 sai em 5 com a 3; ... → média 2,5.
+    const r = runReplication(timed('3', '2'), 1);
+    expect(r.records.Espera.n).toBe(10);
+    expect(r.records.Espera.mean).toBeCloseTo(2.5, 9);
+  });
+  it('valida o tempo em falta', () => {
+    expect(validateModel(timed('')).map((i) => i.message).join()).toMatch(/falta o tempo máximo de espera/);
+  });
+});

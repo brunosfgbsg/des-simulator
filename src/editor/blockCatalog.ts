@@ -16,7 +16,7 @@ export const BLOCK_CATALOG: Record<BlockType, BlockInfo> = {
   delay: { label: 'Esperar', color: '#7c3aed', icon: '⏱', description: 'Atraso com duração aleatória' },
   assign: { label: 'Atribuir', color: '#0891b2', icon: '=', description: 'Calcula variáveis globais ou atributos' },
   decide: { label: 'Decidir', color: '#db2777', icon: '◇', description: 'Escolhe o caminho por probabilidade ou condição' },
-  hold: { label: 'Reter', color: '#0d9488', icon: '✋', description: 'Retém as entidades numa fila até uma condição ser verdadeira ou até receber um sinal' },
+  hold: { label: 'Reter', color: '#0d9488', icon: '✋', description: 'Retém as entidades numa fila até uma condição ser verdadeira, até receber um sinal ou durante um tempo máximo' },
   batch: { label: 'Juntar', color: '#4d7c0f', icon: '📦', description: 'Junta N entidades num lote que segue como uma só (temporário ou permanente)' },
   separate: { label: 'Separar', color: '#0369a1', icon: '✂️', description: 'Desfaz um lote temporário ou cria cópias da entidade' },
   match: { label: 'Sincronizar', color: '#b45309', icon: '🔗', description: 'Espera até haver uma entidade em cada entrada (com o mesmo atributo, se quiser) e deixa-as sair juntas' },
@@ -70,10 +70,11 @@ export function summarizeBlock(b: Block, resourceName: (id: string) => string): 
         : `por condição (${b.branches.length + 1} saídas)`;
     case 'batch': return `lote de ${b.size}` + (b.groupBy === 'attribute' ? ` · mesmo ${b.attribute ?? '?'}` : '') + (b.temporary ? ' · temporário' : ' · permanente') + (b.early ? ' · flexível' : '');
     case 'separate': return b.mode === 'duplicate' ? `${b.copies ?? '1'} cópia(s)` : 'desfaz o lote';
-    case 'match': return `${b.inputs} entradas` + (b.matchBy === 'attribute' ? ` · mesmo ${b.attribute ?? '?'}` : '');
+    case 'match': return `${b.inputs} entradas` + (b.matchBy === 'attribute' ? ` · mesmo ${b.attribute ?? '?'}` : '') + (b.group ? (b.groupTemporary === false ? ' · grupo permanente' : ' · grupo temporário') : '');
     case 'signal': return `sinal ${b.signal}` + (b.limit?.trim() ? ` · máx. ${b.limit}` : ' · todas');
     case 'hold':
       if (b.mode === 'signal') return `espera sinal ${b.signal ?? ''}`;
+      if (b.mode === 'time') return `espera no máx. ${b.maxWait ?? '?'}` + (b.releaseCount && b.releaseCount.trim() !== '1' ? ` · liberta ${b.releaseCount}` : '');
       return (b.condition ? `até ${b.condition}` : '(sem condição)') + (b.releaseCount && b.releaseCount.trim() !== '1' ? ` · liberta ${b.releaseCount}` : '');
     case 'record': return b.statistic;
     case 'dispose': return '';

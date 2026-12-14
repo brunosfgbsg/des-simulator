@@ -252,7 +252,7 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
               options={[2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) }))}
             />
           </Field>
-          <Field label="Juntar">
+          <Field label="Modo de sincronização">
             <Select
               value={block.matchBy}
               onChange={(matchBy) => set({ matchBy, attribute: matchBy === 'attribute' ? (block.attribute ?? model.attributes[0]?.name) : block.attribute })}
@@ -270,45 +270,95 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
                 <Select value={block.attribute ?? ''} onChange={(attribute) => set({ attribute })} options={[{ value: '', label: '(escolha)' }, ...model.attributes.map((a) => ({ value: a.name, label: a.name }))]} />
               </Field>
             ))}
+          <label className="inline-check" title="As entidades sincronizadas saem juntas num grupo, pela saída 1">
+            <input
+              type="checkbox"
+              checked={!!block.group}
+              onChange={(e) => {
+                if (e.target.checked) for (let i = 2; i <= block.inputs; i++) onRemovePort(`out${i}`);
+                set({ group: e.target.checked, groupTemporary: block.groupTemporary ?? true });
+              }}
+            />{' '}
+            Juntar num grupo
+          </label>
+          {block.group && (
+            <Field label="Tipo de grupo">
+              <Select
+                value={block.groupTemporary === false ? 'perm' : 'temp'}
+                onChange={(v) => set({ groupTemporary: v === 'temp' })}
+                options={[
+                  { value: 'temp', label: 'Temporário (o Separar desfaz)' },
+                  { value: 'perm', label: 'Permanente' },
+                ]}
+              />
+            </Field>
+          )}
           <Field label="Filas">
             <code className="queue-name">{blockQueueNames(block).join(', ')}</code>
             <span className="field-hint">Automáticas, a partir do nome do bloco. Disciplina FIFO.</span>
           </Field>
           <p className="panel-desc">
-            Cada entidade espera na fila da sua entrada. Quando há uma em cada fila{block.matchBy === 'attribute' ? ' com o mesmo valor do atributo' : ''}, saem todas ao mesmo tempo, cada
-            uma pela saída com o número da sua entrada. Útil para montagens (peça A + peça B) ou para juntar um pedido com o seu documento.
+            Cada entidade espera na fila da sua entrada. Quando há uma em cada fila{block.matchBy === 'attribute' ? ' com o mesmo valor do atributo' : ''}, saem todas ao mesmo tempo
+            {block.group
+              ? `, num grupo que segue pela saída 1 (a entidade da entrada 1 leva as outras${block.groupTemporary === false ? '; as outras saem do sistema' : '; o Separar devolve-as'}).`
+              : ', cada uma pela saída com o número da sua entrada.'} Útil para montagens (peça A + peça B) ou para juntar um pedido com o seu documento.
           </p>
         </>
       )}
 
-      {block.type === 'hold' && block.mode === 'signal' && (
+      {block.type === 'hold' && (
         <>
           <Field label="Esperar por">
-            <Select value="signal" onChange={(mode) => set({ mode })} options={[{ value: 'condition', label: 'Condição' }, { value: 'signal', label: 'Sinal' }]} />
+            <Select
+              value={block.mode ?? 'condition'}
+              onChange={(mode) => set({ mode, signal: block.signal ?? '1', maxWait: block.maxWait ?? '10', releaseCount: block.releaseCount ?? '1' })}
+              options={[
+                { value: 'condition', label: 'Condição' },
+                { value: 'signal', label: 'Sinal' },
+                { value: 'time', label: 'Tempo máximo de espera' },
+              ]}
+            />
           </Field>
-          <Field label="Código do sinal" hint="Número ou expressão (avaliada quando a entidade chega, pode usar atributos). A entidade fica retida até um bloco Sinal enviar este código.">
-            <ExprInput value={block.signal ?? '1'} onChange={(signal) => set({ signal })} />
-          </Field>
+          {block.mode === 'signal' && (
+            <Field label="Código do sinal" hint="Número ou expressão (avaliada quando a entidade chega, pode usar atributos). A entidade fica retida até um bloco Sinal enviar este código.">
+              <ExprInput value={block.signal ?? '1'} onChange={(signal) => set({ signal })} />
+            </Field>
+          )}
+          {block.mode === 'time' && (
+            <Field label="Tempo máximo de espera" hint="Contado para cada entidade desde que chega (número ou expressão, avaliada à chegada; pode usar atributos ou distribuições).">
+              <ExprInput value={block.maxWait ?? ''} onChange={(maxWait) => set({ maxWait })} />
+            </Field>
+          )}
+          {(block.mode ?? 'condition') === 'condition' && (
+            <Field label="Deixar passar quando" hint="Condição lógica. Enquanto for verdadeira, as entidades passam uma de cada vez; caso contrário esperam na fila.">
+              <ExprInput value={block.condition} onChange={(condition) => set({ condition })} />
+            </Field>
+          )}
+          {block.mode !== 'signal' && (
+            <Field
+              label="Entidades a libertar"
+              hint={
+                block.mode === 'time'
+                  ? 'Quantas saem quando acaba o tempo de uma entidade: ela e as primeiras da fila (número ou expressão). Se forem mais do que as que estão na fila, saem todas.'
+                  : 'Quantas saem de cada vez que a condição é verdadeira (número ou expressão, ex.: NRL(Recurso_1)). Se forem mais do que as que estão na fila, saem todas.'
+              }
+            >
+              <ExprInput value={block.releaseCount ?? '1'} onChange={(releaseCount) => set({ releaseCount })} />
+            </Field>
+          )}
           {queueFields(block)}
-        </>
-      )}
-
-      {block.type === 'hold' && block.mode !== 'signal' && (
-        <>
-          <Field label="Esperar por">
-            <Select value="condition" onChange={(mode) => set({ mode, signal: block.signal ?? '1' })} options={[{ value: 'condition', label: 'Condição' }, { value: 'signal', label: 'Sinal' }]} />
-          </Field>
-          <Field label="Deixar passar quando" hint="Condição lógica. Enquanto for verdadeira, as entidades passam uma de cada vez; caso contrário esperam na fila.">
-            <ExprInput value={block.condition} onChange={(condition) => set({ condition })} />
-          </Field>
-          <Field label="Entidades a libertar" hint="Quantas saem de cada vez que a condição é verdadeira (número ou expressão, ex.: NRL(Recurso_1)). Se forem mais do que as que estão na fila, saem todas.">
-            <ExprInput value={block.releaseCount ?? '1'} onChange={(releaseCount) => set({ releaseCount })} />
-          </Field>
-          {queueFields(block)}
-          <p className="panel-desc">
-            A condição é testada quando a entidade chega e de novo sempre que algo muda no sistema (outra entidade chega ou sai, um
-            recurso é libertado, uma variável muda...). Usa os atributos da primeira entidade da fila. Com 1 entidade a libertar, a condição volta a ser testada antes de cada uma; com N, saem até N de uma vez, por ordem da fila.
-          </p>
+          {(block.mode ?? 'condition') === 'condition' && (
+            <p className="panel-desc">
+              A condição é testada quando a entidade chega e de novo sempre que algo muda no sistema (outra entidade chega ou sai, um
+              recurso é libertado, uma variável muda...). Usa os atributos da primeira entidade da fila. Com 1 entidade a libertar, a condição volta a ser testada antes de cada uma; com N, saem até N de uma vez, por ordem da fila.
+            </p>
+          )}
+          {block.mode === 'time' && (
+            <p className="panel-desc">
+              Cada entidade tem o seu próprio relógio: sai quando passar o tempo máximo desde a sua chegada. Com N entidades a libertar, saem com ela as
+              N − 1 primeiras da fila.
+            </p>
+          )}
         </>
       )}
 

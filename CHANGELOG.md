@@ -3,6 +3,14 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.6.6 (2026-12-14)
+- Reter: novo modo "Tempo máximo de espera", contado para cada entidade desde
+  a sua chegada; com N entidades a libertar saem com ela as N − 1 primeiras da
+  fila. Também disponível nas Experiências
+- Sincronizar: "Juntar" passa a "Modo de sincronização"; nova opção "Juntar
+  num grupo" (temporário ou permanente) em que as entidades sincronizadas saem
+  juntas pela saída 1 e o Separar desfaz o grupo temporário
+
 ## v0.6.5 (2026-12-14)
 - Arrastar um submodelo sem ligações por fora para cima de uma ligação
   insere-o no meio dela, como os outros blocos (entra pela Entrada 1 e sai

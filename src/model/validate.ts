@@ -240,9 +240,14 @@ export function validateModel(original: Model): ValidationIssue[] {
         if (b.mode === 'signal') {
           if (!b.signal?.trim()) add(`${where}: falta o código do sinal`, b.id);
           else checkExpr(b.signal, `${where}, sinal`, b.id);
+        } else if (b.mode === 'time') {
+          if (!b.maxWait?.trim()) add(`${where}: falta o tempo máximo de espera`, b.id);
+          else checkExpr(b.maxWait, `${where}, tempo máximo de espera`, b.id);
         } else {
           if (!b.condition.trim()) add(`${where}: falta a condição para deixar passar`, b.id);
           else checkExpr(b.condition, where, b.id);
+        }
+        if (b.mode !== 'signal') {
           if (b.releaseCount !== undefined && !b.releaseCount.trim()) add(`${where}: falta o número de entidades a libertar`, b.id);
           else checkExpr(b.releaseCount, `${where}, entidades a libertar`, b.id);
         }
@@ -278,7 +283,7 @@ export function validateModel(original: Model): ValidationIssue[] {
         if (b.mode === 'duplicate') {
           if (!b.copies?.trim()) add(`${where}: falta o número de cópias`, b.id);
           else checkExpr(b.copies, `${where}, cópias`, b.id);
-        } else if (!model.blocks.some((x) => x.type === 'batch' && x.temporary)) add(`${where}: não há nenhum bloco Juntar com lote temporário`, b.id);
+        } else if (!model.blocks.some((x) => (x.type === 'batch' && x.temporary) || (x.type === 'match' && x.group && x.groupTemporary !== false))) add(`${where}: não há nenhum bloco Juntar ou Sincronizar com grupo temporário`, b.id);
         break;
       case 'match':
         if (!(Number.isInteger(b.inputs) && b.inputs >= 2 && b.inputs <= 5)) add(`${where}: o número de entradas tem de estar entre 2 e 5`, b.id);

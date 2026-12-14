@@ -44,7 +44,7 @@ export function mapExprs(m: Model, fn: (e: string) => string): Model {
         case 'delay': return { ...b, duration: dist(b.duration) };
         case 'assign': return { ...b, assignments: b.assignments.map((a) => ({ ...a, expression: fn(a.expression) })) };
         case 'decide': return { ...b, branches: b.branches.map((br) => (br.condition === undefined ? br : { ...br, condition: fn(br.condition) })) };
-        case 'hold': return { ...b, condition: fn(b.condition), ...(b.releaseCount === undefined ? {} : { releaseCount: fn(b.releaseCount) }), ...(b.signal === undefined ? {} : { signal: fn(b.signal) }) };
+        case 'hold': return { ...b, condition: fn(b.condition), ...(b.maxWait === undefined ? {} : { maxWait: fn(b.maxWait) }), ...(b.releaseCount === undefined ? {} : { releaseCount: fn(b.releaseCount) }), ...(b.signal === undefined ? {} : { signal: fn(b.signal) }) };
         case 'batch': {
           const opt = (k: 'earlyCondition' | 'earlySignal' | 'maxWait') => (b[k] === undefined ? {} : { [k]: fn(b[k]!) });
           return { ...b, size: fn(b.size), ...opt('earlyCondition'), ...opt('earlySignal'), ...opt('maxWait') };

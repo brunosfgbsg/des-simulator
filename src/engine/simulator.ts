@@ -86,6 +86,7 @@ type Ev =
   | { kind: 'resume'; entity: Entity; blockId: string; phase: number }
   | { kind: 'warmup' }
   | { kind: 'batchTimeout'; blockId: string; entity: Entity }
+  | { kind: 'holdTimeout'; blockId: string; entity: Entity }
   | { kind: 'sample' }
   | { kind: 'end' };
 
@@ -482,6 +483,13 @@ export function runReplication(original: Model, replication: number, opts: RunOp
   /** À chegada: passa logo se a fila estiver vazia e a condição for verdadeira. */
   const tryHold = (entity: Entity, b: HoldBlock): boolean => {
     const q = queues.get(b.id)!;
+    if (b.mode === 'time') {
+      const d = Math.max(0, evaluate(b.maxWait?.trim() || '0', entity));
+      q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++ }, tnow);
+      events.push(tnow + d, { kind: 'holdTimeout', blockId: b.id, entity });
+      if (T) tr(entity, 'queue', b.id, `fica retida na fila ${q.name} no máximo ${fmt(d)} (até t = ${fmt(tnow + d)})`, { details: [`tempo máximo de espera: ${b.maxWait} = ${fmt(d)}`] });
+      return false;
+    }
     if (b.mode === 'signal') {
       const code = evaluate(b.signal?.trim() || '0', entity);
       q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++, signal: code }, tnow);
@@ -514,7 +522,7 @@ export function runReplication(original: Model, replication: number, opts: RunOp
       if (guard > MAX_STEPS_PER_INSTANT) throw new SimulationError(`um bloco Reter deixa passar entidades sem fim no mesmo instante (t = ${tnow})`);
       let released = false;
       for (const b of holdBlocks) {
-        if (b.mode === 'signal') continue;
+        if (b.mode === 'signal' || b.mode === 'time') continue;
         const q = queues.get(b.id)!;
         const head = q.items[0];
         if (!head || !evaluate(b.condition, head.entity)) continue;
@@ -547,6 +555,29 @@ export function runReplication(original: Model, replication: number, opts: RunOp
         }
       if (!released) return;
     }
+  };
+
+  /**
+   * Reter por tempo: acabou o tempo máximo de espera da entidade. Se ainda
+   * espera, sai, e com ela as primeiras da fila até ao número a libertar.
+   */
+  const holdTimeout = (b: HoldBlock, entity: Entity) => {
+    const q = queues.get(b.id)!;
+    const i = q.items.findIndex((w) => w.entity === entity);
+    if (i < 0) return;
+    const want = Math.max(1, Math.floor(evaluate(b.releaseCount?.trim() || '1', entity)));
+    const inQueue = q.items.length;
+    const first = q.removeAt(i, tnow);
+    const out = [first];
+    while (out.length < want && q.items.length) out.push(q.shift(tnow));
+    out.forEach((w, k) => {
+      if (T) {
+        const details = k === 0 ? [`tempo máximo de espera atingido (entrou em t = ${fmt(w.enterTime)})`] : [`sai com a entidade n.º ${entity.id}, cujo tempo máximo acabou`];
+        if (want !== 1) details.push(`liberta ${out.length} de uma vez (pedidas ${want}, estavam ${inQueue} na fila)`);
+        tr(w.entity, 'leaveQueue', b.id, `sai da fila ${q.name} após esperar ${fmt(tnow - w.enterTime)}`, { details });
+      }
+      ready.push({ entity: w.entity, blockId: b.id, phase: 1 });
+    });
   };
 
   /** Bloco Sinal: liberta dos Reter em modo sinal as entidades que esperam pelo código. */
@@ -610,11 +641,32 @@ export function runReplication(original: Model, replication: number, opts: RunOp
         });
       return;
     }
-    qs.forEach((qq, i) => {
-      const w = qq.removeAt(pos[i], tnow);
+    const ws = qs.map((qq, i) => qq.removeAt(pos[i], tnow));
+    const note = `grupo de ${qs.length} entidades${byAttr ? ` com ${b.attribute} = ${fmt(want)}` : ''}`;
+    if (b.group) {
+      // Agrupar: a da entrada 1 segue pela saída 1 e leva as outras.
+      const head = ws[0].entity;
+      const others = ws.slice(1).map((w) => w.entity);
+      const temporary = b.groupTemporary !== false;
+      ws.slice(1).forEach((w, k) => {
+        if (T)
+          tr(w.entity, 'batch', b.id, temporary ? `sincronizada: entra no grupo da entidade n.º ${head.id}` : `sincronizada: junta-se de vez à entidade n.º ${head.id} (grupo permanente)`, {
+            details: [note, `esperou ${fmt(tnow - w.enterTime)} na fila ${qs[k + 1].name}`],
+          });
+        if (!temporary) dispose(w.entity, b.id);
+      });
+      if (temporary) head.members = [...(head.members ?? []), ...others];
       if (T)
-        tr(w.entity, 'leaveQueue', b.id, `sincronizada: sai da fila ${qq.name} após esperar ${fmt(tnow - w.enterTime)}`, {
-          details: [`grupo de ${qs.length} entidades${byAttr ? ` com ${b.attribute} = ${fmt(want)}` : ''}; sai pela saída ${i + 1}`],
+        tr(head, 'leaveQueue', b.id, `sincronizada: forma o grupo e sai da fila ${qs[0].name} após esperar ${fmt(tnow - ws[0].enterTime)}`, {
+          details: [note, temporary ? 'grupo temporário: o Separar devolve as entidades' : 'grupo permanente'],
+        });
+      ready.push({ entity: head, blockId: b.id, phase: 1, port: 'out1' });
+      return;
+    }
+    ws.forEach((w, i) => {
+      if (T)
+        tr(w.entity, 'leaveQueue', b.id, `sincronizada: sai da fila ${qs[i].name} após esperar ${fmt(tnow - w.enterTime)}`, {
+          details: [`${note}; sai pela saída ${i + 1}`],
         });
       ready.push({ entity: w.entity, blockId: b.id, phase: 1, port: `out${i + 1}` });
     });
@@ -1010,6 +1062,13 @@ export function runReplication(original: Model, replication: number, opts: RunOp
       for (const q of queues.values()) (series!.queues[q.name] ??= []).push(binMean(q, q.length));
       for (const r of resources.values()) (series!.resources[r.id] ??= []).push(binMean(r, r.busyStat));
       series!.system.push(binMean(wipTotal, wipTotal));
+      continue;
+    }
+    if (ev.kind === 'holdTimeout') {
+      holdTimeout(blocks.get(ev.blockId) as HoldBlock, ev.entity);
+      drainReady();
+      scanHolds();
+      updateTimeStats();
       continue;
     }
     if (ev.kind === 'batchTimeout') {

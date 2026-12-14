@@ -99,6 +99,13 @@ export function listParameters(model: Model): ParameterDef[] {
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), copies: String(v) })),
       });
     }
+    if (b.type === 'hold' && b.mode === 'time') {
+      out.push({
+        key: `block:${id}:holdMaxWait`, group: 'Reter', element: b.name, label: 'Tempo máximo de espera', kind: 'expression',
+        get: (m) => (blockOf(m, id) as typeof b).maxWait ?? '',
+        set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), maxWait: String(v) })),
+      });
+    }
     if (b.type === 'hold' && b.mode !== 'signal') {
       out.push({
         key: `block:${id}:releaseCount`, group: 'Reter', element: elName(b), label: 'Entidades a libertar', kind: 'expression',

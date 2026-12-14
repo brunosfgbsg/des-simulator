@@ -89,4 +89,37 @@ describe('bloco Sincronizar', () => {
     const f = runFlowCheck(matchModel(), 10);
     expect(f.steps.some((e) => e.kind === 'leaveQueue' && /sincronizada/.test(e.text))).toBe(true);
   });
+
+  describe('juntar num grupo', () => {
+    const grouped = (temporary: boolean): Model => {
+      const m = matchModel();
+      m.blocks = m.blocks.map((b) => (b.id === 'm' ? { ...b, group: true, groupTemporary: temporary } : b));
+      m.connections = m.connections.filter((c) => c.id !== 'c6' && c.id !== 'c8');
+      m.blocks = m.blocks.filter((b) => b.id !== 'rb' && b.id !== 'db');
+      if (temporary) {
+        m.blocks.push({ id: 'sp', type: 'separate', name: 'Separar', position: { x: 0, y: 0 }, mode: 'split' });
+        m.connections = m.connections.map((c) => (c.id === 'c5' ? { ...c, to: 'sp' } : c));
+        m.connections.push({ id: 'c9', from: 'sp', fromPort: 'out', to: 'ra' });
+      }
+      return m;
+    };
+    it('temporário: o grupo sai pela saída 1 e o Separar devolve as entidades', () => {
+      const m = grouped(true);
+      expect(validateModel(m)).toEqual([]);
+      const r = runReplication(m, 1);
+      // 5 pares: A espera j, B não espera → média (0+1+2+3+4)/10.
+      expect(r.records.EsperaA.n).toBe(10);
+      expect(r.records.EsperaA.mean).toBeCloseTo(1, 9);
+      expect(r.entities.A.out).toBe(5);
+      expect(r.entities.B.out).toBe(5);
+    });
+    it('permanente: só segue a entidade da entrada 1', () => {
+      const m = grouped(false);
+      expect(validateModel(m)).toEqual([]);
+      const r = runReplication(m, 1);
+      expect(r.records.EsperaA.n).toBe(5);
+      expect(r.records.EsperaA.mean).toBeCloseTo(2, 9);
+      expect(r.entities.B.out).toBe(5);
+    });
+  });
 });
