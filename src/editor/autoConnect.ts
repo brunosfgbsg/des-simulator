@@ -11,35 +11,61 @@ const widthOf = (b: Block) => (SQUARES.has(b.type) ? 56 : 190);
  * (e da mesma rotina, no Planeamento de Acontecimentos) com uma saída sem ligação.
  * Mede-se da saída (lado direito do bloco) à entrada do bloco novo (lado esquerdo).
  * Com `place`, o bloco novo passa para a direita do bloco a que ficou ligado.
+ * Sem `place` (bloco arrastado), a saída do bloco novo liga-se também à entrada
+ * livre mais próxima (de um bloco que ainda não tem nenhuma ligação de entrada).
  */
 export function autoConnect(m: Model, newId: string, visible: (b: Block) => boolean = () => true, place = false): Model {
   const nb = m.blocks.find((b) => b.id === newId);
-  if (!nb || !hasInput(nb)) return m;
-  const used = new Set(m.connections.map((c) => `${c.from}:${c.fromPort}`));
-  let best: { b: Block; port: string; d: number } | null = null;
-  const tx = nb.position.x;
-  const ty = nb.position.y + 30;
-  for (const b of m.blocks) {
-    if (b.id === newId || (b.parent ?? null) !== (nb.parent ?? null) || !visible(b)) continue;
-    const ports = outputPorts(b).filter((p) => !used.has(`${b.id}:${p}`));
-    ports.forEach((port, i) => {
-      const sx = b.position.x + widthOf(b);
-      const sy = b.position.y + 30 + i * 8;
-      const d = Math.hypot(tx - sx, ty - sy);
-      if (!best || d < best.d) best = { b, port, d };
-    });
+  if (!nb) return m;
+  const near = (b: Block) => b.id !== newId && (b.parent ?? null) === (nb.parent ?? null) && visible(b);
+  const nextId = (cs: Model['connections']) => uniqueId('c', cs.map((c) => c.id));
+  let blocks = m.blocks;
+  let connections = m.connections;
+  let from: Block | null = null;
+
+  // 1) Entrada do bloco novo ← saída livre mais próxima.
+  if (hasInput(nb)) {
+    const used = new Set(connections.map((c) => `${c.from}:${c.fromPort}`));
+    let best: { b: Block; port: string; d: number } | null = null;
+    const tx = nb.position.x;
+    const ty = nb.position.y + 30;
+    for (const b of m.blocks) {
+      if (!near(b)) continue;
+      outputPorts(b).filter((p) => !used.has(`${b.id}:${p}`)).forEach((port, i) => {
+        const d = Math.hypot(tx - (b.position.x + widthOf(b)), ty - (b.position.y + 30 + i * 8));
+        if (!best || d < best.d) best = { b, port, d };
+      });
+    }
+    if (best) {
+      const { b, port } = best as { b: Block; port: string };
+      from = b;
+      const toPort = inputPorts(nb)[0];
+      connections = [...connections, { id: nextId(connections), from: b.id, fromPort: port, to: newId, ...(toPort ? { toPort } : {}) }];
+      // Bloco posto com um toque (sem posição escolhida): fica à direita do bloco a que se liga.
+      if (place) {
+        const sq = (x: Block) => (SQUARES.has(x.type) ? 5 : 0);
+        blocks = blocks.map((x) => (x.id === newId ? { ...x, position: { x: b.position.x + widthOf(b) + 50, y: b.position.y + sq(b) - sq(x) } } : x));
+      }
+    }
   }
-  if (!best) return m;
-  const { b, port } = best as { b: Block; port: string };
-  const toPort = inputPorts(nb)[0];
-  // Bloco posto com um toque (sem posição escolhida): fica à direita do bloco a que se liga.
-  const sq = (x: Block) => (SQUARES.has(x.type) ? 5 : 0);
-  const blocks = place
-    ? m.blocks.map((x) => (x.id === newId ? { ...x, position: { x: b.position.x + widthOf(b) + 50, y: b.position.y + sq(b) - sq(x) } } : x))
-    : m.blocks;
-  return {
-    ...m,
-    blocks,
-    connections: [...m.connections, { id: uniqueId('c', m.connections.map((c) => c.id)), from: b.id, fromPort: port, to: newId, ...(toPort ? { toPort } : {}) }],
-  };
+
+  // 2) Bloco arrastado para um sítio escolhido: a sua saída → entrada livre mais próxima
+  //    (um bloco sem nenhuma ligação de entrada), para se poder pôr um bloco antes de outro.
+  const outs = outputPorts(nb);
+  if (!place && outs.length) {
+    const hasIn = new Set(connections.map((c) => c.to));
+    let best: { b: Block; d: number } | null = null;
+    const sx = nb.position.x + widthOf(nb);
+    const sy = nb.position.y + 30;
+    for (const b of m.blocks) {
+      if (!near(b) || b === from || !hasInput(b) || hasIn.has(b.id) || inputPorts(b).length > 1) continue;
+      const d = Math.hypot(b.position.x - sx, b.position.y + 30 - sy);
+      if (!best || d < best.d) best = { b, d };
+    }
+    if (best) {
+      const toPort = inputPorts(best.b)[0];
+      connections = [...connections, { id: nextId(connections), from: newId, fromPort: outs[0], to: best.b.id, ...(toPort ? { toPort } : {}) }];
+    }
+  }
+  return blocks === m.blocks && connections === m.connections ? m : { ...m, blocks, connections };
 }
