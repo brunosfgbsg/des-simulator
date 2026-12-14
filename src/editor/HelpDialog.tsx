@@ -91,6 +91,14 @@ export function HelpDialog({ onClose, onOpenExample }: { onClose: () => void; on
               </ol>
               <h3>Entidades, ficheiros e recursos</h3>
               <p>Cada acontecimento traz uma entidade, a <b>entidade atual</b>. O bloco Remover do ficheiro dá uma segunda, a <b>entidade retirada</b>; os blocos escolhem com qual trabalham. Nada acontece sozinho: uma entidade que não seja planeada, inserida num ficheiro ou eliminada deixa de existir.</p>
+              <h3>Entidade atual e entidade retirada</h3>
+              <ul>
+                <li><b>Atual (A):</b> a entidade que veio com o acontecimento, a indicada no Planear acontecimento que o planeou. É a mesma do princípio ao fim da rotina, mesmo depois de um Eliminar entidade (eliminar só regista a saída do sistema). A rotina Início não tem entidade atual.</li>
+                <li><b>Retirada (R):</b> não existe no início da rotina. Passa a existir quando um Remover do ficheiro «a primeira» (marcado <b>→R</b>) tira uma entidade de um ficheiro; um segundo Remover «a primeira» substitui-a pela nova.</li>
+                <li>Cada bloco mostra no canto a entidade com que trabalha: <b>A</b>, <b>R</b> ou <b>N</b> (nova). No Planear, Inserir, Eliminar, Atribuir, Registar e Decidir escolhe-se qual. No Decidir, a escolha só conta para os atributos usados nas condições; <code>NEF()</code>, variáveis e <code>TNOW</code> são o estado do sistema.</li>
+                <li>A validação percorre cada caminho da rotina: dá erro se um bloco usa a retirada antes de haver um Remover «a primeira» nesse caminho, ou se uma entidade já eliminada volta a ser planeada, inserida ou eliminada.</li>
+                <li>No Verificar rotinas o token mostra <b>A</b> e o número da entidade atual e, depois de um Remover, a bolinha azul <b>R</b> com a entidade retirada.</li>
+              </ul>
               <p>Os <b>ficheiros</b> declaram-se no painel do modelo. Uma fila de espera é um ficheiro; um recurso é um <b>ficheiro de ativos</b> (as unidades ocupadas) comparado com uma <b>variável de capacidade</b>. Ocupar é inserir no ficheiro de ativos e libertar é remover dele. O relatório mostra, para cada ficheiro, o tempo no ficheiro, o comprimento médio no tempo e as entradas, e para os ficheiros de ativos a utilização.</p>
               <h3>O padrão de um servidor com fila</h3>
               <p><b>Chegada:</b> planear a próxima chegada (entidade nova) · inserir a entidade atual na fila · Decidir do tipo <b>Ativo</b> (<code>NEF(Ativo) &lt; Capacidade</code>) · se não: Terminar acontecimento · se sim: remover a primeira da fila, inseri-la nos ativos, planear o seu Fim de serviço e Terminar acontecimento.</p>

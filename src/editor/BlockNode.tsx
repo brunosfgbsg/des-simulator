@@ -13,6 +13,7 @@ export function BlockNode({ id, data, selected }: NodeProps<BlockNodeType>) {
   const ports = outputPorts(block);
   const ins = inputPorts(block);
   const bad = issues.length > 0;
+  const ent = entityBadge(block);
   // Quando as portas mudam (Separar → Duplicar, entradas do Sincronizar, ramos do Decidir),
   // o React Flow tem de voltar a medir os pontos de ligação, senão os novos não aceitam ligações.
   const updateInternals = useUpdateNodeInternals();
@@ -33,6 +34,7 @@ export function BlockNode({ id, data, selected }: NodeProps<BlockNodeType>) {
       ))}
       <div className="block-head" style={{ background: info.color }}>
         <span className="block-icon">{info.icon}</span> <span className="block-label">{info.label}</span>
+        {ent && <span className={`ent-badge ent-${ent.cls}`} title={ent.title}>{ent.text}</span>}
         {bad && <span className="issue-badge" aria-label={`${issues.length} problema(s)`}>⚠ {issues.length}</span>}
       </div>
       <div className="block-body">
@@ -56,4 +58,23 @@ export function BlockNode({ id, data, selected }: NodeProps<BlockNodeType>) {
       ))}
     </div>
   );
+}
+
+/**
+ * Planeamento de Acontecimentos: com que entidade o bloco trabalha.
+ * A = atual (a do acontecimento), R = retirada (a última retirada de um ficheiro), N = nova.
+ */
+function entityBadge(b: Block): { text: string; cls: string; title: string } | null {
+  if (b.routine === undefined) return null;
+  const A = { text: 'A', cls: 'a', title: 'Entidade atual (a do acontecimento)' };
+  const R = { text: 'R', cls: 'r', title: 'Entidade retirada (a última retirada de um ficheiro nesta rotina)' };
+  const of = (ref: string | undefined) => (ref === 'removed' ? R : A);
+  switch (b.type) {
+    case 'evSchedule': return b.entity === 'new' ? { text: 'N', cls: 'n', title: 'Entidade nova (nasce quando o acontecimento ocorrer)' } : of(b.entity);
+    case 'evInsert': case 'evDispose': return of(b.entity);
+    case 'evRemove': return b.which === 'current' ? A : { text: '→R', cls: 'r', title: 'Retira a primeira do ficheiro: passa a ser a entidade retirada' };
+    case 'assign': case 'record': return of(b.entity);
+    case 'decide': return b.mode === 'chance' ? null : of(b.entity);
+    default: return null;
+  }
 }

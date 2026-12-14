@@ -1,7 +1,7 @@
 /**
  * Validação dos modelos do modo Planeamento de Acontecimentos.
  */
-import type { Model } from './types';
+import type { Block, EntityRef, Model } from './types';
 import { blockAllowedInMode, hasInput, outputPorts, routineOf } from './types';
 import { ExprError, collectRefs, parseExpr } from './expr';
 import { eventKey } from './events';
@@ -165,5 +165,62 @@ export function validateEventsModel(model: Model, issues: ValidationIssue[]): Va
       add(`"${b.name}": a saída${label ? ` "${label}"` : ''} não está ligada; termine a rotina com um bloco Terminar acontecimento`, b.id);
     }
   }
+  checkEntityPaths(model, add);
   return issues;
+}
+
+/**
+ * Percorre cada rotina, caminho a caminho, e verifica o uso das duas entidades:
+ * - a entidade retirada só existe depois de um Remover do ficheiro "a primeira";
+ * - uma entidade já eliminada não pode voltar a ser planeada, inserida ou eliminada.
+ * Os caminhos que se juntam levam todos os estados possíveis (análise de fluxo).
+ */
+function checkEntityPaths(model: Model, add: (message: string, ref?: string) => void) {
+  // Estado: bit 1 = há entidade retirada; bit 2 = atual eliminada; bit 4 = retirada eliminada.
+  const HAS_R = 1, CUR_GONE = 2, REM_GONE = 4;
+  const blocks = new Map(model.blocks.map((b) => [b.id, b]));
+  const next = new Map<string, string[]>();
+  for (const c of model.connections) next.set(c.from, [...(next.get(c.from) ?? []), c.to]);
+  const seen = new Map<string, Set<number>>();
+  const reported = new Set<string>();
+  const report = (b: Block, msg: string) => {
+    const key = `${b.id}:${msg}`;
+    if (reported.has(key)) return;
+    reported.add(key);
+    add(`bloco "${b.name}": ${msg}`, b.id);
+  };
+  /** Entidade (atual/retirada) que o bloco usa para planear, inserir ou eliminar; e se lê os atributos dela. */
+  const uses = (b: Block): { ref: EntityRef; strong: boolean } | null => {
+    switch (b.type) {
+      case 'evSchedule': return b.entity === 'new' ? null : { ref: b.entity, strong: true };
+      case 'evInsert': return { ref: b.entity, strong: true };
+      case 'evDispose': return { ref: b.entity, strong: true };
+      case 'assign': case 'record': return { ref: b.entity ?? 'current', strong: false };
+      case 'decide': return b.mode === 'chance' ? null : { ref: b.entity ?? 'current', strong: false };
+      default: return null;
+    }
+  };
+  const heads = model.blocks.filter((b) => b.type === 'evStart' || b.type === 'evEvent');
+  for (const h of heads) {
+    const work: [string, number][] = [[h.id, 0]];
+    while (work.length) {
+      const [id, st0] = work.pop()!;
+      const b = blocks.get(id);
+      if (!b) continue;
+      const s = seen.get(id) ?? new Set<number>();
+      if (s.has(st0)) continue;
+      s.add(st0);
+      seen.set(id, s);
+      let st = st0;
+      const u = uses(b);
+      if (u?.ref === 'removed' && !(st & HAS_R)) {
+        report(b, 'usa a entidade retirada, mas neste caminho ainda nenhum Remover do ficheiro ("a primeira") retirou uma entidade');
+      } else if (u?.strong && (u.ref === 'current' ? st & CUR_GONE : st & REM_GONE)) {
+        report(b, `a entidade ${u.ref === 'current' ? 'atual' : 'retirada'} já foi eliminada neste caminho e não pode voltar a ser ${b.type === 'evSchedule' ? 'planeada' : b.type === 'evInsert' ? 'inserida num ficheiro' : 'eliminada'}`);
+      }
+      if (b.type === 'evRemove' && b.which === 'first') st = (st | HAS_R) & ~REM_GONE;
+      if (b.type === 'evDispose') st |= b.entity === 'current' ? CUR_GONE : REM_GONE;
+      for (const n of next.get(id) ?? []) work.push([n, st]);
+    }
+  }
 }

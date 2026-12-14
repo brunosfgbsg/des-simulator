@@ -311,9 +311,11 @@ export function runEventsReplication(original: Model, replication: number, opts:
               if (u < acc) { port = br.port; break; }
             }
           } else {
-            // condition, queue e active: todos avaliam a condição de cada ramo.
+            // condition, queue e active: todos avaliam a condição de cada ramo,
+            // com os atributos da entidade escolhida (atual ou retirada).
+            const e = b.entity === 'removed' ? removed : current;
             for (const br of b.branches) {
-              if (evaluate(br.condition ?? '0', current)) { port = br.port; break; }
+              if (evaluate(br.condition ?? '0', e)) { port = br.port; break; }
             }
           }
           if (T) tr(current, 'decide', b.id, `segue por ${b.branches.find((br) => br.port === port)?.label ?? (b.mode === 'queue' || b.mode === 'active' ? 'Não' : 'Senão')}`, { result: port !== b.elsePort });

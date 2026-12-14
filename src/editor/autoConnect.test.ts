@@ -17,6 +17,15 @@ describe('ligação automática de um bloco novo', () => {
     expect(c.from).toBe(src.id);
     expect(r.blocks.find((b) => b.id === nb.id)!.position.x).toBeGreaterThan(src.position.x);
   });
+  it('sem saídas livres: insere o bloco a seguir ao bloco mais próximo', () => {
+    const m = defaultModel();
+    const first = m.connections[0];
+    const src = m.blocks.find((b) => b.id === first.from)!;
+    const nb = createBlock('assign', { x: src.position.x + 200, y: src.position.y }, m) as Block;
+    const r = autoConnect({ ...m, blocks: [...m.blocks, nb] }, nb.id, undefined, true);
+    expect(r.connections.find((c) => c.to === nb.id)?.from).toBe(first.from);
+    expect(r.connections.find((c) => c.from === nb.id)?.to).toBe(first.to);
+  });
   it('não liga quando não há saídas livres ou o bloco não tem entrada', () => {
     const m = defaultModel();
     const nb = createBlock('create', { x: 0, y: 0 }, m) as Block;
