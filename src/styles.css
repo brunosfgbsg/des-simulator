@@ -706,12 +706,17 @@ html[data-flow-highlight='off'] .react-flow__node.flow-off { opacity: 1; filter:
 }
 
 /* Separadores das rotinas (Planeamento de Acontecimentos) */
-.routine-tabs { flex-basis: 100%; display: flex; gap: 4px; overflow-x: auto; pointer-events: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
-.canvas-tools .routine-tab { flex: none; border-radius: 8px 8px 2px 2px; border-bottom: 3px solid transparent; max-width: 220px; }
+.routine-tabs { flex-basis: 100%; display: flex; align-items: flex-end; gap: 4px; overflow-x: auto; pointer-events: auto; margin-top: 2px; padding: 4px 4px 0; border-bottom: 2px solid #fdba74; background: linear-gradient(to bottom, rgba(255, 247, 237, 0), rgba(255, 247, 237, 0.9)); border-radius: 8px 8px 0 0; -webkit-overflow-scrolling: touch; }
+.routine-tabs-label { flex: none; align-self: center; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #9a3412; padding: 0 4px; }
+.canvas-tools .routine-tab { flex: none; border-radius: 8px 8px 0 0; border: 1px solid #fdba74; border-bottom: none; max-width: 220px; background: #ffedd5; color: #9a3412; box-shadow: none; padding-top: 5px; padding-bottom: 5px; }
+.canvas-tools .routine-tab:hover:not(:disabled) { background: #fed7aa; }
 .canvas-tools .routine-tab .routine-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.canvas-tools .routine-tab.active { background: #fff7ed; border-color: #fdba74; border-bottom-color: #c2410c; color: #9a3412; font-weight: 600; }
-.canvas-tools .routine-tab.start.active { background: #eff6ff; border-color: #93c5fd; border-bottom-color: #1e40af; color: #1e3a8a; }
-.canvas-tools .routine-tab.add { color: #c2410c; border-style: dashed; }
+.canvas-tools .routine-tab.active, .canvas-tools .routine-tab.active:hover:not(:disabled) { background: #c2410c; border-color: #c2410c; color: #fff; font-weight: 600; box-shadow: 0 -1px 4px rgba(194, 65, 12, 0.35); }
+.canvas-tools .routine-tab.start { background: #dbeafe; border-color: #93c5fd; color: #1e3a8a; }
+.canvas-tools .routine-tab.start:hover:not(:disabled) { background: #bfdbfe; }
+.canvas-tools .routine-tab.start.active, .canvas-tools .routine-tab.start.active:hover:not(:disabled) { background: #1e40af; border-color: #1e40af; color: #fff; box-shadow: 0 -1px 4px rgba(30, 64, 175, 0.35); }
+.canvas-tools .routine-tab .routine-issues { background: #fef2f2; color: #b91c1c; border-radius: 8px; padding: 0 5px; font-size: 11px; }
+.canvas-tools .routine-tab.add { color: #c2410c; background: #fff; border-style: dashed; }
 .routine-issues { color: #dc2626; font-size: 11px; }
 
 /* Verificar fluxo do Planeamento de Acontecimentos */
@@ -731,4 +736,4 @@ html[data-flow-highlight='off'] .react-flow__node.flow-off { opacity: 1; filter:
 .ev-check .flow-controls input[type="range"] { width: 180px; max-width: 30vw; }
 .help-group { font-size: 15px; margin: 14px 0 4px; color: #374151; border-bottom: 1px solid #e5e7eb; padding-bottom: 2px; }
 .flow-dot.ev-token { background: #e11d48; width: 18px; height: 18px; line-height: 18px; font-size: 9px; box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.25), 0 1px 3px rgba(0,0,0,0.45); pointer-events: none; }
-.flow-auto.on { background: #e11d48; color: #fff; border-color: #e11d48; }
+

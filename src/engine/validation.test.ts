@@ -390,10 +390,10 @@ describe('validação: Planeamento de Acontecimentos (filas M/M/c)', () => {
     expect(() => runReplication(bad, 1)).toThrow(/está vazio/);
   });
 
-  it('uma saída sem ligação é erro de validação (falta o Fim de acontecimento)', () => {
+  it('uma saída sem ligação é erro de validação (falta o Terminar acontecimento)', () => {
     const m = defaultEventsModel();
     const bad: Model = { ...m, connections: m.connections.filter((c) => c.to !== 'fim_chegada'), blocks: m.blocks.filter((b) => b.id !== 'fim_chegada') };
-    expect(validateModel(bad).map((i) => i.message).join('\n')).toMatch(/Planear fim de serviço.*Fim de acontecimento/);
+    expect(validateModel(bad).map((i) => i.message).join('\n')).toMatch(/Planear fim de serviço.*Terminar acontecimento/);
   });
 
   it('NAF conta os acontecimentos planeados', () => {

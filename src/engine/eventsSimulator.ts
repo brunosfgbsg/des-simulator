@@ -338,7 +338,7 @@ export function runEventsReplication(original: Model, replication: number, opts:
           throw new SimulationError(`o bloco "${b.name}" não pode ser usado no Planeamento de Acontecimentos`);
       }
       const to = next.get(`${b.id}:${port}`);
-      if (!to) throw new SimulationError(`bloco "${b.name}" (rotina ${routineName}): a saída não está ligada. Termine a rotina com um bloco Fim de acontecimento.`);
+      if (!to) throw new SimulationError(`bloco "${b.name}" (rotina ${routineName}): a saída não está ligada. Termine a rotina com um bloco Terminar acontecimento.`);
       if (T) tr(current, 'move', b.id, `segue para ${blocks.get(to)?.name ?? '?'}`, { to, port });
       blockId = to;
     }

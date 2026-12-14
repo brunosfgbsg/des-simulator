@@ -80,7 +80,7 @@ const NAMES: Record<BlockType, string> = {
   evInsert: 'Inserir',
   evRemove: 'Remover',
   evDispose: 'Eliminar',
-  evEnd: 'Fim',
+  evEnd: 'Terminar',
 };
 
 /** Cria um bloco novo com valores por omissão sensatos. */

@@ -3,6 +3,15 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.7.3 (2026-12-14)
+- O bloco "Fim de acontecimento" passa a chamar-se "Terminar acontecimento".
+- Separadores das rotinas com cor própria, numa faixa "Rotinas" separada da
+  barra de ferramentas: Início a azul, acontecimentos a laranja; o separador
+  aberto fica preenchido.
+- Verificar fluxo (acontecimentos): o botão ▶ reproduz seguido (o token
+  percorre cada rotina e passa sozinho ao acontecimento seguinte); ▶| executa
+  só o acontecimento seguinte, como no Fluxo do Processo.
+
 ## v0.7.2 (2026-12-14)
 - Planeamento de Acontecimentos: novo bloco "Fim de acontecimento", sem
   saída, que termina a rotina e passa ao acontecimento seguinte. Todas as

@@ -28,7 +28,7 @@ export const BLOCK_CATALOG: Record<BlockType, BlockInfo> = {
   evSchedule: { label: 'Planear acontecimento', color: '#7c3aed', icon: '⏲', description: 'Planeia um acontecimento para TNOW + atraso, com a entidade atual, a retirada ou uma nova' },
   evInsert: { label: 'Inserir no ficheiro', color: '#d97706', icon: '⤵', description: 'Insere a entidade num ficheiro (fila de espera ou ficheiro de ativos)' },
   evRemove: { label: 'Remover do ficheiro', color: '#059669', icon: '⤴', description: 'Retira a primeira entidade do ficheiro (ou a do acontecimento)' },
-  evEnd: { label: 'Fim de acontecimento', color: '#334155', icon: '⏹', description: 'Termina a rotina: o motor passa ao acontecimento seguinte da lista' },
+  evEnd: { label: 'Terminar acontecimento', color: '#334155', icon: '⏹', description: 'Termina a rotina: o motor passa ao acontecimento seguinte da lista' },
   evDispose: { label: 'Eliminar entidade', color: '#dc2626', icon: '■', description: 'A entidade sai do sistema; a rotina continua' },
 };
 

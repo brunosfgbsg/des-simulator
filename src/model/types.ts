@@ -418,7 +418,7 @@ export interface EvRemoveBlock extends BlockBase {
   which: 'first' | 'current';
 }
 
-/** Fim da rotina: o motor passa ao acontecimento seguinte. Não tem saída. */
+/** Terminar acontecimento (fim da rotina): o motor passa ao acontecimento seguinte. Não tem saída. */
 export interface EvEndBlock extends BlockBase {
   type: 'evEnd';
 }
