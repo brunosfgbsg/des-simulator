@@ -1,6 +1,7 @@
 import type { Distribution, Model } from '../types';
 import { emptyModel } from '../factory';
 import { queueNameFor } from '../queues';
+import { SQUARE_OFFSET } from '../events';
 
 /**
  * Modelos de exemplo para demonstrações (abrem-se a partir da Ajuda e ficam
@@ -128,10 +129,11 @@ function routineBuilder(blocks: B[], connections: C[]) {
   const above = (i: number) => ({ x: at(i).x, y: at(i).y - 140 });
   /** Terminar acontecimento a seguir a `from` (saída `port`). */
   const end = (routine: string, id: string, name: string, position: { x: number; y: number }, from: string, port = 'out') => {
-    blocks.push({ id, routine, type: 'evEnd', name, position });
+    blocks.push({ id, routine, type: 'evEnd', name, position: { x: position.x, y: position.y - SQUARE_OFFSET } });
     link(from, id, port);
   };
-  return { link, at, above, end, add: (b: B) => blocks.push(b) };
+  const add = (b: B) => blocks.push(b.type === 'evStart' || b.type === 'evEvent' ? { ...b, position: { x: b.position.x, y: b.position.y - SQUARE_OFFSET } } : b);
+  return { link, at, above, end, add };
 }
 
 type Stage = { stage: string; queue: string; active: string; cap: string; endEvent: string; service: Distribution };
@@ -180,7 +182,7 @@ function bankEvents(): Model {
   const blocks: B[] = [];
   const connections: C[] = [];
   const r = routineBuilder(blocks, connections);
-  const stage: Stage = { stage: 'Caixa', queue: 'Fila_Caixas', active: 'Ativos_Caixas', cap: 'NumCaixas', endEvent: 'fim', service: { type: 'exponential', mean: 1.6 } };
+  const stage: Stage = { stage: 'Caixa', queue: 'Fila_Caixas', active: 'Ativo_Caixas', cap: 'NumCaixas', endEvent: 'fim', service: { type: 'exponential', mean: 1.6 } };
   r.add({ id: 'inicio', type: 'evStart', name: 'Início', position: r.at(0) });
   r.add({ id: 'primeira', routine: 'inicio', type: 'evSchedule', name: 'Primeira chegada', position: r.at(1), eventId: 'chegada', delay: { type: 'constant', value: 0 }, entity: 'new', entityType: 'Cliente' });
   r.link('inicio', 'primeira');
@@ -192,7 +194,7 @@ function bankEvents(): Model {
   r.link('proxima', serve.first);
   r.end('chegada', 'fim_chegada', 'Terminar chegada', r.at(7), serve.last);
   r.add({ id: 'fim', type: 'evEvent', name: 'Fim de atendimento', position: r.at(0) });
-  r.add({ id: 'libertar', routine: 'fim', type: 'evRemove', name: 'Libertar a caixa', position: r.at(1), file: 'Ativos_Caixas', which: 'current' });
+  r.add({ id: 'libertar', routine: 'fim', type: 'evRemove', name: 'Libertar a caixa', position: r.at(1), file: 'Ativo_Caixas', which: 'current' });
   r.add({ id: 'saida', routine: 'fim', type: 'evDispose', name: 'Cliente sai', position: r.at(2), entity: 'current' });
   r.link('fim', 'libertar');
   r.link('libertar', 'saida');
@@ -206,7 +208,7 @@ function bankEvents(): Model {
     description: 'O mesmo banco M/M/2 do exemplo do Fluxo do Processo, escrito com rotinas de acontecimentos. Teoria: Wq ≈ 2,84 min, utilização 80%.',
     settings: settings(10000, 500),
     variables: [{ name: 'NumCaixas', initial: 2 }],
-    files: [{ name: 'Fila_Caixas', discipline: 'FIFO' }, { name: 'Ativos_Caixas', discipline: 'FIFO', capacity: 'NumCaixas' }],
+    files: [{ name: 'Fila_Caixas', discipline: 'FIFO' }, { name: 'Ativo_Caixas', discipline: 'FIFO', capacity: 'NumCaixas' }],
     blocks,
     connections,
   };
@@ -217,8 +219,8 @@ function twoStageEvents(): Model {
   const blocks: B[] = [];
   const connections: C[] = [];
   const r = routineBuilder(blocks, connections);
-  const insp: Stage = { stage: 'Inspeção', queue: 'Fila_Inspecao', active: 'Ativos_Inspecao', cap: 'NumInspetores', endEvent: 'fim_insp', service: { type: 'triangular', min: 4, mode: 6, max: 8 } };
-  const rep: Stage = { stage: 'Reparação', queue: 'Fila_Reparacao', active: 'Ativos_Reparacao', cap: 'NumMecanicos', endEvent: 'fim_rep', service: { type: 'exponential', mean: 15 } };
+  const insp: Stage = { stage: 'Inspeção', queue: 'Fila_Inspecao', active: 'Ativo_Inspecao', cap: 'NumInspetores', endEvent: 'fim_insp', service: { type: 'triangular', min: 4, mode: 6, max: 8 } };
+  const rep: Stage = { stage: 'Reparação', queue: 'Fila_Reparacao', active: 'Ativo_Reparacao', cap: 'NumMecanicos', endEvent: 'fim_rep', service: { type: 'exponential', mean: 15 } };
   r.add({ id: 'inicio', type: 'evStart', name: 'Início', position: r.at(0) });
   r.add({ id: 'primeira', routine: 'inicio', type: 'evSchedule', name: 'Primeira chegada', position: r.at(1), eventId: 'chegada', delay: { type: 'constant', value: 0 }, entity: 'new', entityType: 'Carro' });
   r.link('inicio', 'primeira');
@@ -234,7 +236,7 @@ function twoStageEvents(): Model {
   // Fim da inspeção: liberta o inspetor, serve o próximo carro da inspeção (se
   // houver) e manda o carro inspecionado para a reparação.
   r.add({ id: 'fim_insp', type: 'evEvent', name: 'Fim de inspeção', position: r.at(0) });
-  r.add({ id: 'lib_insp', routine: 'fim_insp', type: 'evRemove', name: 'Libertar o inspetor', position: r.at(1), file: 'Ativos_Inspecao', which: 'current' });
+  r.add({ id: 'lib_insp', routine: 'fim_insp', type: 'evRemove', name: 'Libertar o inspetor', position: r.at(1), file: 'Ativo_Inspecao', which: 'current' });
   r.link('fim_insp', 'lib_insp');
   const toRep = serveSteps(r, 'fim_insp', 6, rep, 'current');
   const res = resumeSteps(r, 'fim_insp', 2, insp, toRep.first);
@@ -243,7 +245,7 @@ function twoStageEvents(): Model {
   r.end('fim_insp', 'fim_fim_insp', 'Terminar inspeção', r.at(11), toRep.last);
 
   r.add({ id: 'fim_rep', type: 'evEvent', name: 'Fim de reparação', position: r.at(0) });
-  r.add({ id: 'lib_rep', routine: 'fim_rep', type: 'evRemove', name: 'Libertar o mecânico', position: r.at(1), file: 'Ativos_Reparacao', which: 'current' });
+  r.add({ id: 'lib_rep', routine: 'fim_rep', type: 'evRemove', name: 'Libertar o mecânico', position: r.at(1), file: 'Ativo_Reparacao', which: 'current' });
   r.add({ id: 'tempo', routine: 'fim_rep', type: 'record', name: 'Tempo na oficina', position: r.at(2), statistic: 'Tempo na oficina', kind: 'interval', since: 'createTime' });
   r.add({ id: 'saida', routine: 'fim_rep', type: 'evDispose', name: 'Carro sai', position: r.at(3), entity: 'current' });
   r.link('fim_rep', 'lib_rep');
@@ -261,9 +263,9 @@ function twoStageEvents(): Model {
     variables: [{ name: 'NumInspetores', initial: 1 }, { name: 'NumMecanicos', initial: 2 }],
     files: [
       { name: 'Fila_Inspecao', discipline: 'FIFO' },
-      { name: 'Ativos_Inspecao', discipline: 'FIFO', capacity: 'NumInspetores' },
+      { name: 'Ativo_Inspecao', discipline: 'FIFO', capacity: 'NumInspetores' },
       { name: 'Fila_Reparacao', discipline: 'FIFO' },
-      { name: 'Ativos_Reparacao', discipline: 'FIFO', capacity: 'NumMecanicos' },
+      { name: 'Ativo_Reparacao', discipline: 'FIFO', capacity: 'NumMecanicos' },
     ],
     blocks,
     connections,

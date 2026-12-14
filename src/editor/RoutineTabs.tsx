@@ -16,7 +16,6 @@ interface Props {
 export function RoutineTabs({ routines, active, issues, onOpen, onAdd }: Props) {
   return (
     <div className="routine-tabs" role="tablist" aria-label="Rotinas dos acontecimentos">
-      <span className="routine-tabs-label">Rotinas</span>
       {routines.map((r) => {
         const n = issues(r.id);
         return (

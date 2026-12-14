@@ -707,7 +707,6 @@ html[data-flow-highlight='off'] .react-flow__node.flow-off { opacity: 1; filter:
 
 /* Separadores das rotinas (Planeamento de Acontecimentos) */
 .routine-tabs { flex-basis: 100%; display: flex; align-items: flex-end; gap: 4px; overflow-x: auto; pointer-events: auto; margin-top: 2px; padding: 4px 4px 0; border-bottom: 2px solid #fdba74; background: linear-gradient(to bottom, rgba(255, 247, 237, 0), rgba(255, 247, 237, 0.9)); border-radius: 8px 8px 0 0; -webkit-overflow-scrolling: touch; }
-.routine-tabs-label { flex: none; align-self: center; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #9a3412; padding: 0 4px; }
 .canvas-tools .routine-tab { flex: none; border-radius: 8px 8px 0 0; border: 1px solid #fdba74; border-bottom: none; max-width: 220px; background: #ffedd5; color: #9a3412; box-shadow: none; padding-top: 5px; padding-bottom: 5px; }
 .canvas-tools .routine-tab:hover:not(:disabled) { background: #fed7aa; }
 .canvas-tools .routine-tab .routine-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -737,3 +736,12 @@ html[data-flow-highlight='off'] .react-flow__node.flow-off { opacity: 1; filter:
 .help-group { font-size: 15px; margin: 14px 0 4px; color: #374151; border-bottom: 1px solid #e5e7eb; padding-bottom: 2px; }
 .flow-dot.ev-token { background: #e11d48; width: 18px; height: 18px; line-height: 18px; font-size: 9px; box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.25), 0 1px 3px rgba(0,0,0,0.45); pointer-events: none; }
 
+/* Planeamento de Acontecimentos: início e fim das rotinas em blocos quadrados (blocos especiais). */
+.block-node.t-evStart, .block-node.t-evEvent, .block-node.t-evEnd { width: 104px; height: 104px; border-radius: 3px; display: flex; flex-direction: column; text-align: center; }
+.block-node.t-evStart .block-head, .block-node.t-evEvent .block-head, .block-node.t-evEnd .block-head { flex-direction: column; justify-content: center; gap: 0; border-radius: 0; padding: 4px 4px; font-size: 11px; line-height: 1.2; }
+.block-node.t-evStart .block-icon, .block-node.t-evEvent .block-icon, .block-node.t-evEnd .block-icon { font-size: 14px; line-height: 1; }
+.block-node.t-evStart .block-body, .block-node.t-evEvent .block-body, .block-node.t-evEnd .block-body { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 4px; min-height: 0; }
+.block-node.t-evStart .block-name, .block-node.t-evEvent .block-name, .block-node.t-evEnd .block-name { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.block-node.t-evStart .block-summary, .block-node.t-evEvent .block-summary, .block-node.t-evEnd .block-summary { white-space: normal; font-size: 10px; }
+.block-node.t-evEnd .block-summary { display: none; }
+.block-node.t-evEnd .block-name { -webkit-line-clamp: 3; }

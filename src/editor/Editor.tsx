@@ -644,9 +644,9 @@ function EditorInner() {
             className={`flow-btn ${flowCheck || evCheck ? 'active' : ''}`}
             onClick={() => (evMode ? (evCheck ? setEvCheck(null) : startEvCheck()) : flowCheck ? setFlowCheck(null) : startFlowCheck())}
             disabled={!flowCheck && !evCheck && issues.length > 0}
-            title={issues.length ? 'Corrija os problemas do modelo para poder verificar o fluxo' : evMode ? 'Executar os acontecimentos um a um e ver a lista de acontecimentos futuros e os ficheiros' : 'Ver as entidades a percorrer o fluxograma, passo a passo'}
+            title={issues.length ? `Corrija os problemas do modelo para poder verificar ${evMode ? 'as rotinas' : 'o fluxo'}` : evMode ? 'Executar os acontecimentos um a um e ver a lista de acontecimentos futuros e os ficheiros' : 'Ver as entidades a percorrer o fluxograma, passo a passo'}
           >
-            🔍<span className="lbl"> Verificar fluxo</span>
+            🔍<span className="lbl"> {evMode ? 'Verificar rotinas' : 'Verificar fluxo'}</span>
           </button>
           <button className={`exp-btn ${experimentsOpen ? 'active' : ''}`} onClick={() => { setFlowCheck(null); setExperimentsOpen(true); }} title="Cenários: fazer variar parâmetros e comparar resultados">
             🧪<span className="lbl"> Experiências</span>

@@ -3,6 +3,15 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.7.4 (2026-12-14)
+- Planeamento de Acontecimentos: os blocos de início das rotinas (Início e
+  Acontecimento) e o Terminar acontecimento passam a ser quadrados, para se
+  distinguirem logo dos outros.
+- O botão Verificar fluxo chama-se "Verificar rotinas" neste modo.
+- Os ficheiros de ativos novos chamam-se Ativo_1, Ativo_2… (antes Ativos_);
+  o mesmo no modelo inicial e nos exemplos (Ativo_Servidor, Ativo_Caixas…).
+- Sem a etiqueta "Rotinas" na faixa dos separadores.
+
 ## v0.7.3 (2026-12-14)
 - O bloco "Fim de acontecimento" passa a chamar-se "Terminar acontecimento".
 - Separadores das rotinas com cor própria, numa faixa "Rotinas" separada da
