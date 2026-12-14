@@ -105,6 +105,11 @@ interface BlockBase {
   position: Position;
   /** Submodelo onde o bloco está (vazio = modelo principal). Só afeta o editor. */
   parent?: string;
+  /**
+   * Planeamento de Acontecimentos: rotina (bloco Início ou Acontecimento) a que
+   * o bloco pertence; cada rotina aparece num separador próprio do editor.
+   */
+  routine?: string;
 }
 
 /** Criar entidades (chegadas ao sistema). Não tem entrada. */
@@ -293,6 +298,8 @@ export interface Assignment {
 export interface AssignBlock extends BlockBase {
   type: 'assign';
   assignments: Assignment[];
+  /** Planeamento de Acontecimentos: entidade cujos atributos são alterados (por omissão a atual). */
+  entity?: EntityRef;
 }
 
 export interface DecideBranch {
@@ -339,6 +346,8 @@ export interface RecordBlock extends BlockBase {
   since?: string;
   /** Para "expression". */
   expression?: string;
+  /** Planeamento de Acontecimentos: entidade a que se refere o registo (por omissão a atual). */
+  entity?: EntityRef;
 }
 
 /** Eliminar a entidade (saída do sistema). Não tem saída. */
@@ -346,7 +355,95 @@ export interface DisposeBlock extends BlockBase {
   type: 'dispose';
 }
 
+// ---------------------------------------------------------------------------
+// Blocos do modo Planeamento de Acontecimentos
+// ---------------------------------------------------------------------------
+
+/**
+ * Entidade sobre a qual um bloco atua, dentro de uma rotina de acontecimento:
+ * - current: a entidade que veio com o acontecimento
+ * - removed: a última entidade retirada de um ficheiro nesta rotina
+ */
+export type EntityRef = 'current' | 'removed';
+
+/** Rotina executada uma vez, no instante 0 (planear as primeiras chegadas, valores iniciais). */
+export interface EvStartBlock extends BlockBase {
+  type: 'evStart';
+}
+
+/**
+ * Início da rotina de um tipo de acontecimento. O nome do bloco é o nome do
+ * acontecimento; o identificador (sem espaços nem acentos) usa-se em NAF().
+ */
+export interface EvEventBlock extends BlockBase {
+  type: 'evEvent';
+}
+
+/** Planear um acontecimento futuro para o instante TNOW + atraso. */
+export interface EvScheduleBlock extends BlockBase {
+  type: 'evSchedule';
+  /** Bloco Acontecimento a executar. */
+  eventId: string;
+  delay: Distribution;
+  /** Entidade levada pelo acontecimento: a atual, a retirada ou uma entidade nova. */
+  entity: EntityRef | 'new';
+  /** Tipo da entidade nova. */
+  entityType?: string;
+}
+
+/** Inserir uma entidade num ficheiro (fila de espera ou ficheiro de ativos). */
+export interface EvInsertBlock extends BlockBase {
+  type: 'evInsert';
+  file: string;
+  entity: EntityRef;
+}
+
+/**
+ * Remover uma entidade de um ficheiro.
+ * - first: retira a primeira (segundo a disciplina); passa a ser a entidade
+ *   retirada. Saídas "out" (retirada) e "empty" (ficheiro vazio).
+ * - current: retira do ficheiro a entidade do acontecimento (ex.: fim de
+ *   serviço num ficheiro de ativos). Erro se não estiver lá.
+ */
+export interface EvRemoveBlock extends BlockBase {
+  type: 'evRemove';
+  file: string;
+  which: 'first' | 'current';
+}
+
+/** A entidade sai do sistema (conta para o tempo no sistema). A rotina continua. */
+export interface EvDisposeBlock extends BlockBase {
+  type: 'evDispose';
+  entity: EntityRef;
+}
+
+/**
+ * Ficheiro do modo Planeamento de Acontecimentos: uma fila de espera ou um
+ * ficheiro de ativos (as unidades ocupadas de um recurso). Com capacidade
+ * (variável global), o relatório mostra a utilização e inserir com o ficheiro
+ * cheio dá erro.
+ */
+export interface EventFile {
+  /** Nome, usado nas expressões, ex.: NEF(Fila_Forno). */
+  name: string;
+  discipline: QueueDiscipline;
+  priorityAttribute?: string;
+  /** Variável global com a capacidade (só ficheiros de ativos). */
+  capacity?: string;
+}
+
+export const EVENT_BLOCK_TYPES = ['evStart', 'evEvent', 'evSchedule', 'evInsert', 'evRemove', 'evDispose'] as const;
+
+/** Blocos comuns aos dois modos. */
+export const SHARED_BLOCK_TYPES = ['assign', 'decide', 'record'] as const;
+
 export type Block =
+  | EvStartBlock
+  | EvEventBlock
+  | EvScheduleBlock
+  | EvInsertBlock
+  | EvRemoveBlock
+  | EvDisposeBlock
   | CreateBlock
   | ProcessBlock
   | SeizeBlock
@@ -458,6 +555,8 @@ export interface Model {
   submodels?: Submodel[];
   /** Experiências: cenários que alteram parâmetros do modelo (opcional). */
   experiment?: Experiment;
+  /** Planeamento de Acontecimentos: filas de espera e ficheiros de ativos. */
+  files?: EventFile[];
 }
 
 // ---------------------------------------------------------------------------
@@ -525,6 +624,8 @@ export function outputPorts(block: Block): string[] {
   switch (block.type) {
     case 'dispose':
       return [];
+    case 'evRemove':
+      return block.which === 'current' ? [DEFAULT_PORT] : [DEFAULT_PORT, 'empty'];
     case 'decide':
       return [...block.branches.map((b) => b.port), block.elsePort];
     case 'match':
@@ -549,5 +650,17 @@ export function inputPorts(block: Block): string[] {
 
 /** Indica se o bloco recebe entidades. */
 export function hasInput(block: Block): boolean {
-  return block.type !== 'create';
+  return block.type !== 'create' && block.type !== 'evStart' && block.type !== 'evEvent';
+}
+
+/** Rotina a que um bloco pertence (os blocos Início e Acontecimento são a própria rotina). */
+export function routineOf(b: Block): string | undefined {
+  return b.type === 'evStart' || b.type === 'evEvent' ? b.id : b.routine;
+}
+
+/** Blocos que podem ser usados num modelo de cada modo. */
+export function blockAllowedInMode(type: BlockType, mode: ModelMode): boolean {
+  const ev = (EVENT_BLOCK_TYPES as readonly string[]).includes(type);
+  const shared = (SHARED_BLOCK_TYPES as readonly string[]).includes(type);
+  return shared || (mode === 'events' ? ev : !ev);
 }

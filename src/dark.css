@@ -203,3 +203,6 @@ html[data-theme='dark'] .ahp-cr.bad { background: #450a0a; color: #fca5a5; }
 html[data-theme="dark"] .mode-card { background: #1f2937; border-color: #374151; }
 html[data-theme="dark"] .mode-card:hover:not(:disabled) { background: #1e3a5f; border-color: #3b82f6; }
 html[data-theme="dark"] .mode-soon { color: #fbbf24; }
+html[data-theme="dark"] .canvas-tools .routine-tab.active { background: #431407; border-color: #9a3412; border-bottom-color: #fb923c; color: #fed7aa; }
+html[data-theme="dark"] .canvas-tools .routine-tab.start.active { background: #172554; border-color: #1e40af; border-bottom-color: #60a5fa; color: #bfdbfe; }
+html[data-theme="dark"] .canvas-tools .routine-tab.add { color: #fb923c; }

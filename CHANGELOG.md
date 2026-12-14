@@ -3,6 +3,25 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.6.8 (2026-12-14)
+- Planeamento de Acontecimentos: já se pode criar e desenhar modelos neste
+  modo (simular chega numa próxima versão)
+- Cada rotina tem o seu separador por baixo da barra de ferramentas: Início
+  e um separador por acontecimento; "＋ Acontecimento" cria um novo tipo.
+  Apagar um acontecimento apaga a sua rotina
+- Blocos novos: Planear acontecimento (entidade atual, retirada ou nova),
+  Inserir no ficheiro, Remover do ficheiro (a primeira, com saída "Vazio",
+  ou a entidade do acontecimento) e Eliminar entidade. Decidir, Atribuir e
+  Registar são comuns aos dois modos
+- Ficheiros no painel do modelo: filas de espera e ficheiros de ativos com
+  uma variável de capacidade; FIFO, LIFO ou por atributo. Mudar o nome de um
+  ficheiro ou acontecimento atualiza blocos e expressões
+- Nova função NAF(acontecimento): acontecimentos desse tipo planeados
+- Modelo inicial do novo modo: o mesmo sistema do modelo por omissão
+  (chegadas EXPO(1), um servidor, serviço TRIA(0.5, 1, 1.5))
+- Validação própria do modo (rotinas, ficheiros, acontecimentos, ligações
+  só dentro da mesma rotina; uma saída sem ligação termina a rotina)
+
 ## v0.6.7 (2026-12-14)
 - Dois modos de simulação: o que existia passa a chamar-se "Fluxo do
   Processo" e prepara-se o novo modo "Planeamento de Acontecimentos"

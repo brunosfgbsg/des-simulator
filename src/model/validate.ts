@@ -9,9 +9,15 @@ import {
   outputPorts,
   processSeizes,
   processUsesResource,
+  blockAllowedInMode,
+  modelMode,
 } from './types';
 import { ExprError, collectRefs, parseExpr } from './expr';
 import { flattenModel, validateSubmodels } from './submodels';
+import { validateEventsModel } from './validateEvents';
+
+/** Nome do tipo de bloco, para as mensagens. */
+export const BLOCK_TYPE_LABEL = (t: string) => `"${t}"`;
 
 export interface ValidationIssue {
   /** Bloco ou ligação em causa, para o editor poder destacá-lo. */
@@ -113,6 +119,11 @@ export function validateModel(original: Model): ValidationIssue[] {
   if (!(s.warmUp >= 0 && s.warmUp < s.runLength)) add('o warm-up tem de estar entre 0 e a duração da simulação');
   if (!(Number.isInteger(s.replications) && s.replications >= 1)) add('o número de replicações tem de ser um inteiro ≥ 1');
   if (!(s.confidenceLevel > 0 && s.confidenceLevel < 1)) add('o nível de confiança tem de estar entre 0 e 1');
+
+  if (modelMode(model) === 'events') return validateEventsModel(model, issues);
+  for (const b of model.blocks) {
+    if (!blockAllowedInMode(b.type, 'process')) add(`bloco "${b.name}": este bloco só existe no modo Planeamento de Acontecimentos`, b.id);
+  }
 
   // --- Nomes únicos
   const checkUnique = (items: string[], what: string) => {

@@ -1,6 +1,7 @@
 import type { Block, BlockType, Model, ModelMode, Position } from './types';
 import { MODEL_FORMAT_VERSION } from './types';
 import { queueNameFor } from './queues';
+import { defaultEventsModel, eventBlocks } from './events';
 
 export function uniqueId(prefix: string, taken: Iterable<string>): string {
   const set = new Set(taken);
@@ -24,7 +25,7 @@ export function toIdentifier(name: string): string {
  * Criar EXPO(1) → Processo (Recurso 1, capacidade 1, quantidade 1, TRIA(0.5, 1, 1.5)) → Eliminar.
  */
 export function defaultModel(mode: ModelMode = 'process'): Model {
-  if (mode === 'events') return { ...emptyModel(), mode: 'events', settings: { runLength: 1440, warmUp: 0, replications: 10, seed: 12345, confidenceLevel: 0.95, timeUnit: 'min' } };
+  if (mode === 'events') return defaultEventsModel();
   return {
     ...emptyModel(),
     mode: 'process',
@@ -73,6 +74,12 @@ const NAMES: Record<BlockType, string> = {
   separate: 'Separar',
   record: 'Registar',
   dispose: 'Saída',
+  evStart: 'Início',
+  evEvent: 'Acontecimento',
+  evSchedule: 'Planear',
+  evInsert: 'Inserir',
+  evRemove: 'Remover',
+  evDispose: 'Eliminar',
 };
 
 /** Cria um bloco novo com valores por omissão sensatos. */
@@ -114,5 +121,17 @@ export function createBlock(type: BlockType, position: Position, model: Model): 
       return { ...base, type, statistic: name, kind: 'interval', since: 'createTime' };
     case 'dispose':
       return { ...base, type };
+    case 'evStart':
+      return { ...base, name: model.blocks.some((b) => b.name === 'Início') ? name : 'Início', type };
+    case 'evEvent':
+      return { ...base, type };
+    case 'evSchedule':
+      return { ...base, type, eventId: eventBlocks(model)[0]?.id ?? '', delay: { type: 'exponential', mean: 1 }, entity: 'current', entityType: 'Entidade' };
+    case 'evInsert':
+      return { ...base, type, file: model.files?.[0]?.name ?? '', entity: 'current' };
+    case 'evRemove':
+      return { ...base, type, file: model.files?.[0]?.name ?? '', which: 'first' };
+    case 'evDispose':
+      return { ...base, type, entity: 'current' };
   }
 }

@@ -5,6 +5,7 @@ import { blockQueueNames } from '../model/validate';
 import { uniqueId } from '../model/factory';
 import { resourceIdFor } from '../model/resources';
 import { ExprInput, Field, NumberInput, TextInput } from './fields';
+import { FilesEditor } from './FilesEditor';
 
 interface Props {
   model: Model;
@@ -82,6 +83,9 @@ export function ModelPanel({ model, onChange, onSelectBlock }: Props) {
         </label>
       </fieldset>
 
+      {modelMode(model) === 'events' && <FilesEditor model={model} onChange={onChange} />}
+
+      {modelMode(model) === 'process' && <>
       <fieldset>
         <legend>Recursos</legend>
         <p className="panel-desc">O identificador é gerado a partir do nome (sem espaços nem acentos) e é o que se usa nas expressões, ex.: <code>NRL(Recurso_1)</code>. Ao mudar o nome, as expressões são atualizadas.</p>
@@ -124,6 +128,8 @@ export function ModelPanel({ model, onChange, onSelectBlock }: Props) {
           </button>
         ))}
       </fieldset>
+
+      </>}
 
       {listEditor('variables', 'Variáveis globais', 'Partilhadas por todo o modelo.')}
       {listEditor('attributes', 'Atributos das entidades', 'Cada entidade tem a sua cópia. createTime e entityType existem sempre.')}

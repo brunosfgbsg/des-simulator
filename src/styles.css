@@ -54,6 +54,8 @@ legend { font-size: 12px; font-weight: 600; color: #374151; padding: 0 4px; }
 .dist-params { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); column-gap: 8px; }
 .table-row { display: grid; grid-template-columns: 1fr 90px 26px; gap: 6px; align-items: center; margin: 4px 0; }
 .table-row.res { grid-template-columns: 1fr 1fr 56px 26px; }
+.table-row.files { grid-template-columns: 1.3fr 1fr 1fr 26px; }
+.table-row.files.sub { grid-template-columns: 1fr 1.3fr; margin: -2px 0 6px 12px; }
 .table-row.head { font-size: 11px; color: #6b7280; margin-bottom: 0; }
 .assign-row { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
 .assign-row > select { width: auto; flex: 0 0 auto; max-width: 110px; }
@@ -702,3 +704,12 @@ html[data-flow-highlight='off'] .react-flow__node.flow-off { opacity: 1; filter:
 @media (max-width: 700px), (max-height: 500px) {
   .topbar .mode-badge { display: none; }
 }
+
+/* Separadores das rotinas (Planeamento de Acontecimentos) */
+.routine-tabs { flex-basis: 100%; display: flex; gap: 4px; overflow-x: auto; pointer-events: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+.canvas-tools .routine-tab { flex: none; border-radius: 8px 8px 2px 2px; border-bottom: 3px solid transparent; max-width: 220px; }
+.canvas-tools .routine-tab .routine-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.canvas-tools .routine-tab.active { background: #fff7ed; border-color: #fdba74; border-bottom-color: #c2410c; color: #9a3412; font-weight: 600; }
+.canvas-tools .routine-tab.start.active { background: #eff6ff; border-color: #93c5fd; border-bottom-color: #1e40af; color: #1e3a8a; }
+.canvas-tools .routine-tab.add { color: #c2410c; border-style: dashed; }
+.routine-issues { color: #dc2626; font-size: 11px; }
