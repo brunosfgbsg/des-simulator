@@ -1,4 +1,4 @@
-import type { Model } from '../types';
+import type { Distribution, Model } from '../types';
 import { emptyModel } from '../factory';
 import { queueNameFor } from '../queues';
 
@@ -8,6 +8,8 @@ import { queueNameFor } from '../queues';
  */
 export interface DemoModel {
   key: string;
+  /** Modo de simulação do exemplo (por omissão, Fluxo do Processo). */
+  mode?: 'process' | 'events';
   title: string;
   summary: string;
   build: () => Model;
@@ -110,8 +112,140 @@ function callCenter(): Model {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Planeamento de Acontecimentos
+// ---------------------------------------------------------------------------
+
+type B = Model['blocks'][number];
+type C = Model['connections'][number];
+
+/** Pequeno construtor de rotinas: blocos em linha (com quebra) e ligações. */
+function routineBuilder(blocks: B[], connections: C[]) {
+  let n = 0;
+  const link = (from: string, to: string, fromPort = 'out') => connections.push({ id: `c${++n}`, from, fromPort, to });
+  const at = (i: number) => ({ x: (i % 4) * 230 + (i >= 4 ? 230 : 0), y: i >= 4 ? 170 * Math.floor(i / 4) : 0 });
+  return { link, at, add: (b: B) => blocks.push(b) };
+}
+
+/**
+ * Passos para servir a entidade `who` num servidor com fila: entra na fila e,
+ * se houver capacidade, sai da fila, ocupa o servidor e planeia o fim do serviço.
+ * Devolve o id do primeiro bloco. A saída "Não" do Decidir fica livre (fim da rotina).
+ */
+function serveSteps(r: ReturnType<typeof routineBuilder>, routine: string, i0: number, p: { stage: string; queue: string; active: string; cap: string; endEvent: string; service: Distribution }, who: 'current' | 'removed') {
+  const id = (s: string) => `${routine}_${p.stage}_${s}`;
+  r.add({ id: id('fila'), routine, type: 'evInsert', name: `${p.stage}: entrar na fila`, position: r.at(i0), file: p.queue, entity: who });
+  r.add({ id: id('livre'), routine, type: 'decide', name: `${p.stage}: há lugar?`, position: r.at(i0 + 1), mode: 'condition', branches: [{ port: 'p1', label: 'Sim', condition: `NEF(${p.active}) < ${p.cap}` }], elsePort: 'senao' });
+  r.add({ id: id('sair'), routine, type: 'evRemove', name: `${p.stage}: sair da fila`, position: r.at(i0 + 2), file: p.queue, which: 'first' });
+  r.add({ id: id('ocupar'), routine, type: 'evInsert', name: `${p.stage}: ocupar`, position: r.at(i0 + 3), file: p.active, entity: 'removed' });
+  r.add({ id: id('fim'), routine, type: 'evSchedule', name: `${p.stage}: planear fim`, position: r.at(i0 + 4), eventId: p.endEvent, delay: p.service, entity: 'removed' });
+  r.link(id('fila'), id('livre'));
+  r.link(id('livre'), id('sair'), 'p1');
+  r.link(id('sair'), id('ocupar'));
+  r.link(id('ocupar'), id('fim'));
+  return id('fila');
+}
+
+/** Retoma o servidor depois de um fim de serviço: o próximo da fila ocupa-o. */
+function resumeSteps(r: ReturnType<typeof routineBuilder>, routine: string, i0: number, p: { stage: string; queue: string; active: string; endEvent: string; service: Distribution }) {
+  const id = (s: string) => `${routine}_${p.stage}_${s}`;
+  r.add({ id: id('prox'), routine, type: 'evRemove', name: `${p.stage}: próximo da fila`, position: r.at(i0), file: p.queue, which: 'first' });
+  r.add({ id: id('reocupar'), routine, type: 'evInsert', name: `${p.stage}: ocupar de novo`, position: r.at(i0 + 1), file: p.active, entity: 'removed' });
+  r.add({ id: id('refim'), routine, type: 'evSchedule', name: `${p.stage}: planear novo fim`, position: r.at(i0 + 2), eventId: p.endEvent, delay: p.service, entity: 'removed' });
+  r.link(id('prox'), id('reocupar'));
+  r.link(id('reocupar'), id('refim'));
+  return { first: id('prox'), empty: id('prox') };
+}
+
+/** Banco com 2 caixas (M/M/2), escrito com acontecimentos: Chegada e Fim de atendimento. */
+function bankEvents(): Model {
+  const blocks: B[] = [];
+  const connections: C[] = [];
+  const r = routineBuilder(blocks, connections);
+  const stage = { stage: 'Caixa', queue: 'Fila_Caixas', active: 'Ativos_Caixas', cap: 'NumCaixas', endEvent: 'fim', service: { type: 'exponential', mean: 1.6 } as const };
+  r.add({ id: 'inicio', type: 'evStart', name: 'Início', position: r.at(0) });
+  r.add({ id: 'primeira', routine: 'inicio', type: 'evSchedule', name: 'Primeira chegada', position: r.at(1), eventId: 'chegada', delay: { type: 'constant', value: 0 }, entity: 'new', entityType: 'Cliente' });
+  r.link('inicio', 'primeira');
+  r.add({ id: 'chegada', type: 'evEvent', name: 'Chegada', position: r.at(0) });
+  r.add({ id: 'proxima', routine: 'chegada', type: 'evSchedule', name: 'Próxima chegada', position: r.at(1), eventId: 'chegada', delay: { type: 'exponential', mean: 1 }, entity: 'new', entityType: 'Cliente' });
+  r.link('chegada', 'proxima');
+  r.link('proxima', serveSteps(r, 'chegada', 2, stage, 'current'));
+  r.add({ id: 'fim', type: 'evEvent', name: 'Fim de atendimento', position: r.at(0) });
+  r.add({ id: 'libertar', routine: 'fim', type: 'evRemove', name: 'Libertar a caixa', position: r.at(1), file: 'Ativos_Caixas', which: 'current' });
+  r.add({ id: 'saida', routine: 'fim', type: 'evDispose', name: 'Cliente sai', position: r.at(2), entity: 'current' });
+  r.link('fim', 'libertar');
+  r.link('libertar', 'saida');
+  r.link('saida', resumeSteps(r, 'fim', 3, stage).first);
+  return {
+    ...emptyModel(),
+    mode: 'events',
+    name: 'Exemplo: Banco com 2 caixas (acontecimentos)',
+    description: 'O mesmo banco M/M/2 do exemplo do Fluxo do Processo, escrito com rotinas de acontecimentos. Teoria: Wq ≈ 2,84 min, utilização 80%.',
+    settings: settings(10000, 500),
+    variables: [{ name: 'NumCaixas', initial: 2 }],
+    files: [{ name: 'Fila_Caixas', discipline: 'FIFO' }, { name: 'Ativos_Caixas', discipline: 'FIFO', capacity: 'NumCaixas' }],
+    blocks,
+    connections,
+  };
+}
+
+/** Oficina com duas etapas em série: inspeção (1 inspetor) e reparação (2 mecânicos). */
+function twoStageEvents(): Model {
+  const blocks: B[] = [];
+  const connections: C[] = [];
+  const r = routineBuilder(blocks, connections);
+  const insp = { stage: 'Inspeção', queue: 'Fila_Inspecao', active: 'Ativos_Inspecao', cap: 'NumInspetores', endEvent: 'fim_insp', service: { type: 'triangular', min: 4, mode: 6, max: 8 } as const };
+  const rep = { stage: 'Reparação', queue: 'Fila_Reparacao', active: 'Ativos_Reparacao', cap: 'NumMecanicos', endEvent: 'fim_rep', service: { type: 'exponential', mean: 15 } as const };
+  r.add({ id: 'inicio', type: 'evStart', name: 'Início', position: r.at(0) });
+  r.add({ id: 'primeira', routine: 'inicio', type: 'evSchedule', name: 'Primeira chegada', position: r.at(1), eventId: 'chegada', delay: { type: 'constant', value: 0 }, entity: 'new', entityType: 'Carro' });
+  r.link('inicio', 'primeira');
+
+  r.add({ id: 'chegada', type: 'evEvent', name: 'Chegada', position: r.at(0) });
+  r.add({ id: 'proxima', routine: 'chegada', type: 'evSchedule', name: 'Próxima chegada', position: r.at(1), eventId: 'chegada', delay: { type: 'exponential', mean: 10 }, entity: 'new', entityType: 'Carro' });
+  r.link('chegada', 'proxima');
+  r.link('proxima', serveSteps(r, 'chegada', 2, insp, 'current'));
+
+  // Fim da inspeção: liberta o inspetor, serve o próximo carro da inspeção e
+  // manda o carro inspecionado para a reparação.
+  r.add({ id: 'fim_insp', type: 'evEvent', name: 'Fim de inspeção', position: r.at(0) });
+  r.add({ id: 'lib_insp', routine: 'fim_insp', type: 'evRemove', name: 'Libertar o inspetor', position: r.at(1), file: 'Ativos_Inspecao', which: 'current' });
+  r.link('fim_insp', 'lib_insp');
+  const res = resumeSteps(r, 'fim_insp', 2, insp);
+  r.link('lib_insp', res.first);
+  const toRep = serveSteps(r, 'fim_insp', 5, rep, 'current');
+  r.link('fim_insp_Inspeção_refim', toRep);
+  r.link(res.empty, toRep, 'empty');
+
+  r.add({ id: 'fim_rep', type: 'evEvent', name: 'Fim de reparação', position: r.at(0) });
+  r.add({ id: 'lib_rep', routine: 'fim_rep', type: 'evRemove', name: 'Libertar o mecânico', position: r.at(1), file: 'Ativos_Reparacao', which: 'current' });
+  r.add({ id: 'tempo', routine: 'fim_rep', type: 'record', name: 'Tempo na oficina', position: r.at(2), statistic: 'Tempo na oficina', kind: 'interval', since: 'createTime' });
+  r.add({ id: 'saida', routine: 'fim_rep', type: 'evDispose', name: 'Carro sai', position: r.at(3), entity: 'current' });
+  r.link('fim_rep', 'lib_rep');
+  r.link('lib_rep', 'tempo');
+  r.link('tempo', 'saida');
+  r.link('saida', resumeSteps(r, 'fim_rep', 4, rep).first);
+  return {
+    ...emptyModel(),
+    mode: 'events',
+    name: 'Exemplo: Oficina com inspeção e reparação (acontecimentos)',
+    description: 'Duas etapas em série. No fim da inspeção a mesma rotina serve o próximo carro da inspeção e manda o carro inspecionado para a reparação.',
+    settings: settings(10000, 500),
+    variables: [{ name: 'NumInspetores', initial: 1 }, { name: 'NumMecanicos', initial: 2 }],
+    files: [
+      { name: 'Fila_Inspecao', discipline: 'FIFO' },
+      { name: 'Ativos_Inspecao', discipline: 'FIFO', capacity: 'NumInspetores' },
+      { name: 'Fila_Reparacao', discipline: 'FIFO' },
+      { name: 'Ativos_Reparacao', discipline: 'FIFO', capacity: 'NumMecanicos' },
+    ],
+    blocks,
+    connections,
+  };
+}
+
 export const DEMO_MODELS: DemoModel[] = [
   { key: 'banco', title: 'Banco com 2 caixas', summary: 'Fila M/M/2 com valores teóricos para comparar. Bom para mostrar o warm-up e o método de Welch.', build: bank },
   { key: 'oficina', title: 'Oficina com urgências', summary: 'Decidir por probabilidade, Atribuir um atributo e fila por prioridade.', build: workshop },
   { key: 'callcenter', title: 'Call center com desistências', summary: 'Decidir por condição com NEF: quem encontra a fila cheia desliga.', build: callCenter },
+  { key: 'banco-ev', mode: 'events', title: 'Banco com 2 caixas (acontecimentos)', summary: 'O banco M/M/2 escrito com rotinas: Chegada e Fim de atendimento, filas e ficheiro de ativos com a capacidade numa variável.', build: bankEvents },
+  { key: 'oficina-ev', mode: 'events', title: 'Oficina com inspeção e reparação (acontecimentos)', summary: 'Duas etapas em série: o fim da inspeção serve o próximo carro e manda o atual para a reparação.', build: twoStageEvents },
 ];

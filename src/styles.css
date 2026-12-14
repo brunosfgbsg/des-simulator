@@ -729,3 +729,4 @@ html[data-flow-highlight='off'] .react-flow__node.flow-off { opacity: 1; filter:
 .ev-chip { min-width: 20px; padding: 0 5px; border-radius: 10px; background: #c2410c; color: #fff; font-size: 11px; text-align: center; }
 @media (max-width: 700px) { .ev-body { flex-direction: column; overflow: auto; } .ev-col { border-right: 0; border-bottom: 1px solid #e5e7eb; flex: none; overflow: visible; } }
 .ev-check .flow-controls input[type="range"] { width: 180px; max-width: 30vw; }
+.help-group { font-size: 15px; margin: 14px 0 4px; color: #374151; border-bottom: 1px solid #e5e7eb; padding-bottom: 2px; }

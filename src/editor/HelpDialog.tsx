@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { BlockType, Model } from '../model/types';
-import { STATE_FUNCTIONS } from '../model/expr';
+import { MODE_SHORT } from '../model/types';
+import { EVENT_FUNCTIONS, STATE_FUNCTIONS } from '../model/expr';
 import { DEMO_MODELS } from '../model/examples/demos';
 import { BLOCK_CATALOG, PALETTE_ORDER } from './blockCatalog';
 import { MATH_SNIPPETS, RANDOM_SNIPPETS } from './ExprHelper';
@@ -21,13 +22,24 @@ const BLOCK_HELP: Partial<Record<BlockType, ReactNode>> = {
   match: <>Tem 2 a 5 <b>entradas</b>, cada uma com a sua fila (<code>Fila_</code> + nome do bloco + <code>_1</code>, <code>_2</code>, …). A entidade espera na fila da entrada por onde chegou. Quando há uma entidade em <b>cada</b> fila, saem todas ao mesmo tempo, cada uma pela saída com o número da sua entrada. No <b>modo de sincronização</b> por atributo só saem juntas entidades com o mesmo valor do atributo escolhido (ex.: número da encomenda). Com <b>Juntar num grupo</b>, as entidades sincronizadas saem num grupo pela saída 1 (a da entrada 1 leva as outras): <b>temporário</b>, desfeito por um Separar, ou <b>permanente</b>, em que as outras saem do sistema. Útil para montagens ou para juntar um pedido com o seu documento.</>,
   record: <>Regista uma estatística de observação sempre que uma entidade passa. Tipos: <b>intervalo</b> (TNOW menos um instante guardado, por omissão <code>createTime</code>, ou seja, o tempo no sistema), <b>tempo entre passagens</b>, <b>contagem</b> e <b>expressão</b>. O relatório mostra a média aritmética, o desvio padrão, o mínimo, o máximo e o número de observações.</>,
   dispose: <>Saída do sistema: a entidade é eliminada e contam-se o tempo no sistema e as saídas por tipo de entidade.</>,
+  evStart: <>Rotina executada uma só vez, no instante 0. Serve para planear o primeiro acontecimento de cada tipo de chegada (com uma <b>entidade nova</b>) e dar valores iniciais. Tem o seu separador, o primeiro.</>,
+  evEvent: <>Início da rotina de um tipo de acontecimento (ex.: Chegada, Fim de serviço). O nome do bloco é o nome do acontecimento e o nome do separador. Cria-se com <b>＋ Acontecimento</b>; tocar de novo no separador ativo seleciona este bloco para mudar o nome. Apagar este bloco apaga a rotina toda.</>,
+  evSchedule: <>Põe um acontecimento na <b>lista de acontecimentos futuros</b>, para o instante <code>TNOW + atraso</code>. O atraso é uma constante, uma distribuição ou uma expressão. O acontecimento leva uma entidade: a <b>atual</b> (a do acontecimento em curso), a <b>retirada</b> (a última retirada de um ficheiro nesta rotina) ou uma <b>nova</b>. Uma entidade nova só nasce quando o acontecimento ocorre, por isso o tempo no sistema conta a partir daí.</>,
+  evInsert: <>Põe a entidade (atual ou retirada) num <b>ficheiro</b>, segundo a disciplina dele (FIFO, LIFO ou por atributo). Os ficheiros são as filas de espera e os <b>ficheiros de ativos</b>, que representam as unidades ocupadas de um recurso. Inserir num ficheiro de ativos cheio dá erro: antes, verifique a capacidade com um Decidir, ex.: <code>NEF(Ativos_Servidor) &lt; CapServidor</code>.</>,
+  evRemove: <>Retira uma entidade de um ficheiro. <b>A primeira</b>: retira a primeira segundo a disciplina, que passa a ser a <b>entidade retirada</b> desta rotina; se o ficheiro estiver vazio segue pela saída <b>Vazio</b>. <b>A entidade atual</b>: retira do ficheiro a entidade do acontecimento, útil para libertar o servidor num fim de serviço. O tempo que cada entidade esteve no ficheiro entra nas estatísticas.</>,
+  evDispose: <>A entidade (atual ou retirada) sai do sistema: contam-se o tempo no sistema e as saídas. Ao contrário do Eliminar do Fluxo do Processo, a rotina continua no bloco seguinte.</>,
 };
+
+/** Blocos de cada modo, para a Ajuda. */
+const PROCESS_ONLY: BlockType[] = PALETTE_ORDER.filter((t) => !['assign', 'decide', 'record'].includes(t));
+const EVENTS_ONLY: BlockType[] = ['evStart', 'evEvent', 'evSchedule', 'evInsert', 'evRemove', 'evDispose'];
+const SHARED: BlockType[] = ['decide', 'assign', 'record'];
 
 const STAT_NOTE = 'Valor acumulado desde o início (ou desde o fim do warm-up) até ao instante atual.';
 const isStat = (n: string) => ['TMF', 'TXF', 'NMF', 'NXF', 'NTF', 'NMO', 'NXO', 'TUR'].includes(n);
 
-type Tab = 'inicio' | 'blocos' | 'funcoes' | 'resultados' | 'exemplos';
-const TABS: [Tab, string][] = [['inicio', 'Primeiros passos'], ['blocos', 'Blocos'], ['funcoes', 'Funções'], ['resultados', 'Resultados'], ['exemplos', 'Exemplos']];
+type Tab = 'inicio' | 'acontecimentos' | 'blocos' | 'funcoes' | 'resultados' | 'exemplos';
+const TABS: [Tab, string][] = [['inicio', 'Primeiros passos'], ['acontecimentos', 'Acontecimentos'], ['blocos', 'Blocos'], ['funcoes', 'Funções'], ['resultados', 'Resultados'], ['exemplos', 'Exemplos']];
 
 /** Ajuda integrada: blocos, funções das expressões, leitura dos resultados e modelos de exemplo. */
 export function HelpDialog({ onClose, onOpenExample }: { onClose: () => void; onOpenExample: (m: Model) => void }) {
@@ -49,7 +61,8 @@ export function HelpDialog({ onClose, onOpenExample }: { onClose: () => void; on
         <div className="help-body">
           {tab === 'inicio' && (
             <>
-              <p>Um modelo é um <b>fluxograma</b>: as entidades (clientes, peças, chamadas…) nascem num bloco <b>Criar</b>, percorrem os blocos pelas ligações e saem num bloco <b>Eliminar</b>.</p>
+              <p>Ao criar um modelo escolhe-se o <b>modo de simulação</b>, que fica fixo: <b>Fluxo do Processo</b> ou <b>Planeamento de Acontecimentos</b> (ver o separador Acontecimentos). O modo aparece junto ao nome do modelo.</p>
+              <p>No Fluxo do Processo o modelo é um <b>fluxograma</b>: as entidades (clientes, peças, chamadas…) nascem num bloco <b>Criar</b>, percorrem os blocos pelas ligações e saem num bloco <b>Eliminar</b>.</p>
               <ol>
                 <li><b>Adicionar blocos:</b> toque num bloco da paleta, ou arraste-o para o sítio certo. Largar um bloco sem ligações em cima de uma ligação mete-o entre os dois blocos.</li>
                 <li><b>Ligar:</b> arraste da bolinha de saída de um bloco para outro bloco.</li>
@@ -65,15 +78,40 @@ export function HelpDialog({ onClose, onOpenExample }: { onClose: () => void; on
             </>
           )}
 
-          {tab === 'blocos' && [...PALETTE_ORDER, ...(Object.keys(BLOCK_CATALOG) as BlockType[]).filter((t) => !PALETTE_ORDER.includes(t))].map((t) => {
-            const b = BLOCK_CATALOG[t];
-            return (
-              <section key={t} className="help-item">
-                <h3><span className="help-icon" style={{ background: b.color }}>{b.icon}</span>{b.label}</h3>
-                <p>{BLOCK_HELP[t] ?? b.description}</p>
-              </section>
-            );
-          })}
+          {tab === 'acontecimentos' && (
+            <>
+              <p>No <b>Planeamento de Acontecimentos</b> o modelo descreve o que muda no sistema em cada tipo de <b>acontecimento</b> (chegada, fim de serviço, avaria…). Cada acontecimento tem a sua <b>rotina</b>, num separador próprio por baixo da barra de ferramentas; a rotina <b>Início</b> corre uma vez, no instante 0.</p>
+              <h3>O ciclo da simulação</h3>
+              <ol>
+                <li>Retira da <b>lista de acontecimentos futuros</b> o acontecimento mais próximo (no mesmo instante, o que foi planeado primeiro).</li>
+                <li>Avança o relógio, <code>TNOW</code>, para o instante desse acontecimento.</li>
+                <li>Executa a rotina do acontecimento, bloco a bloco. Uma saída sem ligação termina a rotina.</li>
+                <li>Repete até ao fim da simulação.</li>
+              </ol>
+              <h3>Entidades, ficheiros e recursos</h3>
+              <p>Cada acontecimento traz uma entidade, a <b>entidade atual</b>. O bloco Remover do ficheiro dá uma segunda, a <b>entidade retirada</b>; os blocos escolhem com qual trabalham. Nada acontece sozinho: uma entidade que não seja planeada, inserida num ficheiro ou eliminada deixa de existir.</p>
+              <p>Os <b>ficheiros</b> declaram-se no painel do modelo. Uma fila de espera é um ficheiro; um recurso é um <b>ficheiro de ativos</b> (as unidades ocupadas) comparado com uma <b>variável de capacidade</b>. Ocupar é inserir no ficheiro de ativos e libertar é remover dele. O relatório mostra, para cada ficheiro, o tempo no ficheiro, o comprimento médio no tempo e as entradas, e para os ficheiros de ativos a utilização.</p>
+              <h3>O padrão de um servidor com fila</h3>
+              <p><b>Chegada:</b> planear a próxima chegada (entidade nova) · inserir a entidade atual na fila · Decidir <code>NEF(Ativos) &lt; Capacidade</code> · se sim: remover a primeira da fila, inseri-la nos ativos e planear o seu Fim de serviço.</p>
+              <p><b>Fim de serviço:</b> remover a entidade atual dos ativos · eliminá-la (ou mandá-la para a etapa seguinte) · remover a primeira da fila · se houver: inseri-la nos ativos e planear o seu Fim de serviço.</p>
+              <p>O modelo inicial deste modo e os exemplos seguem este padrão. <b>Verificar fluxo</b> executa os acontecimentos um a um e mostra o que cada rotina fez, a lista de acontecimentos futuros e o conteúdo dos ficheiros.</p>
+            </>
+          )}
+
+          {tab === 'blocos' && ([['Fluxo do Processo', PROCESS_ONLY], ['Planeamento de Acontecimentos', EVENTS_ONLY], ['Comuns aos dois modos', SHARED]] as const).map(([title, list]) => (
+            <div key={title}>
+              <h2 className="help-group">{title}</h2>
+              {list.map((t) => {
+                const b = BLOCK_CATALOG[t];
+                return (
+                  <section key={t} className="help-item">
+                    <h3><span className="help-icon" style={{ background: b.color }}>{b.icon}</span>{b.label}</h3>
+                    <p>{BLOCK_HELP[t] ?? b.description}</p>
+                  </section>
+                );
+              })}
+            </div>
+          ))}
 
           {tab === 'blocos' && (
             <section className="help-item">
@@ -99,6 +137,13 @@ export function HelpDialog({ onClose, onOpenExample }: { onClose: () => void; on
                     <dt><code>{f.name}({f.arg === 'queue' ? 'fila' : 'recurso'})</code> {f.title}</dt>
                     <dd>{f.help.charAt(0).toUpperCase() + f.help.slice(1)}.{isStat(f.name) ? ` ${STAT_NOTE}` : ''}</dd>
                   </div>
+                ))}
+              </dl>
+              <h3>Planeamento de Acontecimentos</h3>
+              <p className="panel-desc">Neste modo as funções de filas recebem o nome de um ficheiro, ex.: <code>NEF(Ativos_Servidor)</code>. Não há funções de recursos: compare o ficheiro de ativos com a variável da capacidade.</p>
+              <dl className="help-fns">
+                {EVENT_FUNCTIONS.map((f) => (
+                  <div key={f.name}><dt><code>{f.name}(acontecimento)</code> {f.title}</dt><dd>{f.help.charAt(0).toUpperCase() + f.help.slice(1)}. O nome do acontecimento escreve-se sem espaços nem acentos, ex.: <code>NAF(Fim_de_servico)</code>.</dd></div>
                 ))}
               </dl>
               <h3>Valores especiais</h3>
@@ -138,7 +183,7 @@ export function HelpDialog({ onClose, onOpenExample }: { onClose: () => void; on
               <p className="panel-desc">Cada exemplo abre como um modelo novo na lista de Modelos. O modelo atual fica guardado.</p>
               {DEMO_MODELS.map((d) => (
                 <section key={d.key} className="help-item help-example">
-                  <h3>{d.title}</h3>
+                  <h3>{d.title} <span className={`mode-badge mode-${d.mode ?? 'process'}`}>{MODE_SHORT[d.mode ?? 'process']}</span></h3>
                   <p>{d.summary}</p>
                   <button className="primary-btn" onClick={() => onOpenExample(d.build())}>Abrir exemplo</button>
                 </section>

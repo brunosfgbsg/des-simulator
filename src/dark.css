@@ -209,3 +209,4 @@ html[data-theme="dark"] .canvas-tools .routine-tab.add { color: #fb923c; }
 html[data-theme="dark"] .ev-col { border-color: #374151; }
 html[data-theme="dark"] .ev-fel th, html[data-theme="dark"] .ev-fel td { border-color: #1f2937; }
 html[data-theme="dark"] .ev-fel tr.next td { background: #422006; }
+html[data-theme="dark"] .help-group { color: #e5e7eb; border-color: #374151; }
