@@ -1,4 +1,5 @@
 import type { Model } from '../model/types';
+import { modelMode } from '../model/types';
 import { runReplication, type ReplicationResult } from './simulator';
 import { summarize, type Summary } from './stats';
 
@@ -114,15 +115,16 @@ export function buildReport(model: Model, raw: ReplicationResult[], elapsedMs: n
 
   // Filas
   const qs: ReportRow[] = [];
+  const evMode = modelMode(model) === 'events';
   section = 'queue';
   for (const k of keys((r) => r.queues)) {
     id = k;
     const q = raw.map((r) => r.queues[k]);
-    qs.push(row(k, 'Tempo de espera', 'time', q.map((x) => x.waitingTime.mean), q.map((x) => x.waitingTime.min), q.map((x) => x.waitingTime.max)));
+    qs.push(row(k, evMode ? 'Tempo no ficheiro' : 'Tempo de espera', 'time', q.map((x) => x.waitingTime.mean), q.map((x) => x.waitingTime.min), q.map((x) => x.waitingTime.max)));
     qs.push(row(k, 'Comprimento (média no tempo)', 'number', q.map((x) => x.length.mean), q.map((x) => x.length.min), q.map((x) => x.length.max)));
     qs.push(row(k, 'Entradas', 'count', q.map((x) => x.entered)));
   }
-  sections.push({ title: 'Filas de espera', rows: qs });
+  sections.push({ title: evMode ? 'Ficheiros' : 'Filas de espera', rows: qs });
 
   // Recursos
   const rs: ReportRow[] = [];
@@ -133,9 +135,9 @@ export function buildReport(model: Model, raw: ReplicationResult[], elapsedMs: n
     const name = `${x[0].name} (cap. ${x[0].capacity})`;
     rs.push(row(name, 'Utilização', 'percent', x.map((v) => v.utilization * 100)));
     rs.push(row(name, 'Unidades ocupadas (média no tempo)', 'number', x.map((v) => v.busy.mean), x.map((v) => v.busy.min), x.map((v) => v.busy.max)));
-    rs.push(row(name, 'Número de ocupações', 'count', x.map((v) => v.seized)));
+    rs.push(row(name, evMode ? 'Inserções' : 'Número de ocupações', 'count', x.map((v) => v.seized)));
   }
-  sections.push({ title: 'Recursos', rows: rs });
+  sections.push({ title: evMode ? 'Ficheiros de ativos (recursos)' : 'Recursos', rows: rs });
 
   // Registos
   const rec: ReportRow[] = [];

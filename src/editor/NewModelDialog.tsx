@@ -9,7 +9,7 @@ interface Props {
 /** O modo Planeamento de Acontecimentos já se pode modelar. */
 export const EVENTS_MODE_AVAILABLE = true;
 /** Falta o motor: simular chega numa próxima versão. */
-const EVENTS_ENGINE_READY = false;
+const EVENTS_ENGINE_READY = true;
 
 const MODES: { mode: ModelMode; icon: string; text: string }[] = [
   {

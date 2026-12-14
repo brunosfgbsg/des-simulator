@@ -3,6 +3,22 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.6.9 (2026-12-14)
+- Planeamento de Acontecimentos: motor de simulação próprio. Retira da lista
+  de acontecimentos futuros o mais próximo, avança TNOW e executa a rotina
+  desse acontecimento bloco a bloco. Simular e Experiências já funcionam
+  neste modo (Verificar fluxo chega numa próxima versão)
+- Uma entidade nova planeada (ex.: próxima chegada) só nasce quando o
+  acontecimento ocorre, por isso o tempo no sistema conta a partir daí
+- Relatório: secções Ficheiros (tempo no ficheiro, comprimento, entradas) e
+  Ficheiros de ativos (utilização = número médio no ficheiro ÷ capacidade)
+- Erro com mensagem clara ao inserir num ficheiro de ativos cheio, ao usar a
+  entidade retirada sem ter retirado nenhuma ou ao remover a entidade atual
+  de um ficheiro onde não está
+- Experiências: o atraso dos blocos Planear acontecimento pode variar
+- Validação: M/M/1 e M/M/2 escritas com acontecimentos batem com a teoria e
+  o modelo inicial dá os mesmos resultados nos dois modos
+
 ## v0.6.8 (2026-12-14)
 - Planeamento de Acontecimentos: já se pode criar e desenhar modelos neste
   modo (simular chega numa próxima versão)

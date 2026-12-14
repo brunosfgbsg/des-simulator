@@ -598,8 +598,8 @@ function EditorInner() {
           <button
             className="run-btn"
             onClick={runSimulationNow}
-            disabled={issues.length > 0 || evMode}
-            title={evMode ? 'O motor do Planeamento de Acontecimentos chega numa próxima versão' : issues.length ? 'Corrija os problemas do modelo para poder simular' : 'Correr a simulação'}
+            disabled={issues.length > 0}
+            title={issues.length ? 'Corrija os problemas do modelo para poder simular' : 'Correr a simulação'}
           >
             ▶<span className="lbl"> Simular</span>
           </button>
@@ -607,11 +607,12 @@ function EditorInner() {
             className={`flow-btn ${flowCheck ? 'active' : ''}`}
             onClick={() => (flowCheck ? setFlowCheck(null) : startFlowCheck())}
             disabled={!flowCheck && (issues.length > 0 || evMode)}
+            {...(evMode ? { title: 'Verificar fluxo no Planeamento de Acontecimentos chega numa próxima versão' } : {})}
             title={issues.length ? 'Corrija os problemas do modelo para poder verificar o fluxo' : 'Ver as entidades a percorrer o fluxograma, passo a passo'}
           >
             🔍<span className="lbl"> Verificar fluxo</span>
           </button>
-          <button disabled={evMode} className={`exp-btn ${experimentsOpen ? 'active' : ''}`} onClick={() => { setFlowCheck(null); setExperimentsOpen(true); }} title="Cenários: fazer variar parâmetros e comparar resultados">
+          <button className={`exp-btn ${experimentsOpen ? 'active' : ''}`} onClick={() => { setFlowCheck(null); setExperimentsOpen(true); }} title="Cenários: fazer variar parâmetros e comparar resultados">
             🧪<span className="lbl"> Experiências</span>
           </button>
           <span className="sep" />

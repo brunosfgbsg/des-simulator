@@ -16,6 +16,8 @@ import type { Block, Connection, Distribution, Model } from '../model/types';
 import { validateModel } from '../model/validate';
 import { runReplication, type ReplicationResult } from './simulator';
 import { summarize } from './stats';
+import { defaultEventsModel } from '../model/events';
+import { defaultModel } from '../model/factory';
 
 const pos = { x: 0, y: 0 };
 const expo = (mean: number): Distribution => ({ type: 'exponential', mean });
@@ -313,5 +315,79 @@ describe('validação: cobertura dos intervalos de confiança', () => {
     }
     report.push({ case: 'Cobertura do IC 95% (100 experiências)', metric: 'Fração de IC que contêm ρ = 0,5', theory: 0.95, mean: hits / N, hw: 0, ok: hits >= 88 });
     expect(hits).toBeGreaterThanOrEqual(88);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Planeamento de Acontecimentos: o mesmo sistema escrito com rotinas
+// ---------------------------------------------------------------------------
+
+/** M/M/c no modo Planeamento de Acontecimentos (a partir do modelo inicial do modo). */
+function eventsMMc(lambda: number, mu: number, c: number, settings: Partial<Model['settings']>): Model {
+  const m = defaultEventsModel();
+  return {
+    ...m,
+    settings: { ...m.settings, replications: 10, seed: 2026, ...settings },
+    variables: [{ name: 'CapServidor', initial: c }],
+    blocks: m.blocks.map((b): Block => {
+      if (b.type !== 'evSchedule') return b;
+      if (b.id === 'planear_cheg') return { ...b, delay: expo(1 / lambda) };
+      if (b.id.startsWith('planear_fim')) return { ...b, delay: expo(1 / mu) };
+      return b;
+    }),
+  };
+}
+
+describe('validação: Planeamento de Acontecimentos (filas M/M/c)', () => {
+  for (const [lambda, mu, c] of [
+    [0.08, 0.1, 1],
+    [0.16, 0.1, 2],
+  ] as const) {
+    const name = `Acontecimentos M/M/${c} ρ=${(lambda / mu / c).toFixed(2)}`;
+    it(name, () => {
+      const r = run(eventsMMc(lambda, mu, c, { runLength: 150000, warmUp: 10000 }));
+      const t = mmc(lambda, mu, c);
+      check(name, 'Wq (tempo de espera)', r.map((x) => x.queues.Fila_Servidor.waitingTime.mean), t.wq, 0.04);
+      check(name, 'Lq (comprimento da fila)', r.map((x) => x.queues.Fila_Servidor.length.mean), t.lq, 0.04);
+      check(name, 'W (tempo no sistema)', r.map((x) => x.entities.Entidade.timeInSystem.mean), t.w, 0.03);
+      check(name, 'L (número no sistema)', r.map((x) => x.entities.Entidade.wip.mean), t.l, 0.03);
+      check(name, 'Utilização', r.map((x) => x.resources.Ativos_Servidor.utilization), t.util, 0.01);
+    });
+  }
+
+  it('o modelo inicial dá os mesmos resultados nos dois modos', () => {
+    const settings = { runLength: 20000, warmUp: 500, replications: 20 };
+    const ev = run({ ...defaultEventsModel(), settings: { ...defaultEventsModel().settings, ...settings } });
+    const pr = run({ ...defaultModel(), settings: { ...defaultModel().settings, ...settings } });
+    const name = 'Modelo inicial: Acontecimentos vs Fluxo do Processo';
+    const util = summarize(pr.map((x) => x.resources.Recurso_1.utilization), 0.95);
+    const wq = summarize(pr.map((x) => x.queues.Fila_Processo_1.waitingTime.mean), 0.95);
+    check(name, 'Utilização', ev.map((x) => x.resources.Ativos_Servidor.utilization), util.mean, 0.01);
+    check(name, 'Wq (tempo de espera)', ev.map((x) => x.queues.Fila_Servidor.waitingTime.mean), wq.mean, 0.08);
+  });
+
+  it('inserir num ficheiro de ativos cheio dá erro', () => {
+    const m = defaultEventsModel();
+    // Sem o Decidir: insere sempre em Ativos_Servidor, que tem capacidade 1.
+    const bad: Model = {
+      ...m,
+      connections: m.connections.filter((c) => c.from !== 'livre' && c.to !== 'livre').concat({ id: 'x', from: 'ins_fila', fromPort: 'out', to: 'rem_fila_1' }),
+      blocks: m.blocks.filter((b) => b.id !== 'livre'),
+    };
+    expect(validateModel(bad)).toEqual([]);
+    expect(() => runReplication(bad, 1)).toThrow(/está cheio/);
+  });
+
+  it('NAF conta os acontecimentos planeados', () => {
+    const m = defaultEventsModel();
+    const withRec: Model = {
+      ...m,
+      settings: { ...m.settings, runLength: 100, replications: 1 },
+      blocks: [...m.blocks, { id: 'rec', routine: 'chegada', type: 'record', name: 'rec', position: pos, statistic: 'naf', kind: 'expression', expression: 'NAF(Chegada)' }],
+      connections: m.connections.map((c) => (c.id === 'c3' ? { ...c, to: 'rec' } : c)).concat({ id: 'cr', from: 'rec', fromPort: 'out', to: 'ins_fila' }),
+    };
+    const [x] = run(withRec);
+    // Depois de planear a próxima chegada há sempre exatamente 1 Chegada na lista.
+    exact('NAF', 'NAF(Chegada) depois de planear a próxima chegada', x.records.naf.mean, 1);
   });
 });

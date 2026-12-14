@@ -10,7 +10,7 @@ export type ParameterKind = 'int' | 'number' | 'prob' | 'distribution' | 'expres
 
 export interface ParameterDef {
   key: string;
-  group: 'Recursos' | 'Chegadas' | 'Processos' | 'Decisões' | 'Lotes' | 'Reter' | 'Variáveis' | 'Atributos';
+  group: 'Recursos' | 'Chegadas' | 'Processos' | 'Decisões' | 'Lotes' | 'Reter' | 'Variáveis' | 'Atributos' | 'Acontecimentos';
   /** Elemento do modelo (recurso, bloco, variável...). */
   element: string;
   /** O que se altera (capacidade, duração...). */
@@ -60,6 +60,13 @@ export function listParameters(model: Model): ParameterDef[] {
         key: `block:${id}:duration`, group: 'Processos', element: elName(b), label: 'Duração', kind: 'distribution',
         get: (m) => (blockOf(m, id) as typeof b).duration,
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), duration: keepStream((x as typeof b).duration, v as Distribution) })),
+      });
+    }
+    if (b.type === 'evSchedule') {
+      out.push({
+        key: `block:${id}:delay`, group: 'Acontecimentos', element: elName(b), label: 'Atraso', kind: 'distribution',
+        get: (m) => (blockOf(m, id) as typeof b).delay,
+        set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), delay: keepStream((x as typeof b).delay, v as Distribution) })),
       });
     }
     if ((b.type === 'process' && (b.action === 'seizeDelayRelease' || b.action === 'seizeDelay')) || b.type === 'seize') {
