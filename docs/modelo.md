@@ -13,8 +13,8 @@ As entidades nascem nos blocos **Criar**, seguem as ligações e saem nos blocos
 mantém uma lista de acontecimentos futuros ordenada por instante e cada bloco
 gera os acontecimentos de que precisa. Por exemplo, **Criar** planeia a próxima
 chegada, **Esperar** planeia o fim do atraso e **Libertar recurso** retira a
-próxima entidade da fila e planeia o seu seguimento. É o mesmo mecanismo da
-classe BSF do VBA, mas montado automaticamente a partir dos blocos.
+próxima entidade da fila e planeia o seu seguimento. O mecanismo de planeamento de
+acontecimentos é montado automaticamente a partir dos blocos.
 
 ## Submodelos
 
@@ -71,8 +71,8 @@ segura o recurso durante vários passos.
   - `timeBetween`: tempo entre passagens consecutivas (tempo de ciclo).
 - Blocos Registar usam a média aritmética das observações.
 - Estatísticas contínuas (`timeStatistics`): estado do sistema ao longo do
-  tempo, com média no tempo (cada valor pesa o tempo que durou, como o Av-len
-  do BSF), mínimo e máximo, ex.: `NEF(Fila_Cozer_piza) + NRO(forno)`. O comprimento
+  tempo, com média no tempo (cada valor pesa o tempo que durou),
+  mínimo e máximo, ex.: `NEF(Fila_Cozer_piza) + NRO(forno)`. O comprimento
   das filas e a utilização dos recursos usam o mesmo cálculo.
 - Com várias replicações: média entre replicações e intervalo de confiança
   (t de Student, nível em `settings.confidenceLevel`, 95% por omissão).

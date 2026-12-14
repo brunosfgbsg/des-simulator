@@ -368,7 +368,7 @@ export interface Connection {
 
 /**
  * Estatística contínua no tempo: o valor da expressão é acompanhado durante a
- * simulação e o relatório dá a média no tempo (cada valor pesa o tempo que durou, como o Av-len do BSF), o mínimo e o máximo
+ * simulação e o relatório dá a média no tempo (cada valor pesa o tempo que durou), o mínimo e o máximo
  * (ex.: "NEF(Fila_Cozer_piza) + NRO(forno)" = pizas no sistema do forno).
  */
 export interface TimeStatistic {

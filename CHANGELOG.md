@@ -3,6 +3,10 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.6.3 (2026-12-14)
+- Retiradas as referências a entidades externas nos textos de ajuda, no
+  painel do modelo, na documentação e nos comentários do código
+
 ## v0.6.2 (2026-12-13)
 - iPhone ao alto: mais espaço no topo para a faixa translúcida do iOS não
   tapar a barra de botões
