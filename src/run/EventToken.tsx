@@ -1,5 +1,6 @@
 import { ViewportPortal, useViewport } from '@xyflow/react';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { TraceEntry } from '../engine/simulator';
 import type { Model } from '../model/types';
 import { edgePath } from './FlowCheck';
@@ -69,3 +70,34 @@ export function EventToken({ model, moves, idx, entity }: { model: Model; moves:
     </ViewportPortal>
   );
 }
+
+/**
+ * Depois de a rotina terminar: o token salta do bloco Terminar acontecimento
+ * para o separador do próximo acontecimento da lista de acontecimentos futuros,
+ * para se ver o ciclo do motor (retirar da lista → avançar o relógio → executar a rotina).
+ */
+export function EventJump({ fromBlock, toRoutine, label }: { fromBlock: string; toRoutine: string; label: string }) {
+  const [pos, setPos] = useState<{ x: number; y: number; tx: number; ty: number; go: boolean; gone: boolean } | null>(null);
+  useEffect(() => {
+    const a = document.querySelector(`.react-flow__node[data-id="${CSS.escape(fromBlock)}"]`)?.getBoundingClientRect();
+    const b = document.querySelector(`.routine-tab[data-routine="${CSS.escape(toRoutine)}"]`)?.getBoundingClientRect();
+    if (!a || !b) { setPos(null); return; }
+    setPos({ x: a.left + a.width / 2, y: a.top + a.height / 2, tx: b.left + b.width / 2, ty: b.top + b.height / 2, go: false, gone: false });
+    const t1 = setTimeout(() => setPos((p) => (p ? { ...p, go: true } : p)), 60);
+    const t2 = setTimeout(() => setPos((p) => (p ? { ...p, gone: true } : p)), 60 + JUMP_MS + 250);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [fromBlock, toRoutine]);
+  if (!pos) return null;
+  const x = pos.go ? pos.tx : pos.x;
+  const y = pos.go ? pos.ty : pos.y;
+  return createPortal(
+    <div className={`ev-jump ${pos.gone ? 'gone' : ''}`} style={{ transform: `translate(${x}px, ${y}px)`, transitionDuration: `${JUMP_MS}ms` }}>
+      <span className="ev-jump-dot" />
+      <span className="ev-jump-label">{label}</span>
+    </div>,
+    document.body,
+  );
+}
+
+/** Duração do salto do token para o separador do acontecimento seguinte (ms). */
+export const JUMP_MS = 650;

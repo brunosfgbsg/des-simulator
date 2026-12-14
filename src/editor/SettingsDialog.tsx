@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { APP_VERSION, checkForUpdates } from '../updates';
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../theme';
-import { getFlowHighlight, setFlowHighlight } from '../prefs';
+import { getAutoConnect, getDoubleTapDelete, getFlowHighlight, setAutoConnect, setDoubleTapDelete, setFlowHighlight } from '../prefs';
 
 /** Menu de definições: aspeto, versão instalada e procura de atualizações. */
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
@@ -10,6 +10,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [theme, setTheme] = useState<ThemeChoice>(getThemeChoice);
   const chooseTheme = (t: ThemeChoice) => { setTheme(t); setThemeChoice(t); };
   const [flowHl, setFlowHl] = useState(getFlowHighlight);
+  const [dblDel, setDblDel] = useState(getDoubleTapDelete);
+  const [autoCon, setAutoCon] = useState(getAutoConnect);
 
   const check = async () => {
     setState('checking');
@@ -46,6 +48,21 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           <p className="panel-desc">
             Ativo: o bloco onde a entidade está fica com uma moldura amarela e os blocos sem entidades ficam esbatidos.
             Desativo: o fluxograma mantém o aspeto normal e só se veem as entidades a mover-se.
+          </p>
+        </fieldset>
+        <fieldset>
+          <legend>Editor</legend>
+          <label className="inline-check">
+            <input type="checkbox" checked={dblDel} onChange={(e) => { setDblDel(e.target.checked); setDoubleTapDelete(e.target.checked); }} />
+            Dois toques num bloco ou numa ligação apagam-no
+          </label>
+          <label className="inline-check">
+            <input type="checkbox" checked={autoCon} onChange={(e) => { setAutoCon(e.target.checked); setAutoConnect(e.target.checked); }} />
+            Ligar automaticamente cada bloco novo
+          </label>
+          <p className="panel-desc">
+            Com a ligação automática, um bloco acrescentado da paleta fica ligado à saída livre mais próxima (de um bloco à vista, sem ligação nessa saída).
+            Pode desfazer com ↶.
           </p>
         </fieldset>
         <fieldset>

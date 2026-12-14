@@ -3,6 +3,20 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.7.5 (2026-12-14)
+- Definições › Editor (os dois modos): "Dois toques num bloco ou numa ligação
+  apagam-no" e "Ligar automaticamente cada bloco novo" (à saída livre mais
+  próxima; com um toque na paleta o bloco fica à direita desse bloco).
+  Ambas desligadas por omissão.
+- Planeamento de Acontecimentos: os blocos quadrados (Início, Acontecimento,
+  Terminar acontecimento) passam a ter cerca de metade do tamanho.
+- Verificar rotinas: no Terminar acontecimento o token salta para o separador
+  do próximo acontecimento da lista, com a indicação "próximo: … · t = …", e a
+  linha correspondente da lista de acontecimentos futuros pisca.
+- Verificar rotinas: nova vista "Tabela", uma linha por acontecimento (TNOW,
+  acontecimento, entidade, NEF de cada ficheiro, variáveis, lista de
+  acontecimentos futuros), com exportação para Excel (CSV) e PDF.
+
 ## v0.7.4 (2026-12-14)
 - Planeamento de Acontecimentos: os blocos de início das rotinas (Início e
   Acontecimento) e o Terminar acontecimento passam a ser quadrados, para se

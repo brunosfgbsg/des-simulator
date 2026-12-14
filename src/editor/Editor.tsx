@@ -19,9 +19,11 @@ import type { Block, BlockType, Model, Position, Submodel } from '../model/types
 import { MODEL_FORMAT_VERSION, MODEL_MODE_LABELS, MODE_SHORT, inputPorts, modelMode, routineOf } from '../model/types';
 import { validateModel, type ValidationIssue } from '../model/validate';
 import { createBlock, defaultModel, uniqueId } from '../model/factory';
+import { autoConnect } from './autoConnect';
+import { getAutoConnect, getDoubleTapDelete } from '../prefs';
 import { NewModelDialog } from './NewModelDialog';
 import { EventsCheckPanel } from '../run/EventsCheckPanel';
-import { EventToken, reachedBlocks, useEventToken } from '../run/EventToken';
+import { EventJump, EventToken, JUMP_MS, reachedBlocks, useEventToken } from '../run/EventToken';
 import { runEventsCheck, type EventsCheckResult } from '../run/eventsCheck';
 import { eventKey, renameEventInExprs } from '../model/events';
 import { migrateModel } from '../model/migrate';
@@ -258,11 +260,20 @@ function EditorInner() {
   };
   useEffect(() => { if (!evMode) setEvCheck(null); }, [evMode]);
   useEffect(() => { if (!evCheck) setEvAuto(false); }, [evCheck]);
+  // Fim da rotina: o token salta para o separador do próximo acontecimento da lista.
+  const evNext = evCheck?.steps[evStep + 1];
+  const evJump = evCheck && evCur && evNext && evToken.done
+    ? {
+        fromBlock: evToken.moves.length ? evToken.moves[evToken.moves.length - 1].to! : evCur.routineId,
+        toRoutine: evNext.routineId,
+        label: `próximo: ${model.blocks.find((b) => b.id === evNext.routineId)?.name ?? '?'} · t = ${Number(evNext.t.toFixed(3))}`,
+      }
+    : null;
   // Reprodução automática: quando o token chega ao fim, passa ao acontecimento seguinte.
   useEffect(() => {
     if (!evAuto || !evCheck || !evToken.done) return;
     if (evStep >= evCheck.steps.length - 1) { setEvAuto(false); return; }
-    const t = setTimeout(() => gotoEvStep(evStep + 1), 600);
+    const t = setTimeout(() => gotoEvStep(evStep + 1), JUMP_MS + 450);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [evAuto, evToken.done, evStep, evCheck]);
@@ -314,6 +325,26 @@ function EditorInner() {
     for (const b of m.blocks) if (b.routine && ids.has(b.routine)) all.add(b.id);
     return deleteItems(m, all);
   }), [update]);
+
+  // Dois toques seguidos no mesmo bloco ou ligação apagam-no (opção nas Definições).
+  const lastTap = useRef<{ id: string; t: number } | null>(null);
+  const doubleTap = (id: string) => {
+    if (!getDoubleTapDelete()) return false;
+    const now = Date.now();
+    const hit = lastTap.current && lastTap.current.id === id && now - lastTap.current.t < 400;
+    lastTap.current = hit ? null : { id, t: now };
+    return !!hit;
+  };
+  const onNodeTap = useCallback((_e: unknown, node: AnyNode) => {
+    if (flowCheck || evCheck || portOfNode(node.id)) return;
+    if (doubleTap(`n:${node.id}`)) removeBlocks(new Set([node.id]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [removeBlocks, flowCheck, evCheck]);
+  const onEdgeTap = useCallback((_e: unknown, edge: Edge) => {
+    if (flowCheck || evCheck) return;
+    if (doubleTap(`e:${edge.id}`)) update((m) => ({ ...m, connections: m.connections.filter((c) => c.id !== edge.id) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [update, flowCheck, evCheck]);
 
   const selectOnly = useCallback((ids: string[]) => {
     const set = new Set(ids);
@@ -413,7 +444,8 @@ function EditorInner() {
         const b = (evMode && routine && type !== 'evStart' && type !== 'evEvent' ? { ...b0, routine } : b0) as Block;
         newId = b.id;
         const next = { ...m, blocks: [...m.blocks, b] };
-        return intoConnection ? spliceBlock(next, b.id, intoConnection) : next;
+        if (intoConnection) return spliceBlock(next, b.id, intoConnection);
+        return getAutoConnect() ? autoConnect(next, b.id, evMode ? (x) => routineOf(x) === routine : undefined, !screen) : next;
       });
       setTimeout(() => { justAdded.current = newId; selectOnly([newId]); }, 0);
     },
@@ -750,6 +782,8 @@ function EditorInner() {
             onNodeDragStop={onNodeDragStop}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onNodeClick={onNodeTap}
+            onEdgeClick={onEdgeTap}
             onPaneClick={() => { if (selectMode) selectOnly([]); }}
             deleteKeyCode={['Delete', 'Backspace']}
             fitView
@@ -857,7 +891,8 @@ function EditorInner() {
         </aside>
         </ModelContext.Provider>
       </div>
-      {evCheck && evMode && <EventsCheckPanel result={evCheck} model={model} step={evStep} onStep={(i) => { setEvAuto(false); gotoEvStep(i); }} onClose={() => setEvCheck(null)} auto={evAuto} onAuto={setEvAuto} />}
+      {evJump && <EventJump key={`${evStep}:${evJump.fromBlock}`} {...evJump} />}
+      {evCheck && evMode && <EventsCheckPanel result={evCheck} model={model} step={evStep} onStep={(i) => { setEvAuto(false); gotoEvStep(i); }} onClose={() => setEvCheck(null)} auto={evAuto} onAuto={setEvAuto} ended={evToken.done} />}
       {flowCheck && flowPlayer && <FlowCheckPanel player={flowPlayer} model={model} selected={flowSelected} onSelect={setFlowSelected} onClose={() => setFlowCheck(null)} />}
       {!flowCheck && issues.length > 0 && issuesOpen && (
         <footer className="issues">

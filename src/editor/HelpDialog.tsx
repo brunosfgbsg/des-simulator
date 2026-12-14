@@ -95,7 +95,7 @@ export function HelpDialog({ onClose, onOpenExample }: { onClose: () => void; on
               <h3>O padrão de um servidor com fila</h3>
               <p><b>Chegada:</b> planear a próxima chegada (entidade nova) · inserir a entidade atual na fila · Decidir do tipo <b>Ativo</b> (<code>NEF(Ativo) &lt; Capacidade</code>) · se não: Terminar acontecimento · se sim: remover a primeira da fila, inseri-la nos ativos, planear o seu Fim de serviço e Terminar acontecimento.</p>
               <p><b>Fim de serviço:</b> remover a entidade atual dos ativos · eliminá-la (ou mandá-la para a etapa seguinte) · Decidir do tipo <b>Fila</b> (<code>NEF(Fila) &gt; 0</code>) · se não: Terminar acontecimento · se sim: remover a primeira da fila, inseri-la nos ativos, planear o seu Fim de serviço e Terminar acontecimento.</p>
-              <p>O modelo inicial deste modo e os exemplos seguem este padrão. <b>Verificar rotinas</b> executa os acontecimentos um a um e mostra o que cada rotina fez, a lista de acontecimentos futuros e o conteúdo dos ficheiros.</p>
+              <p>O modelo inicial deste modo e os exemplos seguem este padrão. <b>Verificar rotinas</b> executa os acontecimentos um a um e mostra o que cada rotina fez, a lista de acontecimentos futuros e o conteúdo dos ficheiros. Um token percorre as ligações da rotina e, no Terminar acontecimento, salta para o separador do próximo acontecimento da lista. A vista <b>Tabela</b> mostra uma linha por acontecimento (TNOW, entidade, entidades em cada ficheiro, variáveis e lista de acontecimentos futuros), como num exercício feito à mão, e exporta para Excel (CSV) ou PDF.</p>
             </>
           )}
 

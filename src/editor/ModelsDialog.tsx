@@ -27,7 +27,7 @@ async function exportModel(m: Model): Promise<string> {
 }
 
 /** Partilha um ficheiro (folha de partilha no iPad/iPhone) ou descarrega-o no computador. */
-async function shareFile(file: File, title: string): Promise<'shared' | 'cancelled' | 'downloaded'> {
+export async function shareFile(file: File, title: string): Promise<'shared' | 'cancelled' | 'downloaded'> {
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   if (nav.share && nav.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
     try {
