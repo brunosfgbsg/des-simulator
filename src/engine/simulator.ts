@@ -214,7 +214,8 @@ export type TraceKind =
   | 'signal'
   | 'batch'
   | 'unbatch'
-  | 'dispose';
+  | 'dispose'
+  | 'end';
 
 export interface TraceEntry {
   t: number;

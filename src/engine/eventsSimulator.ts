@@ -273,14 +273,16 @@ export function runEventsReplication(original: Model, replication: number, opts:
             f.removeAt(i, tnow);
             if (T) tr(e, 'leaveQueue', b.id, `sai de ${f.def.name}`);
           } else if (f.items.length === 0) {
-            port = 'empty';
-            if (T) tr(current, 'decide', b.id, `${f.def.name} está vazio`, { result: false });
+            throw new SimulationError(`bloco "${b.name}" (rotina ${routineName}): o ficheiro ${f.def.name} está vazio em t = ${fmt(tnow)}. Verifique se há entidades com um Decidir antes de retirar.`);
           } else {
             removed = f.removeAt(0, tnow);
             if (T) tr(removed, 'leaveQueue', b.id, `retirada de ${f.def.name} (n.º ${removed.id})`);
           }
           break;
         }
+        case 'evEnd':
+          if (T) tr(current, 'end', b.id, `fim do acontecimento; o motor passa ao seguinte da lista`);
+          return;
         case 'evDispose': {
           const e = pick(b.entity, b);
           dispose(e);
@@ -309,11 +311,12 @@ export function runEventsReplication(original: Model, replication: number, opts:
               if (u < acc) { port = br.port; break; }
             }
           } else {
+            // condition, queue e active: todos avaliam a condição de cada ramo.
             for (const br of b.branches) {
               if (evaluate(br.condition ?? '0', current)) { port = br.port; break; }
             }
           }
-          if (T) tr(current, 'decide', b.id, `segue por ${b.branches.find((br) => br.port === port)?.label ?? 'Senão'}`, { result: port !== b.elsePort });
+          if (T) tr(current, 'decide', b.id, `segue por ${b.branches.find((br) => br.port === port)?.label ?? (b.mode === 'queue' || b.mode === 'active' ? 'Não' : 'Senão')}`, { result: port !== b.elsePort });
           break;
         }
         case 'record': {
@@ -334,8 +337,10 @@ export function runEventsReplication(original: Model, replication: number, opts:
         default:
           throw new SimulationError(`o bloco "${b.name}" não pode ser usado no Planeamento de Acontecimentos`);
       }
-      // Uma saída sem ligação termina a rotina.
-      blockId = next.get(`${b.id}:${port}`);
+      const to = next.get(`${b.id}:${port}`);
+      if (!to) throw new SimulationError(`bloco "${b.name}" (rotina ${routineName}): a saída não está ligada. Termine a rotina com um bloco Fim de acontecimento.`);
+      if (T) tr(current, 'move', b.id, `segue para ${blocks.get(to)?.name ?? '?'}`, { to, port });
+      blockId = to;
     }
   };
 

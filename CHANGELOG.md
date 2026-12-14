@@ -3,6 +3,23 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.7.2 (2026-12-14)
+- Planeamento de Acontecimentos: novo bloco "Fim de acontecimento", sem
+  saída, que termina a rotina e passa ao acontecimento seguinte. Todas as
+  saídas têm de estar ligadas (uma saída solta é erro de validação).
+- Decidir com mais dois tipos neste modo: "Fila" (escolhe a fila; condição
+  por omissão: não está vazia) e "Ativo" (escolhe o ficheiro de ativos;
+  condição por omissão: tem lugar livre). As condições podem ser editadas e
+  as saídas chamam-se Sim e Não.
+- Remover a primeira de um ficheiro vazio passa a dar erro (já não há a saída
+  "Vazio"): verifica-se antes com um Decidir do tipo Fila.
+- Modelo inicial e exemplos corrigidos: o Fim de serviço verifica se há fila
+  antes de retirar, e todos os caminhos acabam num Fim de acontecimento.
+- Inserir/Remover mostram só o nome do ficheiro.
+- Verificar fluxo: um token do acontecimento percorre as ligações da rotina e
+  os blocos acendem-se à medida que são executados; botão de reprodução
+  automática.
+
 ## v0.7.1 (2026-12-14)
 - Ajuda: novo separador "Acontecimentos" que explica o Planeamento de
   Acontecimentos (ciclo da simulação, entidade atual e retirada, ficheiros e

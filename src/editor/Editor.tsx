@@ -21,6 +21,7 @@ import { validateModel, type ValidationIssue } from '../model/validate';
 import { createBlock, defaultModel, uniqueId } from '../model/factory';
 import { NewModelDialog } from './NewModelDialog';
 import { EventsCheckPanel } from '../run/EventsCheckPanel';
+import { EventToken, reachedBlocks, useEventToken } from '../run/EventToken';
 import { runEventsCheck, type EventsCheckResult } from '../run/eventsCheck';
 import { eventKey, renameEventInExprs } from '../model/events';
 import { migrateModel } from '../model/migrate';
@@ -234,7 +235,14 @@ function EditorInner() {
   // Verificar fluxo (acontecimentos): realça os blocos executados pela rotina atual.
   const [evCheck, setEvCheck] = useState<EventsCheckResult | null>(null);
   const [evStep, setEvStep] = useState(0);
-  const evActive = useMemo(() => (evCheck ? new Set(evCheck.steps[evStep]?.actions.map((a) => a.blockId) ?? []) : null), [evCheck, evStep]);
+  const [evAuto, setEvAuto] = useState(false);
+  const evCur = evCheck?.steps[evStep];
+  const evToken = useEventToken(evCur?.actions, evCheck ? `${evStep}:${evCheck.steps.length}` : 'off');
+  const evActive = useMemo(
+    () => (evCheck && evCur ? reachedBlocks(evCur.routineId, evToken.moves, evToken.idx) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [evCheck, evCur, evToken.idx],
+  );
   const gotoEvStep = (i: number, r: EventsCheckResult | null = evCheck) => {
     if (!r) return;
     const k = Math.max(0, Math.min(r.steps.length - 1, i));
@@ -249,6 +257,15 @@ function EditorInner() {
     if (phone) setSheetOpen(false);
   };
   useEffect(() => { if (!evMode) setEvCheck(null); }, [evMode]);
+  useEffect(() => { if (!evCheck) setEvAuto(false); }, [evCheck]);
+  // Reprodução automática: quando o token chega ao fim, passa ao acontecimento seguinte.
+  useEffect(() => {
+    if (!evAuto || !evCheck || !evToken.done) return;
+    if (evStep >= evCheck.steps.length - 1) { setEvAuto(false); return; }
+    const t = setTimeout(() => gotoEvStep(evStep + 1), 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [evAuto, evToken.done, evStep, evCheck]);
   const shownNodes = useMemo(
     () => (evActive ? nodes.map((n) => ({ ...n, className: evActive.has(n.id) ? 'flow-on' : 'flow-off' })) : flowActive ? nodes.map((n) => ({ ...n, className: n.type === 'port' || flowActive.has(n.id) ? 'flow-on' : 'flow-off' })) : nodes),
     [nodes, flowActive, evActive],
@@ -748,6 +765,7 @@ function EditorInner() {
           >
             <Background variant={snap ? BackgroundVariant.Lines : BackgroundVariant.Dots} gap={20} lineWidth={0.5} color={theme === 'dark' ? (snap ? '#1c2230' : '#2a3140') : snap ? '#f1f2f5' : '#e5e7eb'} />
             <Controls showInteractive={false} />
+            {evCheck && evCur && <EventToken model={model} moves={evToken.moves} idx={evToken.idx} entity={evCur.entity} />}
             {flowCheck && flowPlayer && <FlowOverlay player={flowPlayer} model={flatModel} nodeOf={(id) => representative(model, id, level)} selected={flowSelected} onSelect={setFlowSelected} />}
             {!phone && !flowCheck && <MiniMap pannable zoomable bgColor={theme === 'dark' ? '#111827' : undefined} maskColor={theme === 'dark' ? 'rgba(0,0,0,0.5)' : undefined} />}
           </ReactFlow>
@@ -839,7 +857,7 @@ function EditorInner() {
         </aside>
         </ModelContext.Provider>
       </div>
-      {evCheck && evMode && <EventsCheckPanel result={evCheck} model={model} step={evStep} onStep={gotoEvStep} onClose={() => setEvCheck(null)} />}
+      {evCheck && evMode && <EventsCheckPanel result={evCheck} model={model} step={evStep} onStep={(i) => { setEvAuto(false); gotoEvStep(i); }} onClose={() => setEvCheck(null)} auto={evAuto} onAuto={setEvAuto} />}
       {flowCheck && flowPlayer && <FlowCheckPanel player={flowPlayer} model={model} selected={flowSelected} onSelect={setFlowSelected} onClose={() => setFlowCheck(null)} />}
       {!flowCheck && issues.length > 0 && issuesOpen && (
         <footer className="issues">

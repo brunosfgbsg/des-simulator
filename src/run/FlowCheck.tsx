@@ -226,7 +226,7 @@ function blockResource(b: Block): string | undefined {
 }
 
 /** Traçado SVG da ligação, tal como desenhado no fluxograma (coordenadas do fluxograma). */
-function edgePath(connId: string): string | null {
+export function edgePath(connId: string): string | null {
   const el = document.querySelector(`.react-flow__edge[data-id="${CSS.escape(connId)}"] path.react-flow__edge-path`);
   return el?.getAttribute('d') ?? null;
 }
@@ -427,6 +427,7 @@ const KIND_ICON: Record<TraceEntry['kind'], string> = {
   batch: '📦',
   unbatch: '✂',
   dispose: '■',
+  end: '⏹',
 };
 
 const fmtT = (t: number) => (Number.isInteger(t) ? String(t) : t.toFixed(2));

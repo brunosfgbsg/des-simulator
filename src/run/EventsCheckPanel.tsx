@@ -9,6 +9,9 @@ interface Props {
   step: number;
   onStep: (i: number) => void;
   onClose: () => void;
+  /** Reprodução automática (o token percorre cada rotina e passa à seguinte). */
+  auto: boolean;
+  onAuto: (on: boolean) => void;
 }
 
 /**
@@ -16,12 +19,13 @@ interface Props {
  * acontecimento e mostra o que a rotina fez, a lista de acontecimentos futuros
  * e o conteúdo dos ficheiros no fim de cada rotina.
  */
-export function EventsCheckPanel({ result, model, step, onStep, onClose }: Props) {
+export function EventsCheckPanel({ result, model, step, onStep, onClose, auto, onAuto }: Props) {
   const { steps } = result;
   const n = steps.length;
   const cur = steps[step];
   const name = (id: string) => model.blocks.find((b) => b.id === id)?.name ?? '?';
   const last = step === n - 1;
+  const shown = (cur?.actions ?? []).filter((a) => a.kind !== 'move' && (a.kind !== 'create' || a.blockId !== cur!.routineId));
   const capOf = (file: string) => {
     const f = model.files?.find((x) => x.name === file);
     if (!f?.capacity) return undefined;
@@ -35,6 +39,7 @@ export function EventsCheckPanel({ result, model, step, onStep, onClose }: Props
         <button onClick={() => onStep(step - 1)} disabled={step === 0} title="Anterior">◀</button>
         <button className="flow-play" onClick={() => onStep(step + 1)} disabled={last} title="Executar o acontecimento seguinte">▶</button>
         <button onClick={() => onStep(n - 1)} disabled={last} title="Último">⏭</button>
+        <button className={`flow-auto ${auto ? 'on' : ''}`} onClick={() => onAuto(!auto)} disabled={last && !auto} title={auto ? 'Parar a reprodução automática' : 'Reproduzir: o token percorre cada rotina e passa ao acontecimento seguinte'}>{auto ? '⏸' : '⏯'}</button>
         <input type="range" min={0} max={Math.max(0, n - 1)} value={step} onChange={(e) => onStep(Number(e.target.value))} aria-label="Acontecimento" />
         <span className="flow-clock">{n ? `${step + 1} de ${n}` : 'sem acontecimentos'}{cur ? ` · TNOW = ${fmt(cur.t)} ${model.settings.timeUnit}` : ''}</span>
         <button className="flow-close" onClick={onClose} title="Fechar">✕</button>
@@ -49,13 +54,13 @@ export function EventsCheckPanel({ result, model, step, onStep, onClose }: Props
               {cur.entity ? ` · entidade n.º ${cur.entity}` : ''}
             </div>
             <ol className="ev-actions">
-              {cur.actions.filter((a) => a.kind !== 'create' || a.blockId !== cur.routineId).map((a, i) => (
+              {shown.map((a, i) => (
                 <li key={i} className={`k-${a.kind} ${a.result === false ? 'false' : ''}`}>
                   <b>{name(a.blockId)}</b>: {a.text}
                   {a.details && a.details.length > 0 && <span className="muted"> ({a.details.join('; ')})</span>}
                 </li>
               ))}
-              {cur.actions.length <= 1 && <li className="muted">(a rotina não fez nada)</li>}
+              {shown.length === 0 && <li className="muted">(a rotina não fez nada)</li>}
             </ol>
           </section>
           <section className="ev-col">
