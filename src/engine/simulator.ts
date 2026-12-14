@@ -11,7 +11,8 @@
  * ficarem numa fila, num atraso, ou saírem do sistema.
  */
 import type { Block, CreateBlock, Distribution, BatchBlock, HoldBlock, MatchBlock, Model, SeparateBlock, ProcessBlock, QueueDiscipline, SeizeBlock } from '../model/types';
-import { matchPorts, processSeizes } from '../model/types';
+import { matchPorts, modelMode, processSeizes } from '../model/types';
+import { runEventsReplication } from './eventsSimulator';
 import { type EvalContext, type Expr, evalExpr, explainTerms, parseExpr, substituteExpr } from '../model/expr';
 import { describeDistribution } from '../editor/blockCatalog';
 import { blockQueueName, blockQueueNames } from '../model/validate';
@@ -81,7 +82,7 @@ interface Waiting {
   signal?: number;
 }
 
-type Ev =
+export type Ev =
   | { kind: 'arrival'; blockId: string }
   | { kind: 'resume'; entity: Entity; blockId: string; phase: number }
   | { kind: 'warmup' }
@@ -90,21 +91,21 @@ type Ev =
   | { kind: 'sample' }
   | { kind: 'end' };
 
-interface ScheduledEv {
+interface ScheduledEv<E = Ev> {
   time: number;
   seq: number;
-  ev: Ev;
+  ev: E;
 }
 
 /** Lista de acontecimentos futuros: heap binário ordenado por (tempo, ordem de planeamento). */
-class EventList {
-  private h: ScheduledEv[] = [];
+export class EventList<E = Ev> {
+  private h: ScheduledEv<E>[] = [];
   private seq = 0;
   get size() {
     return this.h.length;
   }
   /** `last`: no mesmo instante, fica depois de todos os outros (usado no fim da simulação). */
-  push(time: number, ev: Ev, last = false) {
+  push(time: number, ev: E, last = false) {
     const item = { time, seq: last ? Number.MAX_SAFE_INTEGER : this.seq++, ev };
     const h = this.h;
     h.push(item);
@@ -116,7 +117,11 @@ class EventList {
       i = p;
     }
   }
-  pop(): ScheduledEv | undefined {
+  /** Percorre todos os acontecimentos planeados (sem ordem). */
+  forEach(fn: (time: number, ev: E) => void) {
+    for (const x of this.h) fn(x.time, x.ev);
+  }
+  pop(): ScheduledEv<E> | undefined {
     const h = this.h;
     if (!h.length) return undefined;
     const top = h[0];
@@ -138,7 +143,7 @@ class EventList {
     return top;
   }
 }
-const less = (a: ScheduledEv, b: ScheduledEv) => a.time < b.time || (a.time === b.time && a.seq < b.seq);
+const less = <E,>(a: ScheduledEv<E>, b: ScheduledEv<E>) => a.time < b.time || (a.time === b.time && a.seq < b.seq);
 
 class Queue {
   items: Waiting[] = [];
@@ -254,6 +259,7 @@ export interface RunOptions {
 // ---------------------------------------------------------------------------
 
 export function runReplication(original: Model, replication: number, opts: RunOptions = {}): ReplicationResult {
+  if (modelMode(original) === 'events') return runEventsReplication(original, replication, opts);
   const model = flattenModel(original);
   const { runLength, warmUp, seed } = model.settings;
   const maxEvents = opts.maxEvents ?? 50_000_000;
