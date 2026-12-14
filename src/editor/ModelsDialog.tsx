@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { MODE_SHORT } from '../model/types';
 import type { Model } from '../model/types';
 import {
   deleteFromLibrary, exportLibrary, getLastCloudSave, isLibraryFile, LIBRARY_FILE_NAME, listModels, loadFromLibrary,
@@ -133,7 +134,7 @@ export function ModelsDialog({ current, currentId, onClose, onOpen, onNew, onImp
             <li key={e.id} className={e.id === currentId ? 'current' : ''}>
               <button className="models-open" onClick={() => { if (e.id === currentId) return onClose(); const m = loadFromLibrary(e.id); if (m) onOpen(m, e.id); }}>
                 <strong>{e.name}</strong>
-                <span className="muted">{e.blocks} bloco(s) · {fmtDate(e.updated)}{e.id === currentId ? ' · aberto' : ''}</span>
+                <span className="muted">{MODE_SHORT[e.mode ?? 'process']} · {e.blocks} bloco(s) · {fmtDate(e.updated)}{e.id === currentId ? ' · aberto' : ''}</span>
               </button>
               <button
                 className="icon-btn"

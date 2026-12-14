@@ -1,4 +1,5 @@
 import type { Model } from '../model/types';
+import { MODEL_MODE_LABELS, modelMode } from '../model/types';
 import { blockHasQueue } from '../model/queues';
 import { blockQueueNames } from '../model/validate';
 import { uniqueId } from '../model/factory';
@@ -57,6 +58,9 @@ export function ModelPanel({ model, onChange, onSelectBlock }: Props) {
       <p className="panel-desc">Toque num bloco para editar as suas propriedades.</p>
       <Field label="Nome do modelo">
         <TextInput value={model.name} onChange={(name) => onChange({ ...model, name }, 'name')} />
+      </Field>
+      <Field label="Modo de simulação">
+        <span className={`mode-badge mode-${modelMode(model)}`} title="Escolhido ao criar o modelo; não pode ser mudado">{MODEL_MODE_LABELS[modelMode(model)]}</span>
       </Field>
       <Field label="Descrição">
         <textarea value={model.description ?? ''} rows={2} onChange={(e) => onChange({ ...model, description: e.target.value }, 'desc')} />
