@@ -37,6 +37,23 @@ export function useEventToken(actions: TraceEntry[] | undefined, key: string) {
   return { moves, idx, done: idx >= moves.length };
 }
 
+/**
+ * Entidades retiradas na rotina: número da entidade e quantos movimentos do
+ * token aconteceram antes de ser retirada (para a mostrar a partir daí).
+ */
+export function removedEntities(actions: TraceEntry[] | undefined, model: Model): { id: number; afterMoves: number }[] {
+  const out: { id: number; afterMoves: number }[] = [];
+  let moves = 0;
+  for (const a of actions ?? []) {
+    if (a.kind === 'move') moves++;
+    else if (a.kind === 'leaveQueue') {
+      const b = model.blocks.find((x) => x.id === a.blockId);
+      if (b?.type === 'evRemove' && b.which === 'first') out.push({ id: a.entity, afterMoves: moves });
+    }
+  }
+  return out;
+}
+
 /** Blocos já alcançados pelo token: a cabeça da rotina e o destino de cada movimento feito. */
 export function reachedBlocks(routineId: string, moves: TraceEntry[], idx: number): Set<string> {
   const s = new Set<string>([routineId]);
@@ -48,7 +65,7 @@ export function reachedBlocks(routineId: string, moves: TraceEntry[], idx: numbe
 }
 
 /** O token do acontecimento a percorrer a ligação atual (camada sobre o fluxograma). */
-export function EventToken({ model, moves, idx, entity }: { model: Model; moves: TraceEntry[]; idx: number; entity: number }) {
+export function EventToken({ model, moves, idx, entity, removed = [] }: { model: Model; moves: TraceEntry[]; idx: number; entity: number; removed?: { id: number; afterMoves: number }[] }) {
   const { zoom } = useViewport();
   const k = Math.min(1.6, Math.max(1, 0.8 / zoom));
   if (!moves.length || idx < 0) return null;
@@ -57,6 +74,7 @@ export function EventToken({ model, moves, idx, entity }: { model: Model; moves:
   const conn = model.connections.find((c) => c.from === m.blockId && c.fromPort === (m.port ?? 'out') && c.to === m.to);
   const d = conn ? edgePath(conn.id) : null;
   if (!d) return null;
+  const r = [...removed].reverse().find((x) => i >= x.afterMoves);
   return (
     <ViewportPortal>
       <div
@@ -65,7 +83,8 @@ export function EventToken({ model, moves, idx, entity }: { model: Model; moves:
         style={{ offsetPath: `path('${d}')`, transform: `scale(${k})`, animationDuration: `${TOKEN_MOVE_MS}ms` }}
         title={entity ? `Token do acontecimento (entidade n.º ${entity})` : 'Token do acontecimento'}
       >
-        {entity || ''}
+        {entity ? `A${entity}` : ''}
+        {r && <span className="ev-token-r" title={`Entidade retirada n.º ${r.id}`}>R{r.id}</span>}
       </div>
     </ViewportPortal>
   );

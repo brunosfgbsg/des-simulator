@@ -457,7 +457,7 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
       )}
       {block.type === 'evDispose' && entityField(block.entity, (entity) => set({ entity }))}
 
-      {evMode && (block.type === 'assign' || block.type === 'record') && entityField(block.entity ?? 'current', (entity) => set({ entity }), 'Entidade (para os atributos)')}
+      {evMode && (block.type === 'assign' || block.type === 'record' || (block.type === 'decide' && block.mode !== 'chance')) && entityField(block.entity ?? 'current', (entity) => set({ entity }), 'Entidade (para os atributos)')}
 
       {block.type === 'assign' && <AssignEditor block={block} model={model} onChange={(assignments) => set({ assignments })} />}
 

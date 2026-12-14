@@ -775,3 +775,11 @@ html[data-flow-highlight='off'] .react-flow__node.flow-off { opacity: 1; filter:
   html.print-ev .ev-table th { position: static; }
   html.print-ev .ev-table tbody tr.current { background: none; }
 }
+.ent-badge { margin-left: auto; min-width: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; font-weight: 800; text-align: center; line-height: 15px; background: #fff; }
+.ent-badge.ent-a { color: #b91c1c; }
+.ent-badge.ent-r { color: #1d4ed8; }
+.ent-badge.ent-n { color: #047857; }
+.ent-badge + .issue-badge { margin-left: 4px; }
+.flow-dot.ev-token { width: auto; min-width: 22px; padding: 0 4px; border-radius: 9px; }
+.ev-token-r { position: absolute; left: calc(100% + 3px); top: -1px; background: #1d4ed8; color: #fff; border: 1.5px solid #fff; border-radius: 9px; padding: 0 4px; font-size: 9px; line-height: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+.flow-log-head .ent-badge { margin-left: 0; display: inline-block; border: 1px solid currentColor; }

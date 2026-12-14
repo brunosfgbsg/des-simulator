@@ -45,6 +45,7 @@ export function EventsCheckPanel({ result, model, step, onStep, onClose, auto, o
     window.addEventListener('afterprint', done);
     setTimeout(() => { window.print(); setTimeout(done, 1000); }, 50);
   };
+  const removedIds = (cur?.actions ?? []).filter((a) => a.kind === 'leaveQueue' && model.blocks.find((b) => b.id === a.blockId)?.type === 'evRemove' && (model.blocks.find((b) => b.id === a.blockId) as { which?: string }).which === 'first').map((a) => a.entity);
   const shown = (cur?.actions ?? []).filter((a) => a.kind !== 'move' && (a.kind !== 'create' || a.blockId !== cur!.routineId));
   const capOf = (file: string) => {
     const f = model.files?.find((x) => x.name === file);
@@ -97,7 +98,8 @@ export function EventsCheckPanel({ result, model, step, onStep, onClose, auto, o
           <section className="ev-col">
             <div className="flow-log-head">
               {cur.routineId && model.blocks.find((b) => b.id === cur.routineId)?.type === 'evStart' ? 'Rotina Início' : `Acontecimento: ${name(cur.routineId)}`}
-              {cur.entity ? ` · entidade n.º ${cur.entity}` : ''}
+              {cur.entity ? <> · <span className="ent-badge ent-a">A</span> atual: n.º {cur.entity}</> : ' · sem entidade atual'}
+              {removedIds.length > 0 && <> · <span className="ent-badge ent-r">R</span> retirada: n.º {removedIds.join(' → n.º ')}</>}
             </div>
             <ol className="ev-actions">
               {shown.map((a, i) => (

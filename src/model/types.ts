@@ -331,6 +331,8 @@ export interface DecideBlock extends BlockBase {
   elsePort: string;
   /** Fluxo aleatório para o modo "chance". */
   stream?: number;
+  /** Planeamento de Acontecimentos: entidade cujos atributos as condições leem (por omissão, a atual). */
+  entity?: EntityRef;
 }
 
 export type RecordKind = 'interval' | 'timeBetween' | 'count' | 'expression';

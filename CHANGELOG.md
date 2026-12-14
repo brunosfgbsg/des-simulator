@@ -3,6 +3,22 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.7.7 (2026-12-14)
+- Ligação automática: se não houver saídas livres (o normal num modelo
+  completo), o bloco novo é inserido a seguir ao bloco mais próximo, na
+  ligação que sai dele. Antes, nesses modelos, não acontecia nada.
+- Planeamento de Acontecimentos, entidade atual e retirada:
+  - cada bloco mostra no canto com que entidade trabalha: A (atual),
+    R (retirada), →R (Remover que cria a retirada) ou N (nova);
+  - o Decidir (condição, Fila, Ativo) tem o campo "Entidade (para os
+    atributos)";
+  - a validação percorre cada caminho da rotina: erro ao usar a retirada antes
+    de um Remover "a primeira" e ao planear, inserir ou eliminar uma entidade
+    já eliminada;
+  - Verificar rotinas: o cabeçalho mostra a atual e a retirada e o token leva
+    "A3" e, depois de um Remover, a bolinha azul "R5";
+  - Ajuda: secção "Entidade atual e entidade retirada".
+
 ## v0.7.6 (2026-12-14)
 - Ligação automática: um bloco arrastado da paleta liga também a sua saída ao
   bloco mais próximo que ainda não tem ligação de entrada (para pôr um bloco

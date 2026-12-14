@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { defaultModel } from './factory';
 import { migrateModel } from './migrate';
 import { modelMode } from './types';
+import type { Model } from './types';
+import { defaultEventsModel } from './events';
+import { DEMO_MODELS } from './examples/demos';
 
 describe('modo de simulação', () => {
   it('modelos antigos sem modo passam a Fluxo do Processo', () => {
@@ -60,5 +63,23 @@ describe('Verificar fluxo (acontecimentos)', () => {
     // Depois da 1.ª chegada: servidor ocupado pela entidade 1, fila vazia.
     expect(r.steps[1].snap?.files).toEqual({ Fila_Servidor: [], Ativo_Servidor: [1] });
     for (const s of r.steps) for (let i = 1; i < (s.snap?.fel.length ?? 0); i++) expect(s.snap!.fel[i].t).toBeGreaterThanOrEqual(s.snap!.fel[i - 1].t);
+  });
+});
+
+describe('entidade atual e retirada (validação por caminho)', () => {
+  const msgs = (m: Model) => validateModel(m).map((i) => i.message).join('\n');
+  it('o modelo inicial e os exemplos não têm erros de entidades', () => {
+    expect(validateModel(defaultEventsModel())).toEqual([]);
+    for (const d of DEMO_MODELS) expect(validateModel(d.build())).toEqual([]);
+  });
+  it('usar a entidade retirada antes de um Remover dá erro', () => {
+    const m = defaultEventsModel();
+    const bad: Model = { ...m, blocks: m.blocks.map((b) => (b.id === 'livre' && b.type === 'decide' ? { ...b, entity: 'removed' } : b)) };
+    expect(msgs(bad)).toMatch(/Servidor livre\?.*usa a entidade retirada/);
+  });
+  it('inserir a entidade atual depois de a eliminar dá erro', () => {
+    const m = defaultEventsModel();
+    const bad: Model = { ...m, blocks: m.blocks.map((b) => (b.id === 'ocupar_2' && b.type === 'evInsert' ? { ...b, entity: 'current' } : b)) };
+    expect(msgs(bad)).toMatch(/Ocupar de novo.*já foi eliminada/);
   });
 });

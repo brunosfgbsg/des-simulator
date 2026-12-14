@@ -23,7 +23,7 @@ import { autoConnect } from './autoConnect';
 import { getAutoConnect, getDoubleTapDelete } from '../prefs';
 import { NewModelDialog } from './NewModelDialog';
 import { EventsCheckPanel } from '../run/EventsCheckPanel';
-import { EventJump, EventToken, JUMP_MS, reachedBlocks, useEventToken } from '../run/EventToken';
+import { EventJump, EventToken, JUMP_MS, reachedBlocks, removedEntities, useEventToken } from '../run/EventToken';
 import { runEventsCheck, type EventsCheckResult } from '../run/eventsCheck';
 import { eventKey, renameEventInExprs } from '../model/events';
 import { migrateModel } from '../model/migrate';
@@ -799,7 +799,7 @@ function EditorInner() {
           >
             <Background variant={snap ? BackgroundVariant.Lines : BackgroundVariant.Dots} gap={20} lineWidth={0.5} color={theme === 'dark' ? (snap ? '#1c2230' : '#2a3140') : snap ? '#f1f2f5' : '#e5e7eb'} />
             <Controls showInteractive={false} />
-            {evCheck && evCur && <EventToken model={model} moves={evToken.moves} idx={evToken.idx} entity={evCur.entity} />}
+            {evCheck && evCur && <EventToken model={model} moves={evToken.moves} idx={evToken.idx} entity={evCur.entity} removed={removedEntities(evCur.actions, model)} />}
             {flowCheck && flowPlayer && <FlowOverlay player={flowPlayer} model={flatModel} nodeOf={(id) => representative(model, id, level)} selected={flowSelected} onSelect={setFlowSelected} />}
             {!phone && !flowCheck && <MiniMap pannable zoomable bgColor={theme === 'dark' ? '#111827' : undefined} maskColor={theme === 'dark' ? 'rgba(0,0,0,0.5)' : undefined} />}
           </ReactFlow>
