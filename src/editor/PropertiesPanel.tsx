@@ -1,4 +1,6 @@
-import type { Assignment, Block, DecideBlock, Model, QueueDiscipline } from '../model/types';
+import type { Assignment, Block, DecideBlock, EntityRef, Model, QueueDiscipline } from '../model/types';
+import { modelMode, routineOf } from '../model/types';
+import { eventBlocks, eventKey } from '../model/events';
 import { processSeizes } from '../model/types';
 import { uniqueId } from '../model/factory';
 import { blockQueueNames } from '../model/validate';
@@ -27,6 +29,21 @@ const DISCIPLINES: { value: QueueDiscipline; label: string }[] = [
 export function PropertiesPanel({ block, model, issues = [], onChange, onDelete, onRemovePort }: Props) {
   const info = BLOCK_CATALOG[block.type];
   const set = (patch: Partial<Block>) => onChange({ ...block, ...patch } as Block);
+  const evMode = modelMode(model) === 'events';
+  const routineBlock = model.blocks.find((x) => x.id === routineOf(block));
+  const isStartRoutine = routineBlock?.type === 'evStart';
+  const entityField = (value: EntityRef, onSel: (v: EntityRef) => void, label = 'Entidade') => (
+    <Field label={label}>
+      <Select
+        value={value}
+        onChange={onSel}
+        options={[
+          { value: 'current', label: 'Entidade atual (a do acontecimento)' },
+          { value: 'removed', label: 'Entidade retirada do ficheiro (nesta rotina)' },
+        ]}
+      />
+    </Field>
+  );
 
   const resourceSelect = (value: string | undefined, onSel: (id: string) => void) =>
     model.resources.length === 0 ? (
@@ -368,6 +385,79 @@ export function PropertiesPanel({ block, model, issues = [], onChange, onDelete,
           <DistributionEditor value={block.duration} onChange={(duration) => set({ duration })} />
         </fieldset>
       )}
+
+      {block.type === 'evStart' && (
+        <p className="panel-desc">Esta rotina corre uma só vez, no instante 0. Use-a para planear a primeira chegada de cada tipo (com uma entidade nova) e dar valores iniciais a variáveis.</p>
+      )}
+
+      {block.type === 'evEvent' && (
+        <div className="field">
+          <span className="field-label">Identificador</span>
+          <code className="queue-name">{eventKey(block.name)}</code>
+          <span className="field-hint">Automático, a partir do nome. Use em expressões: NAF({eventKey(block.name)}) dá quantos acontecimentos deste tipo estão planeados. Apagar este bloco apaga a rotina toda.</span>
+        </div>
+      )}
+
+      {block.type === 'evSchedule' && (
+        <>
+          <Field label="Acontecimento a planear">
+            <Select
+              value={block.eventId}
+              onChange={(eventId) => set({ eventId })}
+              options={[{ value: '', label: '(escolha)' }, ...eventBlocks(model).map((e) => ({ value: e.id, label: e.name }))]}
+            />
+          </Field>
+          <fieldset>
+            <legend>Atraso (ocorre em TNOW + atraso)</legend>
+            <DistributionEditor value={block.delay} onChange={(delay) => set({ delay })} />
+          </fieldset>
+          <Field label="Entidade levada pelo acontecimento">
+            <Select
+              value={block.entity}
+              onChange={(entity) => set({ entity })}
+              options={[
+                { value: 'new', label: 'Nova entidade (ex.: próxima chegada)' },
+                ...(isStartRoutine ? [] : [{ value: 'current' as const, label: 'Entidade atual (a do acontecimento)' }, { value: 'removed' as const, label: 'Entidade retirada do ficheiro' }]),
+              ]}
+            />
+          </Field>
+          {block.entity === 'new' && (
+            <Field label="Tipo da entidade nova">
+              <TextInput value={block.entityType ?? ''} onChange={(entityType) => set({ entityType })} />
+            </Field>
+          )}
+        </>
+      )}
+
+      {(block.type === 'evInsert' || block.type === 'evRemove') && (
+        <Field label="Ficheiro" hint={(model.files ?? []).length === 0 ? 'Ainda não há ficheiros: crie-os no painel do modelo.' : undefined}>
+          <Select value={block.file} onChange={(file) => set({ file })} options={[{ value: '', label: '(escolha)' }, ...(model.files ?? []).map((f) => ({ value: f.name, label: f.capacity ? `${f.name} (ativos, cap. ${f.capacity})` : f.name }))]} />
+        </Field>
+      )}
+      {block.type === 'evInsert' && entityField(block.entity, (entity) => set({ entity }))}
+      {block.type === 'evInsert' && <p className="panel-desc">A entidade fica no ficheiro segundo a disciplina dele. Num ficheiro de ativos cheio a simulação para com erro: verifique antes a capacidade com um Decidir.</p>}
+      {block.type === 'evRemove' && (
+        <>
+          <Field label="Qual entidade">
+            <Select
+              value={block.which}
+              onChange={(which) => set({ which })}
+              options={[
+                { value: 'first', label: 'A primeira do ficheiro (passa a ser a entidade retirada)' },
+                { value: 'current', label: 'A entidade atual (a do acontecimento)' },
+              ]}
+            />
+          </Field>
+          <p className="panel-desc">
+            {block.which === 'first'
+              ? 'Se o ficheiro estiver vazio, segue pela saída "Vazio". Uma saída sem ligação termina a rotina.'
+              : 'Útil no fim de um serviço: retira a entidade do ficheiro de ativos. Se ela não estiver no ficheiro, a simulação para com erro.'}
+          </p>
+        </>
+      )}
+      {block.type === 'evDispose' && entityField(block.entity, (entity) => set({ entity }))}
+
+      {evMode && (block.type === 'assign' || block.type === 'record') && entityField(block.entity ?? 'current', (entity) => set({ entity }), 'Entidade (para os atributos)')}
 
       {block.type === 'assign' && <AssignEditor block={block} model={model} onChange={(assignments) => set({ assignments })} />}
 

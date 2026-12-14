@@ -35,7 +35,7 @@ export class ExprError extends Error {
   }
 }
 
-type ArgKind = 'expr' | 'queue' | 'resource';
+type ArgKind = 'expr' | 'queue' | 'resource' | 'event';
 interface FnSpec {
   min: number;
   max: number;
@@ -66,6 +66,7 @@ export const FUNCTIONS: Record<string, FnSpec> = {
   NMO: { min: 1, max: 1, arg: 'resource' },
   NXO: { min: 1, max: 1, arg: 'resource' },
   TUR: { min: 1, max: 1, arg: 'resource' },
+  NAF: { min: 1, max: 1, arg: 'event' },
   UNIF: { min: 2, max: 2, arg: 'expr' },
   EXPO: { min: 1, max: 1, arg: 'expr' },
   NORM: { min: 2, max: 2, arg: 'expr' },
@@ -89,6 +90,11 @@ export const STATE_FUNCTIONS = [
   { name: 'NMO', arg: 'resource', title: 'Número Médio de recursos Ocupados', help: 'média no tempo das unidades ocupadas até agora' },
   { name: 'NXO', arg: 'resource', title: 'Número Máximo de recursos Ocupados', help: 'maior número de unidades ocupadas ao mesmo tempo até agora' },
   { name: 'TUR', arg: 'resource', title: 'Taxa de Utilização do Recurso', help: 'NMO / CR, entre 0 e 1' },
+] as const;
+
+/** Funções só do modo Planeamento de Acontecimentos. */
+export const EVENT_FUNCTIONS = [
+  { name: 'NAF', arg: 'event', title: 'Número de Acontecimentos Futuros', help: 'quantos acontecimentos deste tipo estão planeados na lista de acontecimentos futuros' },
 ] as const;
 
 /** Funções estatísticas de filas e recursos (calculadas pelo motor; reiniciam no fim do warm-up). */
@@ -253,7 +259,7 @@ export function parseExpr(src: string): Expr {
         if (args.length < spec.min || args.length > spec.max)
           throw new ExprError(`"${t.v}" recebe ${spec.min === spec.max ? spec.min : `${spec.min} ou mais`} argumento(s)`, t.pos);
         if (spec.arg !== 'expr' && args.some((a) => a.k !== 'id'))
-          throw new ExprError(`"${fnName}" recebe o nome de ${spec.arg === 'queue' ? 'uma fila' : 'um recurso'}`, t.pos);
+          throw new ExprError(`"${fnName}" recebe o nome de ${spec.arg === 'queue' ? 'uma fila' : spec.arg === 'event' ? 'um acontecimento' : 'um recurso'}`, t.pos);
         return { k: 'call', fn: fnName, args };
       }
       return { k: 'id', name: t.v };
@@ -280,6 +286,7 @@ export interface ExprRefs {
   names: Set<string>;
   queues: Set<string>;
   resources: Set<string>;
+  events?: Set<string>;
 }
 
 export function collectRefs(e: Expr, refs: ExprRefs = { names: new Set(), queues: new Set(), resources: new Set() }): ExprRefs {
@@ -292,6 +299,7 @@ export function collectRefs(e: Expr, refs: ExprRefs = { names: new Set(), queues
       for (const a of e.args) {
         if (kind === 'queue' && a.k === 'id') refs.queues.add(a.name);
         else if (kind === 'resource' && a.k === 'id') refs.resources.add(a.name);
+        else if (kind === 'event' && a.k === 'id') (refs.events ??= new Set()).add(a.name);
         else collectRefs(a, refs);
       }
       break;
@@ -319,6 +327,8 @@ export interface EvalContext {
   random(fn: 'UNIF' | 'EXPO' | 'NORM' | 'TRIA', args: number[]): number;
   /** Estatísticas acumuladas de filas e recursos (0 se não houver). */
   stat?(fn: StatFunction, name: string): number;
+  /** Planeamento de Acontecimentos: acontecimentos deste tipo na lista de acontecimentos futuros. */
+  naf?(event: string): number;
 }
 
 export function evalExpr(e: Expr, ctx: EvalContext): number {
@@ -356,6 +366,7 @@ export function evalExpr(e: Expr, ctx: EvalContext): number {
       const name = (i: number) => (e.args[i] as { name: string }).name;
       switch (e.fn) {
         case 'NEF': return ctx.nq(name(0));
+        case 'NAF': return ctx.naf?.(name(0)) ?? 0;
         case 'NRO': return ctx.nr(name(0));
         case 'CR': return ctx.mr(name(0));
         case 'NRL': return ctx.mr(name(0)) - ctx.nr(name(0));

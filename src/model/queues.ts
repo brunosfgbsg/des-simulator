@@ -52,6 +52,7 @@ export function mapExprs(m: Model, fn: (e: string) => string): Model {
         case 'separate': return b.copies === undefined ? b : { ...b, copies: fn(b.copies) };
         case 'signal': return { ...b, signal: fn(b.signal), ...(b.limit === undefined ? {} : { limit: fn(b.limit) }) };
         case 'record': return b.expression === undefined ? b : { ...b, expression: fn(b.expression) };
+        case 'evSchedule': return { ...b, delay: dist(b.delay) };
         default: return b;
       }
     }),

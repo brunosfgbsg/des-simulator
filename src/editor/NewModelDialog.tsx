@@ -6,8 +6,10 @@ interface Props {
   onCreate: (mode: ModelMode) => void;
 }
 
-/** Disponível quando o motor do modo Planeamento de Acontecimentos estiver pronto. */
-export const EVENTS_MODE_AVAILABLE = false;
+/** O modo Planeamento de Acontecimentos já se pode modelar. */
+export const EVENTS_MODE_AVAILABLE = true;
+/** Falta o motor: simular chega numa próxima versão. */
+const EVENTS_ENGINE_READY = false;
 
 const MODES: { mode: ModelMode; icon: string; text: string }[] = [
   {
@@ -42,6 +44,7 @@ export function NewModelDialog({ onClose, onCreate }: Props) {
                   <strong>{MODEL_MODE_LABELS[mode]}</strong>
                   <span>{text}</span>
                   {!available && <em className="mode-soon">Em desenvolvimento: disponível numa próxima versão.</em>}
+                  {available && mode === 'events' && !EVENTS_ENGINE_READY && <em className="mode-soon">Já pode modelar; simular chega numa próxima versão.</em>}
                 </span>
               </button>
             );

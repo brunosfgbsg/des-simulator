@@ -16,10 +16,11 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import type { Block, BlockType, Model, Position, Submodel } from '../model/types';
-import { MODEL_FORMAT_VERSION, MODEL_MODE_LABELS, MODE_SHORT, inputPorts, modelMode } from '../model/types';
+import { MODEL_FORMAT_VERSION, MODEL_MODE_LABELS, MODE_SHORT, inputPorts, modelMode, routineOf } from '../model/types';
 import { validateModel, type ValidationIssue } from '../model/validate';
 import { createBlock, defaultModel, uniqueId } from '../model/factory';
 import { NewModelDialog } from './NewModelDialog';
+import { eventKey, renameEventInExprs } from '../model/events';
 import { migrateModel } from '../model/migrate';
 import { blockHasQueue } from '../model/queues';
 import { ModelContext } from './modelContext';
@@ -47,7 +48,8 @@ import {
   ungroupSubmodel,
   type Level,
 } from '../model/submodels';
-import { BLOCK_CATALOG, PALETTE_ORDER, edgeLabel, summarizeBlock } from './blockCatalog';
+import { BLOCK_CATALOG, edgeLabel, paletteFor, summarizeBlock } from './blockCatalog';
+import { RoutineTabs } from './RoutineTabs';
 import { PropertiesPanel } from './PropertiesPanel';
 import { ModelPanel } from './ModelPanel';
 import { useModelHistory } from './useModelHistory';
@@ -135,6 +137,22 @@ function EditorInner() {
   }, [level, levelSub]);
   const flatModel = useMemo(() => flattenModel(model), [model]);
 
+  // --- Planeamento de Acontecimentos: cada rotina (Início, Acontecimento) num separador
+  const evMode = modelMode(model) === 'events';
+  const [routineSel, setRoutineSel] = useState<string | null>(null);
+  const routines = useMemo(
+    () => (evMode ? [...model.blocks.filter((b) => b.type === 'evStart'), ...model.blocks.filter((b) => b.type === 'evEvent')] : []),
+    [evMode, model.blocks],
+  );
+  const routine = routines.find((r) => r.id === routineSel)?.id ?? routines[0]?.id ?? null;
+  const inView = useCallback((b: Block) => !evMode || routineOf(b) === routine, [evMode, routine]);
+  const openRoutine = useCallback((id: string) => {
+    setRoutineSel(id);
+    setNodes([]);
+    setSelectedEdges(new Set());
+    setTimeout(() => flow.fitView({ padding: 0.15, duration: 250 }), 120);
+  }, [flow]);
+
   /** Problemas de cada nó visível (um submodelo junta os dos blocos lá dentro). */
   const issuesByNode = useMemo(() => {
     const map = new Map<string, ValidationIssue[]>();
@@ -161,14 +179,15 @@ function EditorInner() {
     setNodes((prev) => {
       const byId = new Map(prev.map((n) => [n.id, n]));
       const keep = (id: string) => byId.get(id) ?? {};
-      const out: AnyNode[] = model.blocks.filter((b) => (b.parent ?? null) === level).map((b) => ({
+      const blockName = (id: string) => model.blocks.find((x) => x.id === id)?.name ?? '?';
+      const out: AnyNode[] = model.blocks.filter((b) => (b.parent ?? null) === level && inView(b)).map((b) => ({
         ...keep(b.id),
         id: b.id,
         type: 'block' as const,
         position: b.position,
         data: {
           block: b,
-          summary: summarizeBlock(b, resourceName),
+          summary: summarizeBlock(b, resourceName, blockName),
           issues: msgs(b.id),
           queueName: b.type === 'match' ? `${b.queueName}_1…${b.inputs}` : blockHasQueue(b) && 'queueName' in b ? b.queueName : undefined,
         },
@@ -198,7 +217,7 @@ function EditorInner() {
       }
       return out;
     });
-  }, [model, issuesByNode, level, openSubmodel]);
+  }, [model, issuesByNode, level, openSubmodel, inView]);
 
   // No modo "Verificar fluxo" os blocos sem entidades ficam esbatidos.
   const flowActive = useMemo(() => {
@@ -231,7 +250,7 @@ function EditorInner() {
     justAdded.current = null;
   }, [phone, selectedBlockId]);
 
-  const edges: Edge[] = model.connections.filter((c) => connectionLevel(model, c) === level).map((c) => {
+  const edges: Edge[] = model.connections.filter((c) => connectionLevel(model, c) === level && (!evMode || model.blocks.some((b) => b.id === c.from && inView(b)))).map((c) => {
     const from = model.blocks.find((b) => b.id === c.from);
     const label = from ? edgeLabel(from, c.fromPort) : '';
     const { source, target } = connectionNodes(model, c);
@@ -252,7 +271,12 @@ function EditorInner() {
     };
   });
 
-  const removeBlocks = useCallback((ids: Set<string>) => update((m) => deleteItems(m, ids)), [update]);
+  // Apagar um Acontecimento apaga também os blocos da sua rotina.
+  const removeBlocks = useCallback((ids: Set<string>) => update((m) => {
+    const all = new Set(ids);
+    for (const b of m.blocks) if (b.routine && ids.has(b.routine)) all.add(b.id);
+    return deleteItems(m, all);
+  }), [update]);
 
   const selectOnly = useCallback((ids: string[]) => {
     const set = new Set(ids);
@@ -348,14 +372,15 @@ function EditorInner() {
       let newId = '';
       update((m) => {
         const created = createBlock(type, { x: Math.round(position.x / g) * g, y: Math.round(position.y / g) * g }, m);
-        const b = (level ? { ...created, parent: level } : created) as Block;
+        const b0 = (level ? { ...created, parent: level } : created) as Block;
+        const b = (evMode && routine && type !== 'evStart' && type !== 'evEvent' ? { ...b0, routine } : b0) as Block;
         newId = b.id;
         const next = { ...m, blocks: [...m.blocks, b] };
         return intoConnection ? spliceBlock(next, b.id, intoConnection) : next;
       });
       setTimeout(() => { justAdded.current = newId; selectOnly([newId]); }, 0);
     },
-    [flow, update, snap, selectOnly, level],
+    [flow, update, snap, selectOnly, level, evMode, routine],
   );
 
   // --- Inserir um bloco solto numa ligação, ao largá-lo em cima dela
@@ -402,7 +427,12 @@ function EditorInner() {
     onEnd: () => setSpliceEdge(null),
   });
 
-  const updateBlock = (b: Block) => update((m) => ({ ...m, blocks: m.blocks.map((x) => (x.id === b.id ? b : x)) }), `edit:${b.id}`);
+  const updateBlock = (b: Block) => update((m) => {
+    const old = m.blocks.find((x) => x.id === b.id);
+    const next = { ...m, blocks: m.blocks.map((x) => (x.id === b.id ? b : x)) };
+    // Mudar o nome de um acontecimento atualiza as expressões NAF().
+    return old?.type === 'evEvent' && old.name !== b.name ? renameEventInExprs(next, eventKey(old.name), eventKey(b.name)) : next;
+  }, `edit:${b.id}`);
 
   const updateSub = (s: Submodel) => update((m) => ({ ...m, submodels: submodelsOf(m).map((x) => (x.id === s.id ? s : x)) }), `edit:${s.id}`);
 
@@ -410,6 +440,13 @@ function EditorInner() {
     const item = model.blocks.find((x) => x.id === id) ?? findSubmodel(model, id);
     if (!item) return;
     const lvl = levelOfItem(model, id);
+    const blk = model.blocks.find((x) => x.id === id);
+    const r = blk && evMode ? routineOf(blk) : undefined;
+    if (r && r !== routine) {
+      openRoutine(r);
+      setTimeout(() => { selectOnly([id]); flow.setCenter(item.position.x + 95, item.position.y + 30, { zoom: 1, duration: 300 }); }, 200);
+      return;
+    }
     const go = () => {
       selectOnly([id]);
       flow.setCenter(item.position.x + 95, item.position.y + 30, { zoom: 1, duration: 300 });
@@ -449,9 +486,15 @@ function EditorInner() {
   const paste = useCallback((c: Clip | null = clip) => {
     if (!c) return;
     let ids: string[] = [];
-    update((m) => { const r = pasteClip(m, c, level); ids = r.ids; return r.model; });
+    update((m) => {
+      const r = pasteClip(m, c, level);
+      ids = r.ids;
+      if (!evMode || !routine) return r.model;
+      const pasted = new Set(r.ids);
+      return { ...r.model, blocks: r.model.blocks.map((b) => (pasted.has(b.id) && b.type !== 'evStart' && b.type !== 'evEvent' ? { ...b, routine } : b)) };
+    });
     setTimeout(() => selectOnly(ids), 0);
-  }, [clip, update, selectOnly, level]);
+  }, [clip, update, selectOnly, level, evMode, routine]);
   const duplicate = useCallback(() => paste(copyBlocks(model, new Set(selectedIds))), [model, selectedIds, paste]);
   const deleteSel = useCallback(() => {
     const ids = new Set(selectedIds);
@@ -463,7 +506,7 @@ function EditorInner() {
     setSelectedEdges(new Set());
   }, [selectedIds, selectedEdges, update]);
   const arrange = () => {
-    const only = selectedIds.length > 1 ? new Set(selectedIds) : undefined;
+    const only = selectedIds.length > 1 ? new Set(selectedIds) : evMode ? new Set(model.blocks.filter(inView).map((b) => b.id)) : undefined;
     update((m) => autoLayoutLevel(m, level, only));
     setTimeout(() => flow.fitView({ padding: 0.1, duration: 300 }), 50);
   };
@@ -555,20 +598,20 @@ function EditorInner() {
           <button
             className="run-btn"
             onClick={runSimulationNow}
-            disabled={issues.length > 0}
-            title={issues.length ? 'Corrija os problemas do modelo para poder simular' : 'Correr a simulação'}
+            disabled={issues.length > 0 || evMode}
+            title={evMode ? 'O motor do Planeamento de Acontecimentos chega numa próxima versão' : issues.length ? 'Corrija os problemas do modelo para poder simular' : 'Correr a simulação'}
           >
             ▶<span className="lbl"> Simular</span>
           </button>
           <button
             className={`flow-btn ${flowCheck ? 'active' : ''}`}
             onClick={() => (flowCheck ? setFlowCheck(null) : startFlowCheck())}
-            disabled={!flowCheck && issues.length > 0}
+            disabled={!flowCheck && (issues.length > 0 || evMode)}
             title={issues.length ? 'Corrija os problemas do modelo para poder verificar o fluxo' : 'Ver as entidades a percorrer o fluxograma, passo a passo'}
           >
             🔍<span className="lbl"> Verificar fluxo</span>
           </button>
-          <button className={`exp-btn ${experimentsOpen ? 'active' : ''}`} onClick={() => { setFlowCheck(null); setExperimentsOpen(true); }} title="Cenários: fazer variar parâmetros e comparar resultados">
+          <button disabled={evMode} className={`exp-btn ${experimentsOpen ? 'active' : ''}`} onClick={() => { setFlowCheck(null); setExperimentsOpen(true); }} title="Cenários: fazer variar parâmetros e comparar resultados">
             🧪<span className="lbl"> Experiências</span>
           </button>
           <span className="sep" />
@@ -628,7 +671,7 @@ function EditorInner() {
       <div className="workspace">
         <nav className="palette">
           <div className="palette-title">Blocos</div>
-          {PALETTE_ORDER.map((t) => {
+          {paletteFor(modelMode(model)).map((t) => {
             const info = BLOCK_CATALOG[t];
             return (
               <div
@@ -694,11 +737,28 @@ function EditorInner() {
             {tool('Duplicar', '⧉', duplicate, { disabled: selectedIds.length === 0, title: 'Duplicar a seleção (Ctrl+D)' })}
             {tool('Copiar', '⎘', copySel, { disabled: selectedIds.length === 0, title: 'Copiar a seleção (Ctrl+C)' })}
             {tool('Colar', '📋', () => paste(), { disabled: !clip, title: 'Colar (Ctrl+V)' })}
-            {tool(selectedIds.length ? 'Agrupar' : 'Submodelo', '▦', groupSel, { title: selectedIds.length ? 'Agrupar os blocos selecionados num submodelo' : 'Criar um submodelo vazio (para agrupar blocos, selecione-os primeiro)' })}
-            {selectedSub && tool('Desagrupar', '⊞', () => ungroup(selectedSub.id), { title: 'Desfazer o submodelo: os blocos passam para este nível' })}
+            {!evMode && tool(selectedIds.length ? 'Agrupar' : 'Submodelo', '▦', groupSel, { title: selectedIds.length ? 'Agrupar os blocos selecionados num submodelo' : 'Criar um submodelo vazio (para agrupar blocos, selecione-os primeiro)' })}
+            {!evMode && selectedSub && tool('Desagrupar', '⊞', () => ungroup(selectedSub.id), { title: 'Desfazer o submodelo: os blocos passam para este nível' })}
             {tool('Apagar', '🗑', deleteSel, { disabled: !hasSelection, title: 'Apagar blocos e ligações selecionados (Delete)' })}
             {tool('Alinhar', '⇶', arrange, { disabled: model.blocks.length === 0, title: selectedIds.length > 1 ? 'Alinhar automaticamente os blocos selecionados' : 'Alinhar automaticamente todo o fluxograma' })}
             {tool('Grelha', '#', () => setSnap((s) => !s), { active: snap, title: 'Grelha magnética' })}
+            {evMode && (
+              <RoutineTabs
+                routines={routines}
+                active={routine}
+                issues={(id) => issues.filter((i) => { const b = model.blocks.find((x) => x.id === i.ref); return !!b && routineOf(b) === id; }).length}
+                onOpen={(id) => { if (id === routine) selectOnly([id]); else openRoutine(id); }}
+                onAdd={() => {
+                  let id = '';
+                  update((m) => {
+                    const b = createBlock('evEvent', { x: 0, y: 0 }, m);
+                    id = b.id;
+                    return { ...m, blocks: [...m.blocks, b] };
+                  });
+                  setTimeout(() => { openRoutine(id); setTimeout(() => { justAdded.current = null; selectOnly([id]); }, 150); }, 0);
+                }}
+              />
+            )}
             {level && (
               <div className="level-bar">
                 <button className="level-up" onClick={() => openSubmodel(levelSub?.parent ?? null)} title="Voltar ao nível de cima">‹ Voltar</button>

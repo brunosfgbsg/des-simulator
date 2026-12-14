@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { blockQueueNames } from '../model/validate';
-import { STATE_FUNCTIONS } from '../model/expr';
+import { EVENT_FUNCTIONS, STATE_FUNCTIONS } from '../model/expr';
+import { modelMode } from '../model/types';
+import { eventBlocks, eventKey } from '../model/events';
 import { useModel } from './modelContext';
 import type { Model } from '../model/types';
 
@@ -65,7 +67,7 @@ function signalCodes(model: Model): Snippet[] {
 }
 
 type Tab = 'estado' | 'entidade' | 'variaveis' | 'sinais' | 'funcoes';
-type StateFn = (typeof STATE_FUNCTIONS)[number];
+type StateFn = { name: string; arg: 'queue' | 'resource' | 'event'; title: string; help: string };
 
 /**
  * Ajudante de expressões: lista tudo o que pode ser usado numa expressão
@@ -79,7 +81,12 @@ export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
   const [stateFn, setStateFn] = useState<StateFn | null>(STATE_FUNCTIONS[0]);
   const [hint, setHint] = useState<string>('Toque num elemento para o inserir na expressão.');
 
-  const queues = model.blocks.flatMap(blockQueueNames);
+  const evMode = modelMode(model) === 'events';
+  const queues = evMode ? (model.files ?? []).map((f) => f.name) : model.blocks.flatMap(blockQueueNames);
+  const stateFns: StateFn[] = evMode ? [...STATE_FUNCTIONS.filter((f) => f.arg === 'queue'), ...EVENT_FUNCTIONS] : [...STATE_FUNCTIONS];
+  const kinds = evMode ? (['queue', 'event'] as const) : (['queue', 'resource'] as const);
+  const kindTitle = { queue: evMode ? 'Ficheiros (filas e ativos)' : 'Filas de espera', resource: 'Recursos', event: 'Acontecimentos' };
+  const argWord = { queue: evMode ? 'ficheiro' : 'fila', resource: 'recurso', event: 'acontecimento' };
   const groups: Record<Tab, { title: string; items: Snippet[]; empty: string }> = {
     estado: { title: 'Estado do sistema', items: [], empty: '' },
     entidade: {
@@ -106,7 +113,7 @@ export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
     },
     funcoes: {
       title: 'Funções',
-      items: [...STATE_FUNCTIONS.map((f) => fn(f.name, f.arg === 'queue' ? 'fila' : 'recurso', `${f.title}: ${f.help}`)), ...FUNCTIONS, ...RANDOM],
+      items: [...stateFns.map((f) => fn(f.name, argWord[f.arg], `${f.title}: ${f.help}`)), ...FUNCTIONS, ...RANDOM],
       empty: '',
     },
   };
@@ -136,11 +143,11 @@ export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
       {tab === 'estado' && (
         <div className="expr-state">
           <div className="expr-step">1. Escolha a função</div>
-          {(['queue', 'resource'] as const).map((kind) => (
+          {kinds.map((kind) => (
             <div key={kind}>
-              <div className="expr-group">{kind === 'queue' ? 'Filas de espera' : 'Recursos'}</div>
+              <div className="expr-group">{kindTitle[kind]}</div>
               <div className="expr-fns">
-                {STATE_FUNCTIONS.filter((f) => f.arg === kind).map((f) => (
+                {stateFns.filter((f) => f.arg === kind).map((f) => (
                   <button
                     key={f.name}
                     className={`expr-fn ${stateFn?.name === f.name ? 'active' : ''}`}
@@ -156,9 +163,13 @@ export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
           {stateFn && <p className="expr-fn-help">{stateFn.name}: {stateFn.help}{['TMF', 'TXF', 'NMF', 'NXF', 'NTF', 'NMO', 'NXO', 'TUR'].includes(stateFn.name) ? '. Valor acumulado desde o início (ou desde o fim do warm-up) até ao instante atual.' : '.'}</p>}
           {stateFn && (
             <>
-              <div className="expr-step">2. Escolha {stateFn.arg === 'queue' ? 'a fila' : 'o recurso'}</div>
+              <div className="expr-step">2. Escolha {stateFn.arg === 'queue' ? (evMode ? 'o ficheiro' : 'a fila') : stateFn.arg === 'event' ? 'o acontecimento' : 'o recurso'}</div>
               <div className="expr-items">
-                {(stateFn.arg === 'queue' ? queues.map((q) => ({ id: q, label: q })) : model.resources.map((r) => ({ id: r.id, label: `${r.name} (${r.id})` }))).map((p) => (
+                {(stateFn.arg === 'queue'
+                  ? queues.map((q) => ({ id: q, label: q }))
+                  : stateFn.arg === 'event'
+                    ? eventBlocks(model).map((e) => ({ id: eventKey(e.name), label: e.name }))
+                    : model.resources.map((r) => ({ id: r.id, label: `${r.name} (${r.id})` }))).map((p) => (
                   <button
                     key={p.id}
                     className="expr-chip"
@@ -167,7 +178,7 @@ export function ExprHelper({ onInsert }: { onInsert: (s: Snippet) => void }) {
                     {p.label}
                   </button>
                 ))}
-                {stateFn.arg === 'queue' && queues.length === 0 && <span className="panel-desc">Ainda não há filas. Aparecem quando um bloco ocupa um recurso.</span>}
+                {stateFn.arg === 'queue' && queues.length === 0 && <span className="panel-desc">{evMode ? 'Ainda não há ficheiros. Crie-os no painel do modelo.' : 'Ainda não há filas. Aparecem quando um bloco ocupa um recurso.'}</span>}
                 {stateFn.arg === 'resource' && model.resources.length === 0 && <span className="panel-desc">Ainda não há recursos. Crie-os no painel do modelo.</span>}
               </div>
             </>
