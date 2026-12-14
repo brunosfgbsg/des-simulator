@@ -3,6 +3,11 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.6.5 (2026-12-14)
+- Arrastar um submodelo sem ligações por fora para cima de uma ligação
+  insere-o no meio dela, como os outros blocos (entra pela Entrada 1 e sai
+  pela Saída 1)
+
 ## v0.6.4 (2026-12-14)
 - Verificar fluxo › Por entidade: a lista mostra só as entidades já criadas
   (com o instante de criação); ao tocar numa, aparece todo o seu percurso,
