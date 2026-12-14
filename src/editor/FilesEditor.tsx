@@ -75,12 +75,12 @@ export function FilesEditor({ model, onChange }: Props) {
       <button
         className="small-btn"
         onClick={() => {
-          const name = uniqueId('Ativos_', files.map((f) => f.name));
+          const name = uniqueId('Ativo_', files.map((f) => f.name));
           const cap = uniqueId('Cap', [...model.variables, ...model.attributes].map((v) => v.name));
           onChange({ ...model, variables: [...model.variables, { name: cap, initial: 1 }], files: [...files, { name, discipline: 'FIFO', capacity: cap }] });
         }}
       >
-        + ficheiro de ativos
+        + ativo (recurso)
       </button>
     </fieldset>
   );

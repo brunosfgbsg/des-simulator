@@ -204,7 +204,6 @@ html[data-theme="dark"] .mode-card { background: #1f2937; border-color: #374151;
 html[data-theme="dark"] .mode-card:hover:not(:disabled) { background: #1e3a5f; border-color: #3b82f6; }
 html[data-theme="dark"] .mode-soon { color: #fbbf24; }
 html[data-theme="dark"] .routine-tabs { border-bottom-color: #9a3412; background: linear-gradient(to bottom, rgba(67, 20, 7, 0), rgba(67, 20, 7, 0.6)); }
-html[data-theme="dark"] .routine-tabs-label { color: #fdba74; }
 html[data-theme="dark"] .canvas-tools .routine-tab { background: #431407; border-color: #9a3412; color: #fed7aa; }
 html[data-theme="dark"] .canvas-tools .routine-tab:hover:not(:disabled) { background: #7c2d12; }
 html[data-theme="dark"] .canvas-tools .routine-tab.active, html[data-theme="dark"] .canvas-tools .routine-tab.active:hover:not(:disabled) { background: #ea580c; border-color: #ea580c; color: #fff; }
