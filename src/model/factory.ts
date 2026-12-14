@@ -1,4 +1,4 @@
-import type { Block, BlockType, Model, Position } from './types';
+import type { Block, BlockType, Model, ModelMode, Position } from './types';
 import { MODEL_FORMAT_VERSION } from './types';
 import { queueNameFor } from './queues';
 
@@ -23,9 +23,11 @@ export function toIdentifier(name: string): string {
  * Modelo que aparece por omissão (e ao criar um modelo novo):
  * Criar EXPO(1) → Processo (Recurso 1, capacidade 1, quantidade 1, TRIA(0.5, 1, 1.5)) → Eliminar.
  */
-export function defaultModel(): Model {
+export function defaultModel(mode: ModelMode = 'process'): Model {
+  if (mode === 'events') return { ...emptyModel(), mode: 'events', settings: { runLength: 1440, warmUp: 0, replications: 10, seed: 12345, confidenceLevel: 0.95, timeUnit: 'min' } };
   return {
     ...emptyModel(),
+    mode: 'process',
     settings: { runLength: 1440, warmUp: 0, replications: 10, seed: 12345, confidenceLevel: 0.95, timeUnit: 'min' },
     resources: [{ id: 'Recurso_1', name: 'Recurso 1', capacity: 1 }],
     blocks: [

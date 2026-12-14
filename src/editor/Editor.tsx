@@ -16,9 +16,10 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import type { Block, BlockType, Model, Position, Submodel } from '../model/types';
-import { MODEL_FORMAT_VERSION, inputPorts } from '../model/types';
+import { MODEL_FORMAT_VERSION, MODEL_MODE_LABELS, MODE_SHORT, inputPorts, modelMode } from '../model/types';
 import { validateModel, type ValidationIssue } from '../model/validate';
 import { createBlock, defaultModel, uniqueId } from '../model/factory';
+import { NewModelDialog } from './NewModelDialog';
 import { migrateModel } from '../model/migrate';
 import { blockHasQueue } from '../model/queues';
 import { ModelContext } from './modelContext';
@@ -90,7 +91,7 @@ function isTyping(): boolean {
 }
 
 function EditorInner() {
-  const { model, modelId, update, open, undo, redo, canUndo, canRedo } = useModelHistory(defaultModel);
+  const { model, modelId, update, open, undo, redo, canUndo, canRedo } = useModelHistory(() => defaultModel());
   const issues = useMemo(() => validateModel(model), [model]);
   const flow = useReactFlow();
   const theme = useTheme();
@@ -104,6 +105,7 @@ function EditorInner() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [experimentsOpen, setExperimentsOpen] = useState(false);
   const [modelsOpen, setModelsOpen] = useState(false);
+  const [newModelOpen, setNewModelOpen] = useState(false);
   const [results, setResults] = useState<{ mode: 'run' | 'view'; key: number } | null>(null);
   const runSimulationNow = () => setResults((r) => ({ mode: 'run', key: (r?.key ?? 0) + 1 }));
   const [flowCheck, setFlowCheck] = useState<{ result: FlowCheckResult; key: number } | null>(null);
@@ -543,6 +545,7 @@ function EditorInner() {
       <header className="topbar">
         <strong className="brand">DES Simulator</strong>
         <button className="model-name" onClick={() => setModelsOpen(true)} title="Modelos guardados">{model.name} ▾</button>
+        <span className={`mode-badge mode-${modelMode(model)}`} title={`Modo de simulação: ${MODEL_MODE_LABELS[modelMode(model)]} (escolhido ao criar o modelo)`}>{MODE_SHORT[modelMode(model)]}</span>
         <div className="toolbar">
           <button onClick={() => setModelsOpen(true)} title="Modelos: novo, abrir, importar, exportar">📂<span className="lbl"> Modelos</span></button>
           <span className="sep" />
@@ -594,9 +597,15 @@ function EditorInner() {
           currentId={modelId}
           onClose={() => setModelsOpen(false)}
           onOpen={(m, id) => loadModel(m, `Modelo "${m.name}" aberto.`, id)}
-          onNew={() => loadModel(defaultModel(), 'Modelo novo criado.')}
+          onNew={() => { setModelsOpen(false); setNewModelOpen(true); }}
           onImport={importFile}
           onNotice={setNotice}
+        />
+      )}
+      {newModelOpen && (
+        <NewModelDialog
+          onClose={() => setNewModelOpen(false)}
+          onCreate={(mode) => { setNewModelOpen(false); loadModel(defaultModel(mode), `Modelo novo criado (${MODEL_MODE_LABELS[mode]}).`); }}
         />
       )}
       {results && (

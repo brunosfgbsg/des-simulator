@@ -8,6 +8,7 @@ import { cleanSubmodels } from './submodels';
 export function migrateModel(m: Model): Model {
   const withKinds: Model = {
     ...m,
+    mode: m.mode === 'events' ? 'events' : 'process',
     blocks: m.blocks.map((b) => {
       const kind = (b as { kind?: string }).kind;
       if (b.type === 'record' && kind === 'timeInSystem') return { ...b, kind: 'interval', since: 'createTime' };

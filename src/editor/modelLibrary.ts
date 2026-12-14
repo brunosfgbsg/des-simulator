@@ -1,4 +1,5 @@
-import type { Model } from '../model/types';
+import type { Model, ModelMode } from '../model/types';
+import { modelMode } from '../model/types';
 import { migrateModel } from '../model/migrate';
 import { deleteResults } from '../run/lastResults';
 
@@ -15,6 +16,8 @@ export interface LibraryEntry {
   name: string;
   updated: number;
   blocks: number;
+  /** Modo de simulação (em entradas antigas pode faltar: Fluxo do Processo). */
+  mode?: ModelMode;
 }
 
 export function listModels(): LibraryEntry[] {
@@ -41,7 +44,7 @@ export function saveToLibrary(id: string, m: Model, updated?: number) {
   if (updated === undefined && prev && localStorage.getItem(MODEL_KEY(id)) === raw) return;
   localStorage.setItem(MODEL_KEY(id), raw);
   const list = listModels().filter((e) => e.id !== id);
-  list.push({ id, name: m.name, updated: updated ?? Date.now(), blocks: m.blocks.length });
+  list.push({ id, name: m.name, updated: updated ?? Date.now(), blocks: m.blocks.length, mode: modelMode(m) });
   writeIndex(list);
 }
 

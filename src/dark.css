@@ -199,3 +199,7 @@ html[data-theme='dark'] .ahp-names .win { color: #93c5fd; }
 html[data-theme='dark'] .ahp-verdict { color: #d1d5db; }
 html[data-theme='dark'] .ahp-cr.ok { background: #052e16; color: #86efac; }
 html[data-theme='dark'] .ahp-cr.bad { background: #450a0a; color: #fca5a5; }
+
+html[data-theme="dark"] .mode-card { background: #1f2937; border-color: #374151; }
+html[data-theme="dark"] .mode-card:hover:not(:disabled) { background: #1e3a5f; border-color: #3b82f6; }
+html[data-theme="dark"] .mode-soon { color: #fbbf24; }

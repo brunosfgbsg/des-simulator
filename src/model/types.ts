@@ -417,8 +417,33 @@ export interface Submodel {
   outputs: SubmodelPort[];
 }
 
+/**
+ * Modo de simulação, escolhido ao criar o modelo e fixo a partir daí.
+ * - process: Fluxo do Processo (as entidades percorrem o fluxograma de blocos)
+ * - events: Planeamento de Acontecimentos (uma rotina por tipo de acontecimento)
+ * Modelos sem este campo são do modo Fluxo do Processo.
+ */
+export type ModelMode = 'process' | 'events';
+
+export const MODEL_MODE_LABELS: Record<ModelMode, string> = {
+  process: 'Fluxo do Processo',
+  events: 'Planeamento de Acontecimentos',
+};
+
+/** Nome curto do modo, para a etiqueta junto ao nome do modelo. */
+export const MODE_SHORT: Record<ModelMode, string> = {
+  process: 'Fluxo do Processo',
+  events: 'Acontecimentos',
+};
+
+export function modelMode(m: { mode?: ModelMode }): ModelMode {
+  return m.mode ?? 'process';
+}
+
 export interface Model {
   formatVersion: typeof MODEL_FORMAT_VERSION;
+  /** Modo de simulação (ver ModelMode). Não pode ser mudado depois de criado. */
+  mode?: ModelMode;
   name: string;
   description?: string;
   settings: SimulationSettings;

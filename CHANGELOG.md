@@ -3,6 +3,15 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.6.7 (2026-12-14)
+- Dois modos de simulação: o que existia passa a chamar-se "Fluxo do
+  Processo" e prepara-se o novo modo "Planeamento de Acontecimentos"
+- Novo modelo pergunta o modo de simulação; depois de criado o modelo fica
+  sempre nesse modo. O modo aparece junto ao nome do modelo, no painel do
+  modelo e na lista de modelos. Os modelos antigos são do Fluxo do Processo
+- O Planeamento de Acontecimentos aparece na escolha como "em
+  desenvolvimento" até o motor estar pronto
+
 ## v0.6.6 (2026-12-14)
 - Reter: novo modo "Tempo máximo de espera", contado para cada entidade desde
   a sua chegada; com N entidades a libertar saem com ela as N − 1 primeiras da
