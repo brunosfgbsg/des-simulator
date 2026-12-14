@@ -20,3 +20,13 @@ describe('modelos de exemplo', () => {
     expect(row!.summary.mean).toBeLessThan(3.3);
   });
 });
+
+describe('exemplos do Planeamento de Acontecimentos', () => {
+  it('banco (acontecimentos) aproxima a teoria M/M/2 (Wq ≈ 2,84)', () => {
+    const d = DEMO_MODELS.find((x) => x.key === 'banco-ev')!;
+    const r = runSimulation(d.build());
+    const row = r.sections.flatMap((s) => s.rows).find((x) => x.item === 'Fila_Caixas' && x.metric === 'Tempo no ficheiro');
+    expect(row!.summary.mean).toBeGreaterThan(2.4);
+    expect(row!.summary.mean).toBeLessThan(3.3);
+  });
+});

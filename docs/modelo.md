@@ -129,3 +129,29 @@ modelo base: Criar (EXPO(1)) → Processo (Recurso 1, capacidade 1, quantidade
 
 O modelo da pizaria (`src/model/examples/pizzaria.json`) já não vem na app;
 fica apenas como modelo de referência para os testes do motor.
+
+## Modo Planeamento de Acontecimentos
+
+O campo `mode` do modelo indica o modo de simulação: `"process"` (Fluxo do
+Processo, por omissão nos modelos antigos) ou `"events"` (Planeamento de
+Acontecimentos). O modo escolhe-se ao criar o modelo e não muda depois.
+
+No modo `events` o modelo é um conjunto de rotinas. Cada bloco tem o campo
+`routine` com o id do bloco que começa a sua rotina (`evStart` ou `evEvent`);
+o editor mostra cada rotina num separador. As ligações só podem unir blocos da
+mesma rotina e uma saída sem ligação termina a rotina.
+
+| Bloco | `type` | Campos |
+| --- | --- | --- |
+| Início | `evStart` | executado uma vez, em t = 0 |
+| Acontecimento | `evEvent` | o nome é o nome do acontecimento (NAF usa o identificador) |
+| Planear acontecimento | `evSchedule` | `eventId`, `delay` (distribuição), `entity` (`current`, `removed`, `new`), `entityType` |
+| Inserir no ficheiro | `evInsert` | `file`, `entity` (`current`, `removed`) |
+| Remover do ficheiro | `evRemove` | `file`, `which` (`first`: saídas `out` e `empty`; `current`) |
+| Eliminar entidade | `evDispose` | `entity` |
+
+Decidir, Atribuir e Registar são comuns aos dois modos (Atribuir e Registar
+têm também `entity`). Os ficheiros declaram-se em `files`:
+`{ name, discipline, priorityAttribute?, capacity? }`, onde `capacity` é o
+nome de uma variável global; com capacidade, o ficheiro é um ficheiro de ativos
+(utilização no relatório; inserir com o ficheiro cheio dá erro).

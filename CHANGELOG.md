@@ -3,6 +3,16 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.7.1 (2026-12-14)
+- Ajuda: novo separador "Acontecimentos" que explica o Planeamento de
+  Acontecimentos (ciclo da simulação, entidade atual e retirada, ficheiros e
+  ficheiros de ativos, o padrão de um servidor com fila); os blocos aparecem
+  agrupados por modo; NAF nas funções
+- Dois exemplos novos no modo Planeamento de Acontecimentos: Banco com 2
+  caixas (M/M/2) e Oficina com inspeção e reparação (duas etapas em série).
+  Os exemplos mostram o modo a que pertencem
+- Documentação do formato do modelo com os blocos e ficheiros do novo modo
+
 ## v0.7.0 (2026-12-14)
 - Planeamento de Acontecimentos: Verificar fluxo executa os acontecimentos um
   a um. Para cada um mostra o que a rotina fez (bloco a bloco), a lista de
