@@ -455,21 +455,35 @@ export function FlowCheckPanel({
   const inSystem = list.filter((e) => e.status !== 'gone').length;
   const finished = cursor >= steps.length;
 
+  // Entidades já criadas (até ao passo atual), pela ordem de criação.
+  const created = useMemo(() => {
+    const out: { id: number; t: number }[] = [];
+    for (let i = 0; i < cursor; i++) if (steps[i].kind === 'create') out.push({ id: steps[i].entity, t: steps[i].t });
+    return out;
+  }, [steps, cursor]);
+  const stateOf = useMemo(() => new Map(list.map((e) => [e.id, e])), [list]);
+
   const rows = useMemo(() => {
     const idx: number[] = [];
     if (view === 'all') {
       for (let i = Math.max(0, cursor - 300); i < cursor; i++) idx.push(i);
-    } else if (shown !== null) {
-      for (let i = 0; i < cursor; i++) if (steps[i].entity === shown) idx.push(i);
+    } else if (selected !== null) {
+      // percurso completo da entidade, da criação até sair (inclui o que ainda vai acontecer)
+      for (let i = 0; i < steps.length; i++) if (steps[i].entity === selected) idx.push(i);
     }
     return idx;
-  }, [view, shown, cursor, steps]);
+  }, [view, selected, cursor, steps]);
+  const endStep = view === 'entity' && rows.length ? steps[rows[rows.length - 1]] : undefined;
 
   const logRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = logRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [rows.length, shown, view]);
+    if (el && view === 'all') el.scrollTop = el.scrollHeight;
+  }, [rows.length, view]);
+  useEffect(() => {
+    const el = logRef.current;
+    if (el && view === 'entity') el.scrollTop = 0;
+  }, [selected, view]);
 
   const statusLabel = (e: EntityState) =>
     e.status === 'gone' ? 'saiu' : e.status === 'batched' ? 'dentro de um lote' : e.status === 'queue' ? `na fila em ${blockName(e.blockId)}` : e.status === 'delay' ? `em ${blockName(e.blockId)} até t = ${fmtT(e.until ?? 0)}` : `em ${blockName(e.blockId)}`;
@@ -510,35 +524,60 @@ export function FlowCheckPanel({
             <button className={view === 'entity' ? 'active' : ''} onClick={() => setView('entity')}>Por entidade</button>
             <button className={view === 'all' ? 'active' : ''} onClick={() => setView('all')}>Tudo</button>
           </div>
-          {list.length === 0 && <div className="flow-empty">Ainda nenhuma entidade foi criada.</div>}
-          {list.map((e) => (
-            <button
-              key={e.id}
-              className={`flow-ent ${e.status} ${shown === e.id ? 'active' : ''}`}
-              onClick={() => {
-                onSelect(selected === e.id ? null : e.id);
-                setView('entity');
-              }}
-              title={statusLabel(e)}
-            >
-              <i style={{ background: colorOf(types, e.type) }}>{e.id}</i>
-              <span>
-                {e.type} · {statusLabel(e)}
-              </span>
-            </button>
-          ))}
+          {view === 'all' && list.length === 0 && <div className="flow-empty">Ainda nenhuma entidade foi criada.</div>}
+          {view === 'all' &&
+            list.map((e) => (
+              <button
+                key={e.id}
+                className={`flow-ent ${e.status} ${shown === e.id ? 'active' : ''}`}
+                onClick={() => {
+                  onSelect(e.id);
+                  setView('entity');
+                }}
+                title={statusLabel(e)}
+              >
+                <i style={{ background: colorOf(types, e.type) }}>{e.id}</i>
+                <span>
+                  {e.type} · {statusLabel(e)}
+                </span>
+              </button>
+            ))}
+          {view === 'entity' && created.length === 0 && <div className="flow-empty">Ainda nenhuma entidade foi criada.</div>}
+          {view === 'entity' &&
+            created.map(({ id, t }) => {
+              const e = stateOf.get(id);
+              return (
+                <button
+                  key={id}
+                  className={`flow-ent ${e?.status ?? ''} ${selected === id ? 'active' : ''}`}
+                  onClick={() => onSelect(selected === id ? null : id)}
+                  title="Ver o percurso desta entidade"
+                >
+                  <i style={{ background: colorOf(types, e?.type ?? '') }}>{id}</i>
+                  <span>
+                    {e?.type ?? 'Entidade'} · criada em t = {fmtT(t)}
+                  </span>
+                </button>
+              );
+            })}
         </div>
         <div className="flow-log" ref={logRef}>
-          {view === 'entity' && shown !== null && (
+          {view === 'entity' && selected !== null && (
             <div className="flow-log-head">
-              Entidade n.º {shown} {selected === null ? '(a seguir a mais recente; toque numa entidade para a fixar)' : ''}
+              Percurso da entidade n.º {selected}
+              {endStep?.kind === 'dispose'
+                ? `: eliminada em t = ${fmtT(endStep.t)}`
+                : endStep?.kind === 'batch'
+                  ? `: entrou num lote em t = ${fmtT(endStep.t)}`
+                  : ': ainda estava no sistema quando a verificação terminou'}
             </div>
           )}
-          {rows.length === 0 && <div className="flow-empty">Carregue em ▶︎ ou em ▶︎| para avançar.</div>}
+          {view === 'entity' && selected === null && created.length > 0 && <div className="flow-empty">Toque numa entidade para ver todo o seu percurso, desde que é criada até ser eliminada.</div>}
+          {rows.length === 0 && (view === 'all' || created.length === 0) && <div className="flow-empty">Carregue em ▶︎ ou em ▶︎| para avançar.</div>}
           {rows.map((i) => {
             const s = steps[i];
             return (
-              <div key={i} className={`flow-row k-${s.kind} ${i === cursor - 1 ? 'current' : ''} ${s.kind === 'decide' && s.result === false ? 'false' : ''}`}>
+              <div key={i} className={`flow-row k-${s.kind} ${i === cursor - 1 ? 'current' : ''} ${i >= cursor ? 'future' : ''} ${s.kind === 'decide' && s.result === false ? 'false' : ''}`}>
                 <span className="flow-t">{fmtT(s.t)}</span>
                 <span className="flow-k">{KIND_ICON[s.kind]}</span>
                 <div className="flow-txt">

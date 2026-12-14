@@ -683,3 +683,5 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 /* Definições › Verificar fluxo › sem realce dos blocos */
 html[data-flow-highlight='off'] .flow-active { display: none; }
 html[data-flow-highlight='off'] .react-flow__node.flow-off { opacity: 1; filter: none; }
+/* Verificar fluxo › Por entidade: passos que a animação ainda não mostrou */
+.flow-row.future { opacity: 0.55; }
