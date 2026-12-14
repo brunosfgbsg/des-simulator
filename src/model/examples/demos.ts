@@ -1,7 +1,7 @@
 import type { Distribution, Model } from '../types';
 import { emptyModel } from '../factory';
 import { queueNameFor } from '../queues';
-import { SQUARE_OFFSET } from '../events';
+import { DIAMOND_OFFSET, SQUARE_OFFSET } from '../events';
 
 /**
  * Modelos de exemplo para demonstrações (abrem-se a partir da Ajuda e ficam
@@ -57,11 +57,11 @@ function workshop(): Model {
     attributes: [{ name: 'prioridade', initial: 2 }],
     blocks: [
       { id: 'chegada', type: 'create', name: 'Chegada de carros', position: { x: 0, y: 80 }, entityType: 'Carro', interarrival: { type: 'exponential', mean: 20 }, firstArrival: 0 },
-      { id: 'triagem', type: 'decide', name: 'Triagem', position: { x: 240, y: 80 }, mode: 'chance', branches: [{ port: 'p1', label: 'Urgente', probability: 0.3 }], elsePort: 'senao' },
+      { id: 'triagem', type: 'decide', name: 'Triagem', position: { x: 240, y: 63 }, mode: 'chance', branches: [{ port: 'p1', label: 'Urgente', probability: 0.3 }], elsePort: 'senao' },
       { id: 'urg', type: 'assign', name: 'Marcar urgente', position: { x: 480, y: 0 }, assignments: [{ target: 'attribute', name: 'prioridade', expression: '1' }] },
       { id: 'norm', type: 'assign', name: 'Marcar normal', position: { x: 480, y: 160 }, assignments: [{ target: 'attribute', name: 'prioridade', expression: '2' }] },
       { id: 'reparar', type: 'process', name: 'Reparação', position: { x: 720, y: 80 }, action: 'seizeDelayRelease', resourceId: 'Mecanicos', quantity: 1, duration: { type: 'triangular', min: 15, mode: 30, max: 60 }, queueName: queueNameFor('Reparação'), queueDiscipline: 'lowestAttribute', priorityAttribute: 'prioridade' },
-      { id: 'qual', type: 'decide', name: 'Tipo de carro', position: { x: 960, y: 80 }, mode: 'condition', branches: [{ port: 'p1', label: 'Urgente', condition: 'prioridade == 1' }], elsePort: 'senao' },
+      { id: 'qual', type: 'decide', name: 'Tipo de carro', position: { x: 960, y: 63 }, mode: 'condition', branches: [{ port: 'p1', label: 'Urgente', condition: 'prioridade == 1' }], elsePort: 'senao' },
       { id: 'tu', type: 'record', name: 'Tempo urgentes', position: { x: 1200, y: 0 }, statistic: 'Tempo na oficina (urgentes)', kind: 'interval', since: 'createTime' },
       { id: 'tn', type: 'record', name: 'Tempo normais', position: { x: 1200, y: 160 }, statistic: 'Tempo na oficina (normais)', kind: 'interval', since: 'createTime' },
       { id: 'saida', type: 'dispose', name: 'Saída', position: { x: 1440, y: 80 } },
@@ -95,12 +95,12 @@ function callCenter(): Model {
     resources: [{ id: 'Operadores', name: 'Operadores', capacity: 3 }],
     blocks: [
       { id: 'chegada', type: 'create', name: 'Chamadas', position: { x: 0, y: 80 }, entityType: 'Chamada', interarrival: { type: 'exponential', mean: 0.8 }, firstArrival: 0 },
-      { id: 'cheia', type: 'decide', name: 'Fila cheia?', position: { x: 240, y: 80 }, mode: 'condition', branches: [{ port: 'p1', label: 'Desiste', condition: `NEF(${q}) >= 5` }], elsePort: 'senao' },
-      { id: 'desist', type: 'record', name: 'Desistências', position: { x: 480, y: 220 }, statistic: 'Desistências', kind: 'count' },
-      { id: 'fora', type: 'dispose', name: 'Desligou', position: { x: 720, y: 220 } },
-      { id: 'atender', type: 'process', name: 'Atender chamada', position: { x: 480, y: 0 }, action: 'seizeDelayRelease', resourceId: 'Operadores', quantity: 1, duration: { type: 'triangular', min: 1, mode: 2, max: 3 }, queueName: q, queueDiscipline: 'FIFO' },
-      { id: 'tempo', type: 'record', name: 'Tempo da chamada', position: { x: 720, y: 0 }, statistic: 'Tempo total da chamada', kind: 'interval', since: 'createTime' },
-      { id: 'fim', type: 'dispose', name: 'Atendida', position: { x: 960, y: 0 } },
+      { id: 'cheia', type: 'decide', name: 'Fila cheia?', position: { x: 240, y: 63 }, mode: 'condition', branches: [{ port: 'p1', label: 'Desiste', condition: `NEF(${q}) >= 5` }], elsePort: 'senao' },
+      { id: 'desist', type: 'record', name: 'Desistências', position: { x: 480, y: 0 }, statistic: 'Desistências', kind: 'count' },
+      { id: 'fora', type: 'dispose', name: 'Desligou', position: { x: 720, y: 0 } },
+      { id: 'atender', type: 'process', name: 'Atender chamada', position: { x: 480, y: 200 }, action: 'seizeDelayRelease', resourceId: 'Operadores', quantity: 1, duration: { type: 'triangular', min: 1, mode: 2, max: 3 }, queueName: q, queueDiscipline: 'FIFO' },
+      { id: 'tempo', type: 'record', name: 'Tempo da chamada', position: { x: 720, y: 200 }, statistic: 'Tempo total da chamada', kind: 'interval', since: 'createTime' },
+      { id: 'fim', type: 'dispose', name: 'Atendida', position: { x: 960, y: 200 } },
     ],
     connections: [
       { id: 'c1', from: 'chegada', fromPort: 'out', to: 'cheia' },
@@ -124,16 +124,16 @@ type C = Model['connections'][number];
 function routineBuilder(blocks: B[], connections: C[]) {
   let n = 0;
   const link = (from: string, to: string, fromPort = 'out') => connections.push({ id: `c${++n}`, from, fromPort, to });
-  const at = (i: number) => ({ x: (i % 4) * 230 + (i >= 4 ? 230 : 0), y: i >= 4 ? 170 * Math.floor(i / 4) : 0 });
-  /** Posição de um bloco de um ramo lateral: por cima do bloco `i`. */
-  const above = (i: number) => ({ x: at(i).x, y: at(i).y - 140 });
+  const at = (i: number) => ({ x: (i % 4) * 230 + (i >= 4 ? 230 : 0), y: i >= 4 ? 300 * Math.floor(i / 4) : 0 });
+  /** Posição do fim do ramo "Não" de um Decidir: por baixo do losango `i`. */
+  const below = (i: number) => ({ x: at(i).x + 105, y: at(i).y + 140 });
   /** Terminar acontecimento a seguir a `from` (saída `port`). */
   const end = (routine: string, id: string, name: string, position: { x: number; y: number }, from: string, port = 'out') => {
     blocks.push({ id, routine, type: 'evEnd', name, position: { x: position.x, y: position.y - SQUARE_OFFSET } });
     link(from, id, port);
   };
-  const add = (b: B) => blocks.push(b.type === 'evStart' || b.type === 'evEvent' ? { ...b, position: { x: b.position.x, y: b.position.y - SQUARE_OFFSET } } : b);
-  return { link, at, above, end, add };
+  const add = (b: B) => blocks.push(b.type === 'evStart' || b.type === 'evEvent' ? { ...b, position: { x: b.position.x, y: b.position.y - SQUARE_OFFSET } } : b.type === 'decide' ? { ...b, position: { x: b.position.x, y: b.position.y - DIAMOND_OFFSET } } : b);
+  return { link, at, below, end, add };
 }
 
 type Stage = { stage: string; queue: string; active: string; cap: string; endEvent: string; service: Distribution };
@@ -148,7 +148,7 @@ function serveSteps(r: ReturnType<typeof routineBuilder>, routine: string, i0: n
   const id = (s: string) => `${routine}_${p.stage}_${s}`;
   r.add({ id: id('fila'), routine, type: 'evInsert', name: `${p.stage}: entrar na fila`, position: r.at(i0), file: p.queue, entity: who });
   r.add({ id: id('livre'), routine, type: 'decide', name: `${p.stage}: há lugar?`, position: r.at(i0 + 1), mode: 'active', file: p.active, branches: [{ port: 'p1', label: 'Sim', condition: `NEF(${p.active}) < ${p.cap}` }], elsePort: 'senao' });
-  r.end(routine, id('espera'), `${p.stage}: terminar (fica à espera)`, r.above(i0 + 1), id('livre'), 'senao');
+  r.end(routine, id('espera'), `${p.stage}: terminar (fica à espera)`, r.below(i0 + 1), id('livre'), 'senao');
   r.add({ id: id('sair'), routine, type: 'evRemove', name: `${p.stage}: sair da fila`, position: r.at(i0 + 2), file: p.queue, which: 'first' });
   r.add({ id: id('ocupar'), routine, type: 'evInsert', name: `${p.stage}: ocupar`, position: r.at(i0 + 3), file: p.active, entity: 'removed' });
   r.add({ id: id('fim'), routine, type: 'evSchedule', name: `${p.stage}: planear fim`, position: r.at(i0 + 4), eventId: p.endEvent, delay: p.service, entity: 'removed' });
@@ -167,7 +167,7 @@ function resumeSteps(r: ReturnType<typeof routineBuilder>, routine: string, i0: 
   const id = (s: string) => `${routine}_${p.stage}_${s}`;
   r.add({ id: id('hafila'), routine, type: 'decide', name: `${p.stage}: há fila?`, position: r.at(i0), mode: 'queue', file: p.queue, branches: [{ port: 'p1', label: 'Sim', condition: `NEF(${p.queue}) > 0` }], elsePort: 'senao' });
   if (onEmpty) r.link(id('hafila'), onEmpty, 'senao');
-  else r.end(routine, id('livre'), `${p.stage}: terminar (fica livre)`, r.above(i0), id('hafila'), 'senao');
+  else r.end(routine, id('livre'), `${p.stage}: terminar (fica livre)`, r.below(i0), id('hafila'), 'senao');
   r.add({ id: id('prox'), routine, type: 'evRemove', name: `${p.stage}: próximo da fila`, position: r.at(i0 + 1), file: p.queue, which: 'first' });
   r.add({ id: id('reocupar'), routine, type: 'evInsert', name: `${p.stage}: ocupar de novo`, position: r.at(i0 + 2), file: p.active, entity: 'removed' });
   r.add({ id: id('refim'), routine, type: 'evSchedule', name: `${p.stage}: planear novo fim`, position: r.at(i0 + 3), eventId: p.endEvent, delay: p.service, entity: 'removed' });

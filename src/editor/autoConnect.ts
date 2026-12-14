@@ -1,7 +1,6 @@
 import type { Block, Model } from '../model/types';
 import { hasInput, inputPorts, outputPorts } from '../model/types';
 import { uniqueId } from '../model/factory';
-import { canSplice, spliceBlock } from './splice';
 
 /** Largura aproximada de um bloco no fluxograma (os quadrados das rotinas são mais pequenos). */
 const SQUARES = new Set(['evStart', 'evEvent', 'evEnd']);
@@ -12,8 +11,7 @@ const widthOf = (b: Block) => (SQUARES.has(b.type) ? 56 : 190);
  * (e da mesma rotina, no Planeamento de Acontecimentos) com uma saída sem ligação.
  * Mede-se da saída (lado direito do bloco) à entrada do bloco novo (lado esquerdo).
  * Com `place`, o bloco novo passa para a direita do bloco a que ficou ligado.
- * Se não houver nenhuma saída livre, o bloco é inserido a seguir ao bloco mais
- * próximo, na ligação que sai dele.
+ * Sem saídas livres não se liga nada (as ligações existentes nunca mudam).
  * Sem `place` (bloco arrastado), a saída do bloco novo liga-se também à entrada
  * livre mais próxima (de um bloco que ainda não tem nenhuma ligação de entrada).
  */
@@ -50,22 +48,6 @@ export function autoConnect(m: Model, newId: string, visible: (b: Block) => bool
         blocks = blocks.map((x) => (x.id === newId ? { ...x, position: { x: b.position.x + widthOf(b) + 50, y: b.position.y + sq(b) - sq(x) } } : x));
       }
     }
-  }
-
-  // 1b) Nenhuma saída livre (num modelo completo é o normal): insere o bloco novo
-  //     a seguir ao bloco mais próximo, na ligação que sai dele (A → novo → B).
-  if (!from && canSplice(m, newId)) {
-    let best: { conn: string; d: number } | null = null;
-    const tx = nb.position.x;
-    const ty = nb.position.y + 30;
-    for (const b of m.blocks) {
-      if (!near(b)) continue;
-      const out = m.connections.find((c) => c.from === b.id && c.fromPort === outputPorts(b)[0]);
-      if (!out) continue;
-      const d = Math.hypot(tx - (b.position.x + widthOf(b)), ty - (b.position.y + 30));
-      if (!best || d < best.d) best = { conn: out.id, d };
-    }
-    if (best) return spliceBlock(m, newId, best.conn);
   }
 
   // 2) Bloco arrastado para um sítio escolhido: a sua saída → entrada livre mais próxima

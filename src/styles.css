@@ -224,7 +224,7 @@ button.model-name:hover { border-color: #4b5563; opacity: 1; }
 .queue-glyph i { width: 6px; height: 8px; background: #fbbf24; border: 1px solid #b45309; border-radius: 1px; }
 .block-node.t-create, .block-node.t-dispose { border-radius: 20px; }
 .block-node.t-create .block-head, .block-node.t-dispose .block-head { border-radius: 17px 17px 0 0; padding-left: 12px; }
-.block-node.t-decide { border-style: dashed; }
+.block-node.t-decide { width: 170px; height: 104px; border: none; background: transparent !important; box-shadow: none; }
 .port-label { left: 12px; top: -9px; background: rgba(255,255,255,0.9); padding: 0 3px; border-radius: 3px; color: #9d174d; font-weight: 600; }
 .port-label.in { left: auto; right: 12px; }
 .react-flow__handle { width: 12px; height: 12px; border: 2px solid #fff; background: #6b7280; }
@@ -783,3 +783,15 @@ html[data-flow-highlight='off'] .react-flow__node.flow-off { opacity: 1; filter:
 .flow-dot.ev-token { width: auto; min-width: 22px; padding: 0 4px; border-radius: 9px; }
 .ev-token-r { position: absolute; left: calc(100% + 3px); top: -1px; background: #1d4ed8; color: #fff; border: 1.5px solid #fff; border-radius: 9px; padding: 0 4px; font-size: 9px; line-height: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.4); }
 .flow-log-head .ent-badge { margin-left: 0; display: inline-block; border: 1px solid currentColor; }
+/* Decidir em losango */
+.block-node.t-decide .diamond-bg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.diamond-shape { fill: #fff; }
+.block-node.t-decide.has-issue .diamond-shape { fill: #fffafa; }
+.block-node.t-decide .diamond-body { position: absolute; inset: 14px 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1px; }
+.block-node.t-decide .diamond-body .block-icon { font-size: 12px; line-height: 1; }
+.block-node.t-decide .diamond-body .block-name { font-weight: 600; font-size: 11px; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.block-node.t-decide .diamond-body .block-summary { font-size: 9px; color: #6b7280; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.block-node.t-decide .diamond-badges { position: absolute; top: 4px; right: 6px; display: flex; gap: 3px; }
+.block-node.t-decide .diamond-badges .ent-badge, .block-node.t-decide .diamond-badges .issue-badge { margin: 0; border: 1px solid currentColor; }
+.react-flow__handle.h-bottom .port-label { left: 12px; top: 2px; }
+.react-flow__handle.h-top .port-label { left: 12px; top: -14px; }

@@ -224,3 +224,7 @@ html[data-theme="dark"] .ev-table td.fel { color: #d1d5db; }
 html[data-theme="dark"] .ev-table tbody tr:hover { background: #111827; }
 html[data-theme="dark"] .ev-table tbody tr.current { background: #422006; }
 html[data-theme="dark"] .ev-jump-label { background: #e5e7eb; color: #111827; }
+html[data-theme='dark'] .block-node.t-decide { background: transparent !important; }
+html[data-theme='dark'] .diamond-shape { fill: #1f2937; }
+html[data-theme='dark'] .block-node.t-decide.has-issue .diamond-shape { fill: #2a1519; }
+html[data-theme='dark'] .block-node.t-decide .diamond-body .block-summary { color: #9ca3af; }
