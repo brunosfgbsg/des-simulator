@@ -3,6 +3,15 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.7.8 (2026-12-14)
+- Ligação automática: volta a ligar só quando há saídas livres (sem saídas
+  livres não liga nem insere nada).
+- O bloco Decidir passa a ser um losango (nos dois modos). O 1.º ramo sai
+  pelo vértice da direita, o "senão"/"Não" pelo de baixo e o 2.º ramo pelo de
+  cima. Modelo inicial e exemplos arrumados para o novo formato.
+- iPhone: a folha de propriedades só abre com um toque simples num bloco,
+  nunca ao arrastá-lo; tocar no fluxograma fora da folha fecha-a.
+
 ## v0.7.7 (2026-12-14)
 - Ligação automática: se não houver saídas livres (o normal num modelo
   completo), o bloco novo é inserido a seguir ao bloco mais próximo, na

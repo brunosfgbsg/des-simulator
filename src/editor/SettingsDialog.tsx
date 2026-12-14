@@ -61,7 +61,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             Ligar automaticamente cada bloco novo
           </label>
           <p className="panel-desc">
-            Com a ligação automática, um bloco acrescentado da paleta liga-se à saída livre mais próxima. Se não houver nenhuma saída livre (o normal num modelo completo), é inserido a seguir ao bloco mais próximo, na ligação que sai dele. Arrastado para um sítio, a saída dele liga-se também ao bloco mais próximo que ainda não tem ligação de entrada.
+            Com a ligação automática, um bloco acrescentado da paleta liga-se à saída livre mais próxima. Sem saídas livres, não se liga nada. Arrastado para um sítio, a saída dele liga-se também ao bloco mais próximo que ainda não tem ligação de entrada.
             Pode desfazer com ↶.
           </p>
         </fieldset>

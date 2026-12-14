@@ -287,14 +287,13 @@ function EditorInner() {
   const selectedSub = selectedIds.length === 1 ? findSubmodel(model, selectedIds[0]) : undefined;
   const hasSelection = selectedIds.length > 0 || selectedEdges.size > 0;
 
-  // Ao selecionar um bloco mostra as suas propriedades (no iPhone abre a folha).
-  // Um bloco acabado de largar da paleta fica selecionado mas não abre a folha,
-  // para se poderem pôr vários blocos seguidos no iPhone.
+  // Ao selecionar um bloco mostra as suas propriedades. No iPhone a folha só abre
+  // com um toque simples no bloco (onNodeTap), nunca ao arrastá-lo nem ao largar
+  // um bloco novo da paleta.
   const selectedBlockId = selectedBlock?.id ?? selectedSub?.id;
   const justAdded = useRef<string | null>(null);
   useEffect(() => {
     if (selectedBlockId) setSideTab('block');
-    if (phone && selectedBlockId && justAdded.current !== selectedBlockId) setSheetOpen(true);
     justAdded.current = null;
   }, [phone, selectedBlockId]);
 
@@ -337,9 +336,10 @@ function EditorInner() {
   };
   const onNodeTap = useCallback((_e: unknown, node: AnyNode) => {
     if (flowCheck || evCheck || portOfNode(node.id)) return;
-    if (doubleTap(`n:${node.id}`)) removeBlocks(new Set([node.id]));
+    if (doubleTap(`n:${node.id}`)) { removeBlocks(new Set([node.id])); if (phone) setSheetOpen(false); return; }
+    if (phone && !selectMode) setSheetOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [removeBlocks, flowCheck, evCheck]);
+  }, [removeBlocks, flowCheck, evCheck, phone, selectMode]);
   const onEdgeTap = useCallback((_e: unknown, edge: Edge) => {
     if (flowCheck || evCheck) return;
     if (doubleTap(`e:${edge.id}`)) update((m) => ({ ...m, connections: m.connections.filter((c) => c.id !== edge.id) }));
@@ -508,6 +508,7 @@ function EditorInner() {
   const focusBlock = (id: string) => {
     const item = model.blocks.find((x) => x.id === id) ?? findSubmodel(model, id);
     if (!item) return;
+    if (phone) setSheetOpen(true);
     const lvl = levelOfItem(model, id);
     const blk = model.blocks.find((x) => x.id === id);
     const r = blk && evMode ? routineOf(blk) : undefined;
@@ -784,7 +785,7 @@ function EditorInner() {
             onConnect={onConnect}
             onNodeClick={onNodeTap}
             onEdgeClick={onEdgeTap}
-            onPaneClick={() => { if (selectMode) selectOnly([]); }}
+            onPaneClick={() => { if (selectMode) selectOnly([]); if (phone) setSheetOpen(false); }}
             deleteKeyCode={['Delete', 'Backspace']}
             fitView
             fitViewOptions={{ padding: 0.1 }}
