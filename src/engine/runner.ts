@@ -2,6 +2,7 @@ import type { Model } from '../model/types';
 import { modelMode } from '../model/types';
 import { runReplication, type ReplicationResult } from './simulator';
 import { summarize, type Summary } from './stats';
+import { tr as L } from '../i18n';
 
 export interface ReportRow {
   /** Identificador estável da linha (não muda com a capacidade, por exemplo). */
@@ -83,15 +84,19 @@ export function runSimulation(model: Model, onProgress?: (p: RunProgress) => voi
   return buildReport(model, raw, performance.now() - t0);
 }
 
+const M = (pt: string, en: string) => [pt, en] as const;
+
 export function buildReport(model: Model, raw: ReplicationResult[], elapsedMs: number): SimulationReport {
   const cl = model.settings.confidenceLevel;
   const keys = <T,>(get: (r: ReplicationResult) => Record<string, T>) => [...new Set(raw.flatMap((r) => Object.keys(get(r))))];
   let section = '';
   let id = '';
-  const row = (item: string, metric: string, unit: ReportRow['unit'], values: number[], mins?: number[], maxs?: number[]): ReportRow => ({
-    key: `${section}|${id}|${metric}`,
+  // A chave usa sempre o nome da métrica em português (é guardada nos critérios
+  // de decisão das experiências); o texto mostrado segue o idioma.
+  const row = (item: string, m: readonly [string, string], unit: ReportRow['unit'], values: number[], mins?: number[], maxs?: number[]): ReportRow => ({
+    key: `${section}|${id}|${m[0]}`,
     item,
-    metric,
+    metric: L(m[0], m[1]),
     unit,
     summary: summarize(values, cl),
     observedMin: mins ? Math.min(...mins.filter(Number.isFinite)) : undefined,
@@ -107,11 +112,11 @@ export function buildReport(model: Model, raw: ReplicationResult[], elapsedMs: n
   for (const k of keys((r) => r.entities)) {
     id = k;
     const e = raw.map((r) => r.entities[k]);
-    ent.push(row(k, 'Tempo no sistema', 'time', e.map((x) => x?.timeInSystem.mean ?? NaN), e.map((x) => x?.timeInSystem.min ?? NaN), e.map((x) => x?.timeInSystem.max ?? NaN)));
-    ent.push(row(k, 'Saídas do sistema', 'count', e.map((x) => x?.out ?? 0)));
-    ent.push(row(k, 'Número no sistema (média no tempo)', 'number', e.map((x) => x?.wip.mean ?? NaN), e.map((x) => x?.wip.min ?? NaN), e.map((x) => x?.wip.max ?? NaN)));
+    ent.push(row(k, M('Tempo no sistema', 'Time in system'), 'time', e.map((x) => x?.timeInSystem.mean ?? NaN), e.map((x) => x?.timeInSystem.min ?? NaN), e.map((x) => x?.timeInSystem.max ?? NaN)));
+    ent.push(row(k, M('Saídas do sistema', 'System exits'), 'count', e.map((x) => x?.out ?? 0)));
+    ent.push(row(k, M('Número no sistema (média no tempo)', 'Number in system (time average)'), 'number', e.map((x) => x?.wip.mean ?? NaN), e.map((x) => x?.wip.min ?? NaN), e.map((x) => x?.wip.max ?? NaN)));
   }
-  sections.push({ title: 'Entidades', rows: ent });
+  sections.push({ title: L('Entidades', 'Entities'), rows: ent });
 
   // Filas
   const qs: ReportRow[] = [];
@@ -120,11 +125,11 @@ export function buildReport(model: Model, raw: ReplicationResult[], elapsedMs: n
   for (const k of keys((r) => r.queues)) {
     id = k;
     const q = raw.map((r) => r.queues[k]);
-    qs.push(row(k, evMode ? 'Tempo no ficheiro' : 'Tempo de espera', 'time', q.map((x) => x.waitingTime.mean), q.map((x) => x.waitingTime.min), q.map((x) => x.waitingTime.max)));
-    qs.push(row(k, 'Comprimento (média no tempo)', 'number', q.map((x) => x.length.mean), q.map((x) => x.length.min), q.map((x) => x.length.max)));
-    qs.push(row(k, 'Entradas', 'count', q.map((x) => x.entered)));
+    qs.push(row(k, evMode ? M('Tempo no ficheiro', 'Time in file') : M('Tempo de espera', 'Waiting time'), 'time', q.map((x) => x.waitingTime.mean), q.map((x) => x.waitingTime.min), q.map((x) => x.waitingTime.max)));
+    qs.push(row(k, M('Comprimento (média no tempo)', 'Length (time average)'), 'number', q.map((x) => x.length.mean), q.map((x) => x.length.min), q.map((x) => x.length.max)));
+    qs.push(row(k, M('Entradas', 'Entries'), 'count', q.map((x) => x.entered)));
   }
-  sections.push({ title: evMode ? 'Ficheiros' : 'Filas de espera', rows: qs });
+  sections.push({ title: evMode ? L('Ficheiros', 'Files') : L('Filas de espera', 'Queues'), rows: qs });
 
   // Recursos
   const rs: ReportRow[] = [];
@@ -133,11 +138,11 @@ export function buildReport(model: Model, raw: ReplicationResult[], elapsedMs: n
     id = k;
     const x = raw.map((r) => r.resources[k]);
     const name = `${x[0].name} (cap. ${x[0].capacity})`;
-    rs.push(row(name, 'Utilização', 'percent', x.map((v) => v.utilization * 100)));
-    rs.push(row(name, 'Unidades ocupadas (média no tempo)', 'number', x.map((v) => v.busy.mean), x.map((v) => v.busy.min), x.map((v) => v.busy.max)));
-    rs.push(row(name, evMode ? 'Inserções' : 'Número de ocupações', 'count', x.map((v) => v.seized)));
+    rs.push(row(name, M('Utilização', 'Utilization'), 'percent', x.map((v) => v.utilization * 100)));
+    rs.push(row(name, M('Unidades ocupadas (média no tempo)', 'Busy units (time average)'), 'number', x.map((v) => v.busy.mean), x.map((v) => v.busy.min), x.map((v) => v.busy.max)));
+    rs.push(row(name, evMode ? M('Inserções', 'Insertions') : M('Número de ocupações', 'Number of seizes'), 'count', x.map((v) => v.seized)));
   }
-  sections.push({ title: evMode ? 'Ficheiros de ativos (recursos)' : 'Recursos', rows: rs });
+  sections.push({ title: evMode ? L('Ficheiros de recursos', 'Resource files') : L('Recursos', 'Resources'), rows: rs });
 
   // Registos
   const rec: ReportRow[] = [];
@@ -146,14 +151,14 @@ export function buildReport(model: Model, raw: ReplicationResult[], elapsedMs: n
     id = k;
     const x = raw.map((r) => r.records[k]);
     const kind = x[0].kind;
-    if (kind === 'count') rec.push(row(k, 'Contagem', 'count', x.map((v) => v.count)));
+    if (kind === 'count') rec.push(row(k, M('Contagem', 'Count'), 'count', x.map((v) => v.count)));
     else {
-      const label = kind === 'interval' ? 'Intervalo (média)' : kind === 'timeBetween' ? 'Tempo entre passagens (média)' : 'Valor (média)';
+      const label = kind === 'interval' ? M('Intervalo (média)', 'Interval (mean)') : kind === 'timeBetween' ? M('Tempo entre passagens (média)', 'Time between passages (mean)') : M('Valor (média)', 'Value (mean)');
       rec.push(row(k, label, kind === 'expression' ? 'number' : 'time', x.map((v) => v.mean), x.map((v) => v.min), x.map((v) => v.max)));
-      rec.push(row(k, 'Observações', 'count', x.map((v) => v.n)));
+      rec.push(row(k, M('Observações', 'Observations'), 'count', x.map((v) => v.n)));
     }
   }
-  if (rec.length) sections.push({ title: 'Registos', rows: rec });
+  if (rec.length) sections.push({ title: L('Registos', 'Records'), rows: rec });
 
   // Estatísticas contínuas
   const ts: ReportRow[] = [];
@@ -161,21 +166,21 @@ export function buildReport(model: Model, raw: ReplicationResult[], elapsedMs: n
   for (const k of keys((r) => r.timeStatistics)) {
     id = k;
     const x = raw.map((r) => r.timeStatistics[k]);
-    ts.push(row(k, 'Média no tempo', 'number', x.map((v) => v.mean), x.map((v) => v.min), x.map((v) => v.max)));
+    ts.push(row(k, M('Média no tempo', 'Time average'), 'number', x.map((v) => v.mean), x.map((v) => v.min), x.map((v) => v.max)));
   }
-  if (ts.length) sections.push({ title: 'Estatísticas contínuas', rows: ts });
+  if (ts.length) sections.push({ title: L('Estatísticas contínuas', 'Continuous statistics'), rows: ts });
 
   // Variáveis
   const vs: ReportRow[] = [];
   section = 'variable';
-  for (const k of keys((r) => r.variables)) (id = k), vs.push(row(k, 'Valor final', 'number', raw.map((r) => r.variables[k])));
-  if (vs.length) sections.push({ title: 'Variáveis', rows: vs });
+  for (const k of keys((r) => r.variables)) (id = k), vs.push(row(k, M('Valor final', 'Final value'), 'number', raw.map((r) => r.variables[k])));
+  if (vs.length) sections.push({ title: L('Variáveis', 'Variables'), rows: vs });
 
   // Indicadores calculados por expressão (experiências)
   const cs: ReportRow[] = [];
   section = 'custom';
-  for (const k of keys((r) => r.custom ?? {})) (id = k), cs.push(row(k, 'Valor no fim', 'number', raw.map((r) => r.custom?.[k] ?? NaN)));
-  if (cs.length) sections.push({ title: 'Indicadores personalizados', rows: cs });
+  for (const k of keys((r) => r.custom ?? {})) (id = k), cs.push(row(k, M('Valor no fim', 'Value at end'), 'number', raw.map((r) => r.custom?.[k] ?? NaN)));
+  if (cs.length) sections.push({ title: L('Indicadores personalizados', 'Custom indicators'), rows: cs });
 
   return {
     modelName: model.name,
@@ -205,6 +210,6 @@ function buildSeries(model: Model, raw: ReplicationResult[]): Pick<SimulationRep
     const name = model.resources.find((r) => r.id === id)?.name ?? id;
     items.push({ kind: 'resource', id, label: name, perReplication: raw.map((r) => r.series?.resources[id] ?? []) });
   }
-  items.push({ kind: 'system', id: 'system', label: 'Entidades no sistema', perReplication: raw.map((r) => r.series?.system ?? []) });
+  items.push({ kind: 'system', id: 'system', label: L('Entidades no sistema', 'Entities in system'), perReplication: raw.map((r) => r.series?.system ?? []) });
   return { series: { binWidth: bw, times, items } };
 }

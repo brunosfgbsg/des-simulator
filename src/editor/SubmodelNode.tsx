@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Handle, Position, useUpdateNodeInternals, type Node, type NodeProps } from '@xyflow/react';
 import type { Submodel } from '../model/types';
+import { tr } from '../i18n';
 
 export const SUBMODEL_COLOR = '#475569';
 
@@ -27,7 +28,7 @@ export function SubmodelNode({ id, data, selected }: NodeProps<SubmodelNodeType>
     <div
       className={`block-node t-submodel ${bad ? 'has-issue' : ''} ${selected ? 'selected' : ''}`}
       style={{ borderColor: bad ? '#dc2626' : SUBMODEL_COLOR, boxShadow: selected ? `0 0 0 3px ${SUBMODEL_COLOR}66` : undefined, minHeight: 62 + Math.max(0, rows - 2) * 18 }}
-      title={bad ? issues.join('\n') : 'Submodelo: toque duas vezes ou em "Abrir" para ver o conteúdo'}
+      title={bad ? issues.join('\n') : tr('Submodelo: toque duas vezes ou em "Abrir" para ver o conteúdo', 'Submodel: double-tap or tap "Open" to see the contents')}
       onDoubleClick={(e) => { e.stopPropagation(); onOpen(id); }}
     >
       {sub.inputs.map((p, i) => (
@@ -37,12 +38,12 @@ export function SubmodelNode({ id, data, selected }: NodeProps<SubmodelNodeType>
       ))}
       <div className="block-head" style={{ background: SUBMODEL_COLOR }}>
         <span className="block-icon">▦</span> Submodelo
-        {bad && <span className="issue-badge" aria-label={`${issues.length} problema(s)`}>⚠ {issues.length}</span>}
+        {bad && <span className="issue-badge" aria-label={tr(`${issues.length} problema(s)`, `${issues.length} problem(s)`)}>⚠ {issues.length}</span>}
       </div>
       <div className="block-body">
         <div className="block-name">{sub.name}</div>
-        <div className="block-summary">{blockCount} bloco(s) · {sub.inputs.length} entr. · {sub.outputs.length} saída(s)</div>
-        <button className="sub-open nodrag" onClick={(e) => { e.stopPropagation(); onOpen(id); }} title="Abrir o submodelo">Abrir ›</button>
+        <div className="block-summary">{tr(`${blockCount} bloco(s) · ${sub.inputs.length} entr. · ${sub.outputs.length} saída(s)`, `${blockCount} block(s) · ${sub.inputs.length} in · ${sub.outputs.length} out`)}</div>
+        <button className="sub-open nodrag" onClick={(e) => { e.stopPropagation(); onOpen(id); }} title={tr('Abrir o submodelo', 'Open the submodel')}>{tr('Abrir ›', 'Open ›')}</button>
       </div>
       <div className="sub-stack" aria-hidden />
       {sub.outputs.map((p, i) => (
@@ -61,7 +62,7 @@ export type PortNodeType = Node<PortNodeData, 'port'>;
 export function PortNode({ data, selected }: NodeProps<PortNodeType>) {
   const { kind, port, label, linked } = data;
   return (
-    <div className={`port-node ${kind} ${selected ? 'selected' : ''} ${linked ? '' : 'unlinked'}`} title={kind === 'in' ? 'As entidades entram no submodelo por aqui' : 'As entidades saem do submodelo por aqui'}>
+    <div className={`port-node ${kind} ${selected ? 'selected' : ''} ${linked ? '' : 'unlinked'}`} title={kind === 'in' ? tr('As entidades entram no submodelo por aqui', 'Entities enter the submodel here') : tr('As entidades saem do submodelo por aqui', 'Entities leave the submodel here')}>
       {kind === 'out' && <Handle id={port} type="target" position={Position.Left} className="h-in" />}
       <span className="port-node-icon">{kind === 'in' ? '⇥' : '⇤'}</span>
       <span className="port-node-label">{label}</span>

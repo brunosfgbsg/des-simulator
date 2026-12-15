@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import type { TraceEntry } from '../engine/simulator';
 import type { Model } from '../model/types';
 import { edgePath } from './FlowCheck';
+import { tr } from '../i18n';
 
 /** Tempo de cada ligação percorrida pelo token (ms). */
 export const TOKEN_MOVE_MS = 450;
@@ -81,10 +82,10 @@ export function EventToken({ model, moves, idx, entity, removed = [] }: { model:
         key={`${i}-${conn!.id}`}
         className="flow-dot moving ev-token"
         style={{ offsetPath: `path('${d}')`, transform: `scale(${k})`, animationDuration: `${TOKEN_MOVE_MS}ms` }}
-        title={entity ? `Token do acontecimento (entidade n.º ${entity})` : 'Token do acontecimento'}
+        title={entity ? tr(`Token do acontecimento (entidade n.º ${entity})`, `Event token (entity #${entity})`) : tr('Token do acontecimento', 'Event token')}
       >
-        {entity ? `A${entity}` : ''}
-        {r && <span className="ev-token-r" title={`Entidade retirada n.º ${r.id}`}>R{r.id}</span>}
+        {entity ? `${tr('A', 'C')}${entity}` : ''}
+        {r && <span className="ev-token-r" title={tr(`Entidade retirada n.º ${r.id}`, `Removed entity #${r.id}`)}>R{r.id}</span>}
       </div>
     </ViewportPortal>
   );

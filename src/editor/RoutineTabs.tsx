@@ -1,4 +1,5 @@
 import type { Block } from '../model/types';
+import { tr } from '../i18n';
 
 interface Props {
   routines: Block[];
@@ -15,7 +16,7 @@ interface Props {
  */
 export function RoutineTabs({ routines, active, issues, onOpen, onAdd }: Props) {
   return (
-    <div className="routine-tabs" role="tablist" aria-label="Rotinas dos acontecimentos">
+    <div className="routine-tabs" role="tablist" aria-label={tr('Rotinas dos acontecimentos', 'Event routines')}>
       {routines.map((r) => {
         const n = issues(r.id);
         return (
@@ -26,7 +27,7 @@ export function RoutineTabs({ routines, active, issues, onOpen, onAdd }: Props) 
             aria-selected={r.id === active}
             className={`routine-tab ${r.type === 'evStart' ? 'start' : ''} ${r.id === active ? 'active' : ''}`}
             onClick={() => onOpen(r.id)}
-            title={r.id === active ? 'Toque de novo para editar o nome' : `Abrir a rotina ${r.name}`}
+            title={r.id === active ? tr('Toque de novo para editar o nome', 'Tap again to edit the name') : tr(`Abrir a rotina ${r.name}`, `Open the ${r.name} routine`)}
           >
             <span className="routine-icon">{r.type === 'evStart' ? '⏻' : '⚡'}</span>
             <span className="routine-name">{r.name}</span>
@@ -34,7 +35,7 @@ export function RoutineTabs({ routines, active, issues, onOpen, onAdd }: Props) 
           </button>
         );
       })}
-      <button className="routine-tab add" onClick={onAdd} title="Criar um novo tipo de acontecimento, com a sua rotina">＋ Acontecimento</button>
+      <button className="routine-tab add" onClick={onAdd} title={tr('Criar um novo tipo de acontecimento, com a sua rotina', 'Create a new event type, with its routine')}>{tr('＋ Acontecimento', '＋ Event')}</button>
     </div>
   );
 }

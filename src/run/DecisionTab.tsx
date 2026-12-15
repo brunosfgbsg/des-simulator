@@ -1,3 +1,4 @@
+import { locale, tr } from '../i18n';
 import { useState } from 'react';
 import type { DecisionCriterion, Experiment, Model } from '../model/types';
 import { NumberInput } from '../editor/fields';
@@ -5,8 +6,8 @@ import { decide, weightSum, weightsOk } from './decision';
 import { defaultBetter, rowLabel, type ExperimentResults, type ScenarioRow } from './experiment';
 import { tableWidth } from './syncScroll';
 
-const CUSTOM = 'Indicadores personalizados';
-const pct = (v: number, d = 1) => (Number.isFinite(v) ? `${v.toLocaleString('pt-PT', { maximumFractionDigits: d })}` : '–');
+const CUSTOM = tr('Indicadores personalizados', 'Custom indicators');
+const pct = (v: number, d = 1) => (Number.isFinite(v) ? `${v.toLocaleString(locale(), { maximumFractionDigits: d })}` : '–');
 
 /**
  * Separador "Decisão": o utilizador escolhe os indicadores (critérios), o peso
@@ -51,12 +52,15 @@ export function DecisionTab({ results, model, setExp }: { results: ExperimentRes
   return (
     <div className="decision">
       <p className="panel-desc">
-        Escolha os indicadores que contam para a decisão, o peso de cada um (a soma tem de dar 100%) e se é melhor ter
-        menos ou mais. A app dá a cada cenário uma pontuação de 0 a 100 e ordena-os.{' '}
-        <button className="link-btn" onClick={() => setShowMethod((v) => !v)}>{showMethod ? 'Esconder o método' : 'Como é calculado?'}</button>
+        {tr(
+          'Escolha os indicadores que contam para a decisão, o peso de cada um (a soma tem de dar 100%) e se é melhor ter menos ou mais. A app dá a cada cenário uma pontuação de 0 a 100 e ordena-os.',
+          'Choose the indicators that count for the decision, the weight of each (they must add up to 100%) and whether lower or higher is better. The app gives each scenario a score from 0 to 100 and ranks them.',
+        )}{' '}
+        <button className="link-btn" onClick={() => setShowMethod((v) => !v)}>{showMethod ? tr('Esconder o método', 'Hide the method') : tr('Como é calculado?', 'How is it calculated?')}</button>
       </p>
       {showMethod && (
         <div className="decision-method panel-desc">
+          {tr(<>
           <p>
             <strong>1. Nota de 0 a 1 em cada indicador.</strong> Como os indicadores têm unidades diferentes (minutos,
             entidades, %), cada um é convertido numa nota: o cenário com o melhor valor tem 1, o pior tem 0 e os outros
@@ -72,11 +76,28 @@ export function DecisionTab({ results, model, setExp }: { results: ExperimentRes
             Nota: as notas são relativas aos cenários simulados. Acrescentar ou retirar um cenário pode mudar as notas
             dos outros.
           </p>
+          </>, <>
+          <p>
+            <strong>1. Mark from 0 to 1 for each indicator.</strong> Since the indicators have different units (minutes,
+            entities, %), each one is converted into a mark: the scenario with the best value gets 1, the worst gets 0 and the others
+            fall proportionally in between. If all scenarios have the same value, they all get 1.
+          </p>
+          <p><strong>2. Score = Σ mark × weight</strong> (from 0 to 100). A scenario with 100 is the best in all the chosen indicators.</p>
+          <p>
+            <strong>3. Robustness.</strong> Since the scenarios used the same seeds, the calculation is repeated for each
+            replication. “1st place in” tells in what % of the replications the scenario came first: close to 100% is a safe
+            choice; split values mean the order depends on chance and more replications are advisable.
+          </p>
+          <p>
+            Note: the marks are relative to the simulated scenarios. Adding or removing a scenario can change the marks
+            of the others.
+          </p>
+          </>)}
         </div>
       )}
 
       <section className="results-section">
-        <h3>Critérios</h3>
+        <h3>{tr('Critérios', 'Criteria')}</h3>
         {sections.map((sec) => (
           <div key={sec} className="decision-group">
             <div className="decision-group-title">{sec}</div>
@@ -94,9 +115,9 @@ export function DecisionTab({ results, model, setExp }: { results: ExperimentRes
                         <NumberInput value={c.weight} min={0} onChange={(v) => update(c.key, { weight: v }, `dec:${c.key}`)} onClear={() => update(c.key, { weight: 0 }, `dec:${c.key}`)} />
                         <span>%</span>
                       </span>
-                      <select value={c.better} onChange={(e) => update(c.key, { better: e.target.value as DecisionCriterion['better'] })} aria-label="Sentido do melhor">
-                        <option value="lower">menos é melhor</option>
-                        <option value="higher">mais é melhor</option>
+                      <select value={c.better} onChange={(e) => update(c.key, { better: e.target.value as DecisionCriterion['better'] })} aria-label={tr('Sentido do melhor', 'Better direction')}>
+                        <option value="lower">{tr('menos é melhor', 'lower is better')}</option>
+                        <option value="higher">{tr('mais é melhor', 'higher is better')}</option>
                       </select>
                     </span>
                   )}
@@ -106,14 +127,14 @@ export function DecisionTab({ results, model, setExp }: { results: ExperimentRes
           </div>
         ))}
         {criteria.some((c) => !rowByKey.has(c.key)) && (
-          <p className="field-error">Há critérios sem resultados (o modelo mudou). Retire-os ou simule de novo.</p>
+          <p className="field-error">{tr('Há critérios sem resultados (o modelo mudou). Retire-os ou simule de novo.', 'Some criteria have no results (the model changed). Remove them or simulate again.')}</p>
         )}
         <div className={`decision-sum ${ok ? 'ok' : 'bad'}`}>
-          {criteria.length === 0 ? 'Escolha pelo menos um indicador.' : <>Soma dos pesos: <strong>{pct(sum, 2)}%</strong>{ok ? ' ✓' : sum < 100 ? ` (faltam ${pct(100 - sum, 2)}%)` : ` (sobram ${pct(sum - 100, 2)}%)`}</>}
+          {criteria.length === 0 ? tr('Escolha pelo menos um indicador.', 'Choose at least one indicator.') : <>{tr('Soma dos pesos:', 'Sum of weights:')} <strong>{pct(sum, 2)}%</strong>{ok ? ' ✓' : sum < 100 ? tr(` (faltam ${pct(100 - sum, 2)}%)`, ` (${pct(100 - sum, 2)}% missing)`) : tr(` (sobram ${pct(sum - 100, 2)}%)`, ` (${pct(sum - 100, 2)}% too much)`)}</>}
           {criteria.length > 0 && (
             <span className="decision-sum-actions">
-              <button className="small-btn" onClick={equal}>Pesos iguais</button>
-              {!ok && sum > 0 && <button className="small-btn" onClick={rescale}>Ajustar para 100%</button>}
+              <button className="small-btn" onClick={equal}>{tr('Pesos iguais', 'Equal weights')}</button>
+              {!ok && sum > 0 && <button className="small-btn" onClick={rescale}>{tr('Ajustar para 100%', 'Adjust to 100%')}</button>}
             </span>
           )}
         </div>
@@ -121,11 +142,11 @@ export function DecisionTab({ results, model, setExp }: { results: ExperimentRes
 
       {ranking.length > 0 && (
         <section className="results-section">
-          <h3>Ranking dos cenários</h3>
+          <h3>{tr('Ranking dos cenários', 'Scenario ranking')}</h3>
           <p className="decision-winner">
-            🏆 <strong>{ranking[0].name}</strong> {ranking.filter((r) => r.rank === 1).length > 1 ? 'empatado em 1.º lugar' : 'é o cenário recomendado'}
-            {' '}com {pct(ranking[0].score)} pontos
-            {Number.isFinite(ranking[0].firstShare) ? `, 1.º lugar em ${pct(ranking[0].firstShare, 0)}% das replicações.` : '.'}
+            🏆 <strong>{ranking[0].name}</strong> {ranking.filter((r) => r.rank === 1).length > 1 ? tr('empatado em 1.º lugar', 'tied in 1st place') : tr('é o cenário recomendado', 'is the recommended scenario')}
+            {' '}{tr(`com ${pct(ranking[0].score)} pontos`, `with ${pct(ranking[0].score)} points`)}
+            {Number.isFinite(ranking[0].firstShare) ? tr(`, 1.º lugar em ${pct(ranking[0].firstShare, 0)}% das replicações.`, `, 1st place in ${pct(ranking[0].firstShare, 0)}% of the replications.`) : '.'}
           </p>
           <div className="table-scroll sync">
             <table className="results-table fixed decision-table" style={tableWidth(cols)}>
@@ -133,18 +154,18 @@ export function DecisionTab({ results, model, setExp }: { results: ExperimentRes
               <thead>
                 <tr>
                   <th className="num">#</th>
-                  <th className="sticky">Cenário</th>
-                  <th>Pontuação (0–100)</th>
-                  <th className="num">1.º lugar em</th>
+                  <th className="sticky">{tr('Cenário', 'Scenario')}</th>
+                  <th>{tr('Pontuação (0–100)', 'Score (0–100)')}</th>
+                  <th className="num">{tr('1.º lugar em', '1st place in')}</th>
                   {criteria.map((c) => (
-                    <th key={c.key} className="num">{label(rowByKey.get(c.key)!)}<br /><span className="exp-col-el">{pct(c.weight, 2)}% · {c.better === 'lower' ? 'menos' : 'mais'}</span></th>
+                    <th key={c.key} className="num">{label(rowByKey.get(c.key)!)}<br /><span className="exp-col-el">{pct(c.weight, 2)}% · {c.better === 'lower' ? tr('menos', 'lower') : tr('mais', 'higher')}</span></th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {ranking.map((r) => (
                   <tr key={r.scenarioId} className={r.rank === 1 ? 'best' : ''}>
-                    <td className="num">{r.rank}.º</td>
+                    <td className="num">{tr(`${r.rank}.º`, `${r.rank}`)}</td>
                     <td className="sticky">{r.name}</td>
                     <td>
                       <span className="score-cell">
@@ -154,8 +175,8 @@ export function DecisionTab({ results, model, setExp }: { results: ExperimentRes
                     </td>
                     <td className="num">{pct(r.firstShare, 0)}%</td>
                     {r.parts.map((p, k) => (
-                      <td key={k} className="num" title={`nota ${pct(r.notes[k] * 100, 0)}% × peso ${pct(criteria[k].weight, 2)}%`}>
-                        {pct(p)}<span className="exp-hw"> (nota {pct(r.notes[k], 2)})</span>
+                      <td key={k} className="num" title={tr(`nota ${pct(r.notes[k] * 100, 0)}% × peso ${pct(criteria[k].weight, 2)}%`, `mark ${pct(r.notes[k] * 100, 0)}% × weight ${pct(criteria[k].weight, 2)}%`)}>
+                        {pct(p)}<span className="exp-hw"> ({tr('nota', 'mark')} {pct(r.notes[k], 2)})</span>
                       </td>
                     ))}
                   </tr>
@@ -164,7 +185,7 @@ export function DecisionTab({ results, model, setExp }: { results: ExperimentRes
             </table>
           </div>
           <p className="panel-desc">
-            Nas colunas dos indicadores: pontos que cada indicador dá ao cenário (nota × peso). A pontuação é a soma.
+            {tr('Nas colunas dos indicadores: pontos que cada indicador dá ao cenário (nota × peso). A pontuação é a soma.', 'In the indicator columns: points each indicator gives the scenario (mark × weight). The score is the sum.')}
           </p>
         </section>
       )}

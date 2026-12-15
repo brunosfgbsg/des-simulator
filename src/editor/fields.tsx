@@ -1,7 +1,8 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ExprHelper, type Snippet } from './ExprHelper';
-import { ExprError, parseExpr } from '../model/expr';
+import { ExprError, exprForDisplay, exprForStorage, parseExpr } from '../model/expr';
+import { tr } from '../i18n';
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
@@ -65,6 +66,12 @@ function exprError(value: string): string | null {
  * fecha com "Concluído".
  */
 export function ExprInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  // Os modelos guardam os nomes das funções em português; em inglês o campo
+  // mostra e aceita os nomes ingleses (NQ, NR...).
+  return <ExprInputShown value={exprForDisplay(value)} onChange={(v) => onChange(exprForStorage(v))} placeholder={placeholder} />;
+}
+
+function ExprInputShown({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   const [helper, setHelper] = useState(false);
   const error = exprError(value);
   return (
@@ -80,7 +87,7 @@ export function ExprInput({ value, onChange, placeholder }: { value: string; onC
           autoCorrect="off"
           onChange={(e) => onChange(e.target.value)}
         />
-        <button type="button" className={`fx-btn ${helper ? 'active' : ''}`} title="Ajudante de expressões" onClick={() => setHelper(true)}>
+        <button type="button" className={`fx-btn ${helper ? 'active' : ''}`} title={tr('Ajudante de expressões', 'Expression builder')} onClick={() => setHelper(true)}>
           ƒx
         </button>
       </div>
@@ -120,10 +127,10 @@ function ExprDialog({ value, onChange, placeholder, onClose }: { value: string; 
   }, [onClose]);
   return createPortal(
     <div className="modal-backdrop expr-backdrop" onClick={onClose}>
-      <div className="modal expr-dialog" role="dialog" aria-label="Ajudante de expressões" onClick={(e) => e.stopPropagation()}>
+      <div className="modal expr-dialog" role="dialog" aria-label={tr('Ajudante de expressões', 'Expression builder')} onClick={(e) => e.stopPropagation()}>
         <div className="panel-title">
-          <span className="fx-title">ƒx</span> Construir expressão
-          <button className="primary-btn expr-done" onClick={onClose}>Concluído</button>
+          <span className="fx-title">ƒx</span> {tr('Construir expressão', 'Build expression')}
+          <button className="primary-btn expr-done" onClick={onClose}>{tr('Concluído', 'Done')}</button>
         </div>
         <div className="expr-preview">
           <input
@@ -140,9 +147,9 @@ function ExprDialog({ value, onChange, placeholder, onClose }: { value: string; 
             onKeyUp={remember}
             onClick={remember}
           />
-          <button type="button" className="icon-btn" title="Apagar tudo" onClick={() => { onChange(''); sel.current = [0, 0]; }}>⌫</button>
+          <button type="button" className="icon-btn" title={tr('Apagar tudo', 'Clear all')} onClick={() => { onChange(''); sel.current = [0, 0]; }}>⌫</button>
         </div>
-        {error ? <span className="field-error">{error}</span> : <span className="field-hint">{value.trim() ? 'Expressão válida.' : 'Toque nos elementos abaixo para construir a expressão.'}</span>}
+        {error ? <span className="field-error">{error}</span> : <span className="field-hint">{value.trim() ? tr('Expressão válida.', 'Valid expression.') : tr('Toque nos elementos abaixo para construir a expressão.', 'Tap the items below to build the expression.')}</span>}
         <div className="expr-dialog-body">
           <ExprHelper onInsert={insert} />
         </div>

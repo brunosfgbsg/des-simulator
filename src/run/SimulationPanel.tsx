@@ -1,3 +1,4 @@
+import { getLang, locale, tr } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { Model } from '../model/types';
 import type { ReportRow, SimulationReport } from '../engine/runner';
@@ -8,14 +9,14 @@ import { tableWidth, useSyncedScroll } from './syncScroll';
 
 const fmt = (v: number | undefined, unit?: ReportRow['unit']) => {
   if (v === undefined || !Number.isFinite(v)) return '–';
-  if (unit === 'count' && Number.isInteger(v)) return v.toLocaleString('pt-PT');
+  if (unit === 'count' && Number.isInteger(v)) return v.toLocaleString(locale());
   const abs = Math.abs(v);
   const digits = abs >= 1000 ? 1 : abs >= 100 ? 2 : abs >= 1 ? 3 : 4;
-  return v.toLocaleString('pt-PT', { minimumFractionDigits: digits, maximumFractionDigits: digits }) + (unit === 'percent' ? ' %' : '');
+  return v.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }) + (unit === 'percent' ? ' %' : '');
 };
 
 function toCsv(r: SimulationReport): string {
-  const head = ['Secção', 'Elemento', 'Métrica', 'Média', 'Semi-amplitude IC', 'Desvio padrão', 'Mínimo observado', 'Máximo observado', ...r.raw.map((x) => `Rep. ${x.replication}`)];
+  const head = [tr('Secção', 'Section'), tr('Elemento', 'Element'), tr('Métrica', 'Metric'), tr('Média', 'Mean'), tr('Semi-amplitude IC', 'CI half-width'), tr('Desvio padrão', 'Standard deviation'), tr('Mínimo observado', 'Observed minimum'), tr('Máximo observado', 'Observed maximum'), ...r.raw.map((x) => tr(`Rep. ${x.replication}`, `Rep. ${x.replication}`))];
   const lines = [head];
   for (const s of r.sections)
     for (const row of s.rows)
@@ -61,8 +62,8 @@ export function SimulationPanel({ model, modelId, mode, canRun, onRerun, onClose
         saveResults(modelId, runModel, m.report);
       } else setError(m.message);
     };
-    w.onerror = (e) => setError(e.message || 'erro no motor de simulação');
-    w.postMessage({ model: runModel });
+    w.onerror = (e) => setError(e.message || tr('erro no motor de simulação', 'simulation engine error'));
+    w.postMessage({ model: runModel, lang: getLang() });
     return () => w.terminate();
   }, [mode, modelId, runModel]);
 
@@ -71,7 +72,7 @@ export function SimulationPanel({ model, modelId, mode, canRun, onRerun, onClose
     const blob = new Blob(['\ufeff' + toCsv(report)], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${report.modelName || 'resultados'} - resultados.csv`;
+    a.download = tr(`${report.modelName || tr('resultados', 'results')} - resultados.csv`, `${report.modelName || 'results'} - results.csv`);
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -82,49 +83,49 @@ export function SimulationPanel({ model, modelId, mode, canRun, onRerun, onClose
   const running = mode === 'run' && !report && !error;
   // Colunas com largura fixa, iguais em todas as secções (o deslocamento horizontal é sincronizado).
   const cols = [140, 190, 100, 100, 90, 90, ...(showReps && report ? report.raw.map(() => 90) : [])];
-  const ciLabel = `IC ${Math.round(s.confidenceLevel * 100)}%`;
+  const ciLabel = tr(`IC ${Math.round(s.confidenceLevel * 100)}%`, `CI ${Math.round(s.confidenceLevel * 100)}%`);
   const stale = mode === 'view' && stored !== null && stored.fingerprint !== modelFingerprint(model);
-  const savedAt = stored ? new Date(stored.savedAt).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  const savedAt = stored ? new Date(stored.savedAt).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) : '';
 
   return (
     <div className="modal-backdrop over-canvas" onClick={() => { workerRef.current?.terminate(); onClose(); }}>
-      <div className="modal results" ref={modalRef} role="dialog" aria-label="Resultados da simulação" onClick={(e) => e.stopPropagation()}>
+      <div className="modal results" ref={modalRef} role="dialog" aria-label={tr('Resultados da simulação', 'Simulation results')} onClick={(e) => e.stopPropagation()}>
         <div className="panel-title">
-          {running ? 'A simular…' : error ? 'Erro na simulação' : mode === 'view' ? 'Últimos resultados' : 'Resultados'}
+          {running ? tr('A simular…', 'Simulating…') : error ? tr('Erro na simulação', 'Simulation error') : mode === 'view' ? tr('Últimos resultados', 'Latest results') : tr('Resultados', 'Results')}
           <span className="results-actions">
-            {report && <button className="small-btn" onClick={exportCsv}>Exportar CSV</button>}
-            <button className="icon-btn close" onClick={() => { workerRef.current?.terminate(); onClose(); }} title={running ? 'Cancelar' : 'Fechar'}>✕</button>
+            {report && <button className="small-btn" onClick={exportCsv}>{tr('Exportar CSV', 'Export CSV')}</button>}
+            <button className="icon-btn close" onClick={() => { workerRef.current?.terminate(); onClose(); }} title={running ? tr('Cancelar', 'Cancel') : tr('Fechar', 'Close')}>✕</button>
           </span>
         </div>
 
         {mode === 'view' && !stored && (
           <div className="results-empty">
-            <p>Este modelo ainda não tem resultados guardados.</p>
-            <button className="primary-btn" onClick={onRerun} disabled={!canRun}>▶ Simular agora</button>
-            {!canRun && <p className="panel-desc">Corrija primeiro os problemas do modelo.</p>}
+            <p>{tr('Este modelo ainda não tem resultados guardados.', 'This model has no saved results yet.')}</p>
+            <button className="primary-btn" onClick={onRerun} disabled={!canRun}>{tr('▶ Simular agora', '▶ Simulate now')}</button>
+            {!canRun && <p className="panel-desc">{tr('Corrija primeiro os problemas do modelo.', 'Fix the model problems first.')}</p>}
           </div>
         )}
 
         {stale && (
           <div className="stale-warning">
-            <strong>Atenção:</strong> o modelo foi alterado depois desta simulação ({savedAt}). Estes resultados já não
-            representam a versão atual do modelo.
-            <button className="primary-btn" onClick={onRerun} disabled={!canRun} title={canRun ? '' : 'Corrija os problemas do modelo'}>▶ Simular de novo</button>
+            <strong>{tr('Atenção:', 'Warning:')}</strong>{' '}
+            {tr(`o modelo foi alterado depois desta simulação (${savedAt}). Estes resultados já não representam a versão atual do modelo.`, `the model was changed after this simulation (${savedAt}). These results no longer represent the current version of the model.`)}
+            <button className="primary-btn" onClick={onRerun} disabled={!canRun} title={canRun ? '' : tr('Corrija os problemas do modelo', 'Fix the model problems')}>{tr('▶ Simular de novo', '▶ Simulate again')}</button>
           </div>
         )}
 
         {(mode === 'run' || report) && (
           <p className="panel-desc">
-            {report?.modelName ?? model.name}: {s.replications} replicação(ões) de {fmt(s.runLength)} {s.timeUnit}
+            {report?.modelName ?? model.name}: {tr(`${s.replications} replicação(ões) de ${fmt(s.runLength)} ${s.timeUnit}`, `${s.replications} replication(s) of ${fmt(s.runLength)} ${s.timeUnit}`)}
             {s.warmUp > 0 ? `, warm-up ${fmt(s.warmUp)} ${s.timeUnit}` : ''}
-            {mode === 'view' && stored ? `. Simulado em ${savedAt}${stale ? '' : ' (modelo sem alterações desde então)'}.` : `, semente ${s.seed}.`}
+            {mode === 'view' && stored ? tr(`. Simulado em ${savedAt}${stale ? '' : ' (modelo sem alterações desde então)'}.`, `. Simulated on ${savedAt}${stale ? '' : ' (model unchanged since then)'}.`) : tr(`, semente ${s.seed}.`, `, seed ${s.seed}.`)}
           </p>
         )}
 
         {running && (
           <div className="progress">
             <div className="progress-bar" style={{ width: `${Math.round((progress?.fraction ?? 0) * 100)}%` }} />
-            <span>{progress ? `Replicação ${progress.replication} de ${progress.replications}` : 'A preparar…'}</span>
+            <span>{progress ? tr(`Replicação ${progress.replication} de ${progress.replications}`, `Replication ${progress.replication} of ${progress.replications}`) : tr('A preparar…', 'Preparing…')}</span>
           </div>
         )}
 
@@ -132,8 +133,8 @@ export function SimulationPanel({ model, modelId, mode, canRun, onRerun, onClose
 
         {report && (
           <div className="segmented results-tabs" role="tablist">
-            <button role="tab" aria-selected={tab === 'tables'} className={tab === 'tables' ? 'active' : ''} onClick={() => setTab('tables')}>Tabelas</button>
-            <button role="tab" aria-selected={tab === 'charts'} className={tab === 'charts' ? 'active' : ''} onClick={() => setTab('charts')}>Gráficos</button>
+            <button role="tab" aria-selected={tab === 'tables'} className={tab === 'tables' ? 'active' : ''} onClick={() => setTab('tables')}>{tr('Tabelas', 'Tables')}</button>
+            <button role="tab" aria-selected={tab === 'charts'} className={tab === 'charts' ? 'active' : ''} onClick={() => setTab('charts')}>{tr('Gráficos', 'Charts')}</button>
           </div>
         )}
 
@@ -144,26 +145,28 @@ export function SimulationPanel({ model, modelId, mode, canRun, onRerun, onClose
         {report && tab === 'tables' && (
           <>
             <p className="panel-desc">
-              {report.totalEvents.toLocaleString('pt-PT')} acontecimentos em {(report.elapsedMs / 1000).toFixed(1)} s.
-              Média entre replicações e semi-amplitude do {ciLabel} (t de Student).
-              {report.replications < 2 && ' Com uma só replicação não há intervalo de confiança.'}
-              {' '}Tempos em {report.timeUnit}.
+              {tr(
+                `${report.totalEvents.toLocaleString(locale())} acontecimentos em ${(report.elapsedMs / 1000).toFixed(1)} s. Média entre replicações e semi-amplitude do ${ciLabel} (t de Student).`,
+                `${report.totalEvents.toLocaleString(locale())} events in ${(report.elapsedMs / 1000).toFixed(1)} s. Mean across replications and half-width of the ${ciLabel} (Student's t).`,
+              )}
+              {report.replications < 2 && tr(' Com uma só replicação não há intervalo de confiança.', ' With a single replication there is no confidence interval.')}
+              {' '}{tr(`Tempos em ${report.timeUnit}.`, `Times in ${report.timeUnit}.`)}
             </p>
             {report.raw.length > 0 && <label className="inline-check">
-              <input type="checkbox" checked={showReps} onChange={(e) => setShowReps(e.target.checked)} /> Mostrar valores por replicação
+              <input type="checkbox" checked={showReps} onChange={(e) => setShowReps(e.target.checked)} /> {tr('Mostrar valores por replicação', 'Show values per replication')}
             </label>}
             {report.sections.map((sec) => (
               <section key={sec.title} className="results-section">
                 <h3>{sec.title}</h3>
                 {sec.rows.length === 0 ? (
-                  <p className="panel-desc">Sem dados.</p>
+                  <p className="panel-desc">{tr('Sem dados.', 'No data.')}</p>
                 ) : (
                   <div className="table-scroll sync">
                     <table className="results-table fixed" style={tableWidth(cols)}>
                       <colgroup>{cols.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
                       <thead>
                         <tr>
-                          <th>Elemento</th><th>Métrica</th><th>Média</th><th>± {ciLabel}</th><th>Mín.</th><th>Máx.</th>
+                          <th>{tr('Elemento', 'Element')}</th><th>{tr('Métrica', 'Metric')}</th><th>{tr('Média', 'Mean')}</th><th>± {ciLabel}</th><th>{tr('Mín.', 'Min.')}</th><th>{tr('Máx.', 'Max.')}</th>
                           {showReps && report.raw.map((r) => <th key={r.replication}>R{r.replication}</th>)}
                         </tr>
                       </thead>
@@ -186,7 +189,7 @@ export function SimulationPanel({ model, modelId, mode, canRun, onRerun, onClose
               </section>
             ))}
             <p className="panel-desc">
-              Mín. e Máx.: valores extremos observados em todas as replicações (nas contagens e utilizações, entre as médias das replicações).
+              {tr('Mín. e Máx.: valores extremos observados em todas as replicações (nas contagens e utilizações, entre as médias das replicações).', 'Min. and Max.: extreme values observed across all replications (for counts and utilizations, among the replication means).')}
             </p>
           </>
         )}

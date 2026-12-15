@@ -1,3 +1,5 @@
+import { tr } from '../i18n';
+
 /**
  * Formato do modelo de simulação (versão 1).
  *
@@ -322,7 +324,7 @@ export interface DecideBlock extends BlockBase {
   /**
    * chance: probabilidade; condition: condição livre. Só no Planeamento de
    * Acontecimentos: queue (há entidades no ficheiro?) e active (o ficheiro de
-   * ativos tem lugar livre?), com a condição pré-preenchida e editável.
+   * recursos tem lugar livre?), com a condição pré-preenchida e editável.
    */
   mode: 'chance' | 'condition' | 'queue' | 'active';
   /** Ficheiro escolhido nos modos queue e active. */
@@ -400,7 +402,7 @@ export interface EvScheduleBlock extends BlockBase {
   entityType?: string;
 }
 
-/** Inserir uma entidade num ficheiro (fila de espera ou ficheiro de ativos). */
+/** Inserir uma entidade num ficheiro (fila de espera ou ficheiro de recursos). */
 export interface EvInsertBlock extends BlockBase {
   type: 'evInsert';
   file: string;
@@ -412,7 +414,7 @@ export interface EvInsertBlock extends BlockBase {
  * - first: retira a primeira (segundo a disciplina); passa a ser a entidade
  *   retirada. Erro se o ficheiro estiver vazio (verifique antes com um Decidir).
  * - current: retira do ficheiro a entidade do acontecimento (ex.: fim de
- *   serviço num ficheiro de ativos). Erro se não estiver lá.
+ *   serviço num ficheiro de recursos). Erro se não estiver lá.
  */
 export interface EvRemoveBlock extends BlockBase {
   type: 'evRemove';
@@ -433,7 +435,7 @@ export interface EvDisposeBlock extends BlockBase {
 
 /**
  * Ficheiro do modo Planeamento de Acontecimentos: uma fila de espera ou um
- * ficheiro de ativos (as unidades ocupadas de um recurso). Com capacidade
+ * ficheiro de recursos (as unidades ocupadas de um recurso). Com capacidade
  * (variável global), o relatório mostra a utilização e inserir com o ficheiro
  * cheio dá erro.
  */
@@ -442,7 +444,7 @@ export interface EventFile {
   name: string;
   discipline: QueueDiscipline;
   priorityAttribute?: string;
-  /** Variável global com a capacidade (só ficheiros de ativos). */
+  /** Variável global com a capacidade (só ficheiros de recursos). */
   capacity?: string;
 }
 
@@ -538,14 +540,14 @@ export interface Submodel {
 export type ModelMode = 'process' | 'events';
 
 export const MODEL_MODE_LABELS: Record<ModelMode, string> = {
-  process: 'Fluxo do Processo',
-  events: 'Planeamento de Acontecimentos',
+  process: tr('Fluxo do Processo', 'Process Flow'),
+  events: tr('Planeamento de Acontecimentos', 'Event Scheduling'),
 };
 
 /** Nome curto do modo, para a etiqueta junto ao nome do modelo. */
 export const MODE_SHORT: Record<ModelMode, string> = {
-  process: 'Fluxo do Processo',
-  events: 'Acontecimentos',
+  process: tr('Fluxo do Processo', 'Process Flow'),
+  events: tr('Acontecimentos', 'Events'),
 };
 
 export function modelMode(m: { mode?: ModelMode }): ModelMode {
@@ -570,7 +572,7 @@ export interface Model {
   submodels?: Submodel[];
   /** Experiências: cenários que alteram parâmetros do modelo (opcional). */
   experiment?: Experiment;
-  /** Planeamento de Acontecimentos: filas de espera e ficheiros de ativos. */
+  /** Planeamento de Acontecimentos: filas de espera e ficheiros de recursos. */
   files?: EventFile[];
 }
 

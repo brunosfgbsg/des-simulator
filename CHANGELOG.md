@@ -3,6 +3,22 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.7.9 (2026-12-15)
+- A aplicação está agora também em inglês, toda ela (editor, blocos,
+  propriedades, resultados, experiências, Verificar fluxo, ajuda e exemplos).
+  O idioma escolhe-se em Definições › Idioma; ao mudar, a app recarrega.
+- Funções nas expressões: aceitam-se sempre os nomes em português e em inglês
+  (ex.: NEF ou NQ, NRL ou NFR, TMF ou AWQ, NAF ou NFE); o ƒx e os resumos
+  mostram os nomes do idioma escolhido. Os modelos guardam-se sempre da mesma
+  forma, por isso abrem nos dois idiomas.
+- Os nomes escritos pelo utilizador não são traduzidos; só os nomes por omissão
+  dos blocos novos (Fila_/Queue_, Recurso 1/Resource 1, ...).
+- Planeamento de Acontecimentos: os "ficheiros de ativos" passam a chamar-se
+  "ficheiros de recursos" (Resource em inglês). Os novos ficheiros chamam-se
+  Recurso_<nome>; os modelos antigos com Ativo_<nome> são convertidos
+  automaticamente (blocos e expressões). O Decidir do tipo "Ativo" passa a
+  "Recurso (tem lugar livre?)".
+
 ## v0.7.8 (2026-12-14)
 - Ligação automática: volta a ligar só quando há saídas livres (sem saídas
   livres não liga nem insere nada).

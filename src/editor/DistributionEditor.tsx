@@ -2,18 +2,19 @@ import type { Distribution, DistributionType } from '../model/types';
 import { validateDistribution } from '../model/validate';
 import { ExprInput, Field, NumberInput, Select } from './fields';
 import { useModel } from './modelContext';
+import { tr } from '../i18n';
 
 const LABELS: Record<DistributionType, string> = {
-  constant: 'Constante',
-  uniform: 'Uniforme',
-  exponential: 'Exponencial',
+  constant: tr('Constante', 'Constant'),
+  uniform: tr('Uniforme', 'Uniform'),
+  exponential: tr('Exponencial', 'Exponential'),
   normal: 'Normal',
   lognormal: 'Lognormal',
   triangular: 'Triangular',
   erlang: 'Erlang',
   weibull: 'Weibull',
-  discrete: 'Discreta (empírica)',
-  expression: 'Expressão',
+  discrete: tr('Discreta (empírica)', 'Discrete (empirical)'),
+  expression: tr('Expressão', 'Expression'),
 };
 
 /** Converte para outro tipo tentando manter a média aproximada. */
@@ -61,7 +62,7 @@ export function DistributionEditor({ value, onChange }: { value: Distribution; o
 
   return (
     <div className="dist-editor">
-      <Field label="Distribuição">
+      <Field label={tr('Distribuição', 'Distribution')}>
         <Select
           value={d.type}
           onChange={(t) => onChange(convert(d, t))}
@@ -69,34 +70,34 @@ export function DistributionEditor({ value, onChange }: { value: Distribution; o
         />
       </Field>
       <div className="dist-params">
-        {d.type === 'constant' && num('value', 'Valor')}
-        {d.type === 'uniform' && [num('min', 'Mínimo'), num('max', 'Máximo')]}
-        {d.type === 'exponential' && num('mean', 'Média')}
-        {(d.type === 'normal' || d.type === 'lognormal') && [num('mean', 'Média'), num('sd', 'Desvio padrão')]}
-        {d.type === 'triangular' && [num('min', 'Mínimo'), num('mode', 'Moda'), num('max', 'Máximo')]}
-        {d.type === 'erlang' && [num('mean', 'Média'), num('k', 'k (fases)', true)]}
-        {d.type === 'weibull' && [num('shape', 'Forma'), num('scale', 'Escala')]}
+        {d.type === 'constant' && num('value', tr('Valor', 'Value'))}
+        {d.type === 'uniform' && [num('min', tr('Mínimo', 'Minimum')), num('max', tr('Máximo', 'Maximum'))]}
+        {d.type === 'exponential' && num('mean', tr('Média', 'Mean'))}
+        {(d.type === 'normal' || d.type === 'lognormal') && [num('mean', tr('Média', 'Mean')), num('sd', tr('Desvio padrão', 'Standard deviation'))]}
+        {d.type === 'triangular' && [num('min', tr('Mínimo', 'Minimum')), num('mode', tr('Moda', 'Mode')), num('max', tr('Máximo', 'Maximum'))]}
+        {d.type === 'erlang' && [num('mean', tr('Média', 'Mean')), num('k', tr('k (fases)', 'k (phases)'), true)]}
+        {d.type === 'weibull' && [num('shape', tr('Forma', 'Shape')), num('scale', tr('Escala', 'Scale'))]}
       </div>
       {d.type === 'expression' && (
-        <Field label="Expressão" hint="Ex.: UNIF(2, 4) + 0.5 * NEF(Fila_Processo_1)">
+        <Field label={tr('Expressão', 'Expression')} hint={tr('Ex.: UNIF(2, 4) + 0.5 * NEF(Fila_Processo_1)', 'E.g.: UNIF(2, 4) + 0.5 * NQ(Queue_Process_1)')}>
           <ExprInput value={d.expr} onChange={(expr) => set({ expr })} />
         </Field>
       )}
       {d.type === 'discrete' && (
         <div className="table-editor">
-          <div className="table-row head"><span>Valor</span><span>Prob.</span><span /></div>
+          <div className="table-row head"><span>{tr('Valor', 'Value')}</span><span>Prob.</span><span /></div>
           {d.values.map((v, i) => (
             <div className="table-row" key={i}>
               <NumberInput value={v.value} onChange={(x) => set({ values: d.values.map((w, j) => (j === i ? { ...w, value: x } : w)) })} />
               <NumberInput value={v.prob} onChange={(x) => set({ values: d.values.map((w, j) => (j === i ? { ...w, prob: x } : w)) })} />
-              <button className="icon-btn" title="Remover" onClick={() => set({ values: d.values.filter((_, j) => j !== i) })}>✕</button>
+              <button className="icon-btn" title={tr('Remover', 'Remove')} onClick={() => set({ values: d.values.filter((_, j) => j !== i) })}>✕</button>
             </div>
           ))}
-          <button className="small-btn" onClick={() => set({ values: [...d.values, { value: 0, prob: 0 }] })}>+ valor</button>
+          <button className="small-btn" onClick={() => set({ values: [...d.values, { value: 0, prob: 0 }] })}>{tr('+ valor', '+ value')}</button>
         </div>
       )}
       {showStreams && (
-        <Field label="Fluxo aleatório" hint="Opcional. Use 1, 2, 3… um número diferente por distribuição. Vazio = automático.">
+        <Field label={tr('Fluxo aleatório', 'Random stream')} hint={tr('Opcional. Use 1, 2, 3… um número diferente por distribuição. Vazio = automático.', 'Optional. Use 1, 2, 3… a different number for each distribution. Empty = automatic.')}>
           <NumberInput value={d.stream} onChange={(v) => set({ stream: v })} onClear={() => set({ stream: undefined })} integer />
         </Field>
       )}

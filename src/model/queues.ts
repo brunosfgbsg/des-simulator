@@ -1,18 +1,29 @@
 import type { Block, Model } from './types';
 import { processSeizes } from './types';
+import { tr } from '../i18n';
 
 /**
  * As filas são criadas automaticamente: cada bloco que ocupa um recurso tem a
  * sua fila, cujo nome deriva do nome do bloco ("Cozer piza" → Fila_Cozer_piza).
  * O nome não se edita; muda quando o bloco muda de nome.
  */
-export function queueNameFor(blockName: string): string {
+export function queueNameFor(blockName: string, prefix = tr('Fila_', 'Queue_')): string {
   const s = blockName
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^A-Za-z0-9_]+/g, '_')
     .replace(/^_+|_+$/g, '');
-  return `Fila_${s || 'sem_nome'}`;
+  return `${prefix}${s || tr('sem_nome', 'unnamed')}`;
+}
+
+/**
+ * Nome da fila que o bloco deve ter. Os modelos feitos em português têm
+ * filas Fila_..., os feitos em inglês Queue_...: o prefixo que o bloco já tem
+ * mantém-se, para mudar de idioma não mudar os nomes das filas do modelo.
+ */
+function wantedQueueName(current: string | undefined, blockName: string): string {
+  for (const prefix of ['Fila_', 'Queue_']) if (current?.startsWith(prefix)) return queueNameFor(blockName, prefix);
+  return queueNameFor(blockName);
 }
 
 /** Indica se o bloco tem fila de espera (ocupa um recurso). */
@@ -26,7 +37,7 @@ function escapeRe(s: string): string {
 
 /** Substitui NEF(antigo) por NEF(novo) numa expressão (aceita também o nome antigo NQ). */
 export function renameQueueInExpr(expr: string, from: string, to: string): string {
-  return expr.replace(new RegExp(`(\\b(?:NEF|NQ|TMF|TXF|NMF|NXF|NTF)\\s*\\(\\s*)${escapeRe(from)}(\\s*\\))`, 'g'), `$1${to}$2`);
+  return expr.replace(new RegExp(`(\\b(?:NEF|NQ|TMF|TXF|NMF|NXF|NTF|AWQ|MWQ|ANQ|MNQ|TNQ)\\s*\\(\\s*)${escapeRe(from)}(\\s*\\))`, 'g'), `$1${to}$2`);
 }
 
 export function mapExprs(m: Model, fn: (e: string) => string): Model {
@@ -69,7 +80,7 @@ export function syncQueueNames(m: Model): Model {
   let changed = false;
   const blocks = m.blocks.map((b): Block => {
     if (b.type !== 'seize' && b.type !== 'process' && b.type !== 'hold' && b.type !== 'match' && b.type !== 'batch') return b;
-    const want = blockHasQueue(b) ? queueNameFor(b.name) : '';
+    const want = blockHasQueue(b) ? wantedQueueName(b.queueName, b.name) : '';
     if (b.queueName === want) return b;
     changed = true;
     if (b.queueName && want) {

@@ -71,6 +71,7 @@ import { copyBlocks, pasteClip, type Clip } from './clipboard';
 import { autoLayoutLevel } from './layout';
 import { canSplice, edgeUnderRect, spliceBlock } from './splice';
 import { useTheme } from '../theme';
+import { tr } from '../i18n';
 
 const nodeTypes = { block: BlockNode, submodel: SubmodelNode, port: PortNode };
 type AnyNode = BlockNodeType | SubmodelNodeType | PortNodeType;
@@ -179,7 +180,7 @@ function EditorInner() {
   // --- Nós: o modelo é a fonte de verdade; o estado local guarda medidas e seleção.
   const [nodes, setNodes] = useState<AnyNode[]>([]);
   useEffect(() => {
-    const resourceName = (id: string) => model.resources.find((r) => r.id === id)?.name ?? (id ? `?${id}` : '(sem recurso)');
+    const resourceName = (id: string) => model.resources.find((r) => r.id === id)?.name ?? (id ? `?${id}` : tr('(sem recurso)', '(no resource)'));
     const msgs = (id: string) => (issuesByNode.get(id) ?? []).map((i) => i.message);
     setNodes((prev) => {
       const byId = new Map(prev.map((n) => [n.id, n]));
@@ -266,7 +267,7 @@ function EditorInner() {
     ? {
         fromBlock: evToken.moves.length ? evToken.moves[evToken.moves.length - 1].to! : evCur.routineId,
         toRoutine: evNext.routineId,
-        label: `próximo: ${model.blocks.find((b) => b.id === evNext.routineId)?.name ?? '?'} · t = ${Number(evNext.t.toFixed(3))}`,
+        label: tr(`próximo: ${model.blocks.find((b) => b.id === evNext.routineId)?.name ?? '?'} · t = ${Number(evNext.t.toFixed(3))}`, `next: ${model.blocks.find((b) => b.id === evNext.routineId)?.name ?? '?'} · t = ${Number(evNext.t.toFixed(3))}`),
       }
     : null;
   // Reprodução automática: quando o token chega ao fim, passa ao acontecimento seguinte.
@@ -535,11 +536,11 @@ function EditorInner() {
       const r = canvasRef.current!.getBoundingClientRect();
       const p = flow.screenToFlowPosition({ x: r.left + r.width / 2 - 95, y: r.top + r.height / 2 - 30 });
       update((m) => { const x = addEmptySubmodel(m, level, { x: Math.round(p.x / 10) * 10, y: Math.round(p.y / 10) * 10 }); id = x.id; return x.model; });
-      setNotice('Submodelo vazio criado. Toque em "Abrir" para lhe pôr blocos.');
+      setNotice(tr('Submodelo vazio criado. Toque em "Abrir" para lhe pôr blocos.', 'Empty submodel created. Tap "Open" to add blocks to it.'));
     } else {
       const ids = new Set(selectedIds);
       update((m) => { const x = groupIntoSubmodel(m, level, ids); if (!x) return m; id = x.id; return x.model; });
-      setNotice(`${selectedIds.length} elemento(s) agrupados num submodelo. Toque em "Abrir" para ver o conteúdo.`);
+      setNotice(tr(`${selectedIds.length} elemento(s) agrupados num submodelo. Toque em "Abrir" para ver o conteúdo.`, `${selectedIds.length} element(s) grouped into a submodel. Tap "Open" to see the contents.`));
     }
     setTimeout(() => { if (id) { justAdded.current = id; selectOnly([id]); } }, 0);
   };
@@ -551,7 +552,7 @@ function EditorInner() {
   // --- Edição: copiar, colar, duplicar, apagar, alinhar
   const copySel = useCallback(() => {
     const c = copyBlocks(model, new Set(selectedIds));
-    if (c) { setClip(c); setNotice(`${c.blocks.length} bloco(s) copiado(s).`); }
+    if (c) { setClip(c); setNotice(tr(`${c.blocks.length} bloco(s) copiado(s).`, `${c.blocks.length} block(s) copied.`)); }
   }, [model, selectedIds]);
   const paste = useCallback((c: Clip | null = clip) => {
     if (!c) return;
@@ -638,10 +639,10 @@ function EditorInner() {
     try {
       const m = JSON.parse(await file.text()) as Model;
       if (m.formatVersion !== MODEL_FORMAT_VERSION || !Array.isArray(m.blocks) || !Array.isArray(m.connections))
-        throw new Error('o ficheiro não é um modelo deste simulador');
-      loadModel(migrateModel(m), `Modelo "${m.name}" importado e guardado na lista de modelos.`);
+        throw new Error(tr('o ficheiro não é um modelo deste simulador', 'the file is not a model of this simulator'));
+      loadModel(migrateModel(m), tr(`Modelo "${m.name}" importado e guardado na lista de modelos.`, `Model "${m.name}" imported and saved to the model list.`));
     } catch (e) {
-      setNotice(`Não foi possível abrir o ficheiro: ${e instanceof Error ? e.message : String(e)}`);
+      setNotice(tr(`Não foi possível abrir o ficheiro: ${e instanceof Error ? e.message : String(e)}`, `Could not open the file: ${e instanceof Error ? e.message : String(e)}`));
     }
   };
 
@@ -657,43 +658,43 @@ function EditorInner() {
     <div className={`app ${flowCheck ? 'flow-on' : ''}`}>
       <header className="topbar">
         <strong className="brand">DES Simulator</strong>
-        <button className="model-name" onClick={() => setModelsOpen(true)} title="Modelos guardados">{model.name} ▾</button>
-        <span className={`mode-badge mode-${modelMode(model)}`} title={`Modo de simulação: ${MODEL_MODE_LABELS[modelMode(model)]} (escolhido ao criar o modelo)`}>{MODE_SHORT[modelMode(model)]}</span>
+        <button className="model-name" onClick={() => setModelsOpen(true)} title={tr('Modelos guardados', 'Saved models')}>{model.name} ▾</button>
+        <span className={`mode-badge mode-${modelMode(model)}`} title={tr(`Modo de simulação: ${MODEL_MODE_LABELS[modelMode(model)]} (escolhido ao criar o modelo)`, `Simulation mode: ${MODEL_MODE_LABELS[modelMode(model)]} (chosen when the model was created)`)}>{MODE_SHORT[modelMode(model)]}</span>
         <div className="toolbar">
-          <button onClick={() => setModelsOpen(true)} title="Modelos: novo, abrir, importar, exportar">📂<span className="lbl"> Modelos</span></button>
+          <button onClick={() => setModelsOpen(true)} title={tr('Modelos: novo, abrir, importar, exportar', 'Models: new, open, import, export')}>📂<span className="lbl"> {tr('Modelos', 'Models')}</span></button>
           <span className="sep" />
-          <button onClick={undo} disabled={!canUndo} title="Desfazer (Ctrl+Z)">↶</button>
-          <button onClick={redo} disabled={!canRedo} title="Refazer (Ctrl+Y)">↷</button>
+          <button onClick={undo} disabled={!canUndo} title={tr('Desfazer (Ctrl+Z)', 'Undo (Ctrl+Z)')}>↶</button>
+          <button onClick={redo} disabled={!canRedo} title={tr('Refazer (Ctrl+Y)', 'Redo (Ctrl+Y)')}>↷</button>
           <span className="sep" />
           <button
             className="run-btn"
             onClick={runSimulationNow}
             disabled={issues.length > 0}
-            title={issues.length ? 'Corrija os problemas do modelo para poder simular' : 'Correr a simulação'}
+            title={issues.length ? tr('Corrija os problemas do modelo para poder simular', 'Fix the model problems to be able to simulate') : tr('Correr a simulação', 'Run the simulation')}
           >
-            ▶<span className="lbl"> Simular</span>
+            ▶<span className="lbl"> {tr('Simular', 'Simulate')}</span>
           </button>
           <button
             className={`flow-btn ${flowCheck || evCheck ? 'active' : ''}`}
             onClick={() => (evMode ? (evCheck ? setEvCheck(null) : startEvCheck()) : flowCheck ? setFlowCheck(null) : startFlowCheck())}
             disabled={!flowCheck && !evCheck && issues.length > 0}
-            title={issues.length ? `Corrija os problemas do modelo para poder verificar ${evMode ? 'as rotinas' : 'o fluxo'}` : evMode ? 'Executar os acontecimentos um a um e ver a lista de acontecimentos futuros e os ficheiros' : 'Ver as entidades a percorrer o fluxograma, passo a passo'}
+            title={issues.length ? tr(`Corrija os problemas do modelo para poder verificar ${evMode ? 'as rotinas' : 'o fluxo'}`, `Fix the model problems to be able to check the ${evMode ? 'routines' : 'flow'}`) : evMode ? tr('Executar os acontecimentos um a um e ver a lista de acontecimentos futuros e os ficheiros', 'Run the events one by one and see the future event list and the files') : tr('Ver as entidades a percorrer o fluxograma, passo a passo', 'Watch the entities move through the flowchart, step by step')}
           >
-            🔍<span className="lbl"> {evMode ? 'Verificar rotinas' : 'Verificar fluxo'}</span>
+            🔍<span className="lbl"> {evMode ? tr('Verificar rotinas', 'Check routines') : tr('Verificar fluxo', 'Check flow')}</span>
           </button>
-          <button className={`exp-btn ${experimentsOpen ? 'active' : ''}`} onClick={() => { setFlowCheck(null); setExperimentsOpen(true); }} title="Cenários: fazer variar parâmetros e comparar resultados">
-            🧪<span className="lbl"> Experiências</span>
+          <button className={`exp-btn ${experimentsOpen ? 'active' : ''}`} onClick={() => { setFlowCheck(null); setExperimentsOpen(true); }} title={tr('Cenários: fazer variar parâmetros e comparar resultados', 'Scenarios: vary parameters and compare results')}>
+            🧪<span className="lbl"> {tr('Experiências', 'Experiments')}</span>
           </button>
           <span className="sep" />
-          <button onClick={() => setSettingsOpen(true)} title="Definições e atualizações">⚙<span className="lbl"> Definições</span></button>
-          <button onClick={() => setHelpOpen(true)} title="Ajuda: blocos, funções e exemplos">?<span className="lbl"> Ajuda</span></button>
+          <button onClick={() => setSettingsOpen(true)} title={tr('Definições e atualizações', 'Settings and updates')}>⚙<span className="lbl"> {tr('Definições', 'Settings')}</span></button>
+          <button onClick={() => setHelpOpen(true)} title={tr('Ajuda: blocos, funções e exemplos', 'Help: blocks, functions and examples')}>?<span className="lbl"> {tr('Ajuda', 'Help')}</span></button>
         </div>
-        <button className={issues.length ? 'status bad' : 'status ok'} onClick={() => setIssuesOpen((o) => !o)} title="Mostrar ou esconder a lista de problemas">
-          {phone ? (issues.length ? `⚠ ${issues.length}` : '✓') : issues.length ? `${issues.length} problema(s)` : 'Modelo válido'}
+        <button className={issues.length ? 'status bad' : 'status ok'} onClick={() => setIssuesOpen((o) => !o)} title={tr('Mostrar ou esconder a lista de problemas', 'Show or hide the list of problems')}>
+          {phone ? (issues.length ? `⚠ ${issues.length}` : '✓') : issues.length ? tr(`${issues.length} problema(s)`, `${issues.length} problem(s)`) : tr('Modelo válido', 'Valid model')}
         </button>
         {phone && (
           <button className="sheet-toggle" onClick={() => setSheetOpen((o) => !o)}>
-            {sheetOpen ? (phone ? 'Fechar' : 'Fechar painel') : selectedBlock ? (phone ? 'Bloco' : 'Propriedades') : 'Modelo'}
+            {sheetOpen ? (phone ? tr('Fechar', 'Close') : tr('Fechar painel', 'Close panel')) : selectedBlock ? (phone ? tr('Bloco', 'Block') : tr('Propriedades', 'Properties')) : tr('Modelo', 'Model')}
           </button>
         )}
       </header>
@@ -701,7 +702,7 @@ function EditorInner() {
       {helpOpen && (
         <HelpDialog
           onClose={() => setHelpOpen(false)}
-          onOpenExample={(m) => { setHelpOpen(false); loadModel(m, `Exemplo "${m.name.replace(/^Exemplo: /, '')}" aberto como modelo novo.`); }}
+          onOpenExample={(m) => { setHelpOpen(false); loadModel(m, tr(`Exemplo "${m.name.replace(/^Exemplo: /, '')}" aberto como modelo novo.`, `Example "${m.name.replace(/^Example: /, '')}" opened as a new model.`)); }}
         />
       )}
       {modelsOpen && (
@@ -709,7 +710,7 @@ function EditorInner() {
           current={model}
           currentId={modelId}
           onClose={() => setModelsOpen(false)}
-          onOpen={(m, id) => loadModel(m, `Modelo "${m.name}" aberto.`, id)}
+          onOpen={(m, id) => loadModel(m, tr(`Modelo "${m.name}" aberto.`, `Model "${m.name}" opened.`), id)}
           onNew={() => { setModelsOpen(false); setNewModelOpen(true); }}
           onImport={importFile}
           onNotice={setNotice}
@@ -718,7 +719,7 @@ function EditorInner() {
       {newModelOpen && (
         <NewModelDialog
           onClose={() => setNewModelOpen(false)}
-          onCreate={(mode) => { setNewModelOpen(false); loadModel(defaultModel(mode), `Modelo novo criado (${MODEL_MODE_LABELS[mode]}).`); }}
+          onCreate={(mode) => { setNewModelOpen(false); loadModel(defaultModel(mode), tr(`Modelo novo criado (${MODEL_MODE_LABELS[mode]}).`, `New model created (${MODEL_MODE_LABELS[mode]}).`)); }}
         />
       )}
       {results && (
@@ -740,7 +741,7 @@ function EditorInner() {
       )}
       <div className="workspace">
         <nav className="palette">
-          <div className="palette-title">Blocos</div>
+          <div className="palette-title">{tr('Blocos', 'Blocks')}</div>
           {paletteFor(modelMode(model)).map((t) => {
             const info = BLOCK_CATALOG[t];
             return (
@@ -749,7 +750,7 @@ function EditorInner() {
                 className="palette-item"
                 role="button"
                 tabIndex={0}
-                title={`${info.description}. Arraste para o fluxograma ou toque para adicionar ao centro.`}
+                title={tr(`${info.description}. Arraste para o fluxograma ou toque para adicionar ao centro.`, `${info.description}. Drag onto the flowchart or tap to add it in the centre.`)}
                 onPointerDown={(e) => palette.onPointerDown(t, e)}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); addBlock(t); } }}
                 onContextMenu={(e) => e.preventDefault()}
@@ -759,19 +760,19 @@ function EditorInner() {
               </div>
             );
           })}
-          <div className="palette-title palette-sep">Análise</div>
+          <div className="palette-title palette-sep">{tr('Análise', 'Analysis')}</div>
           <div
             className="palette-item results-item"
             role="button"
             tabIndex={0}
-            title="Ver os últimos resultados deste modelo, sem simular de novo"
+            title={tr('Ver os últimos resultados deste modelo, sem simular de novo', 'See the latest results of this model, without simulating again')}
             onClick={() => setResults((r) => ({ mode: 'view', key: (r?.key ?? 0) + 1 }))}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setResults((r) => ({ mode: 'view', key: (r?.key ?? 0) + 1 })); } }}
           >
             <span className="palette-icon results-icon">📊</span>
-            Resultados
+            {tr('Resultados', 'Results')}
           </div>
-          <p className="palette-help">Arraste um bloco para o fluxograma (ou toque para o pôr ao centro). Para ligar, arraste da saída (direita) até outro bloco, ou toque na saída e depois na entrada.</p>
+          <p className="palette-help">{tr('Arraste um bloco para o fluxograma (ou toque para o pôr ao centro). Para ligar, arraste da saída (direita) até outro bloco, ou toque na saída e depois na entrada.', 'Drag a block onto the flowchart (or tap it to place it in the centre). To connect, drag from the exit (right) to another block, or tap the exit and then the input.')}</p>
         </nav>
         <main className={`canvas ${level ? 'in-sub' : ''}`} ref={canvasRef}>
           <ReactFlow
@@ -805,16 +806,16 @@ function EditorInner() {
             {!phone && !flowCheck && <MiniMap pannable zoomable bgColor={theme === 'dark' ? '#111827' : undefined} maskColor={theme === 'dark' ? 'rgba(0,0,0,0.5)' : undefined} />}
           </ReactFlow>
           <div className="canvas-tools">
-            {tool('Selecionar', '⬚', () => { setSelectMode((s) => !s); }, { active: selectMode, title: 'Modo de seleção: arraste para selecionar vários blocos; toque para acrescentar' })}
-            {tool('Tudo', '▣', selectAll, { title: 'Selecionar todos os blocos (Ctrl+A)' })}
-            {tool('Duplicar', '⧉', duplicate, { disabled: selectedIds.length === 0, title: 'Duplicar a seleção (Ctrl+D)' })}
-            {tool('Copiar', '⎘', copySel, { disabled: selectedIds.length === 0, title: 'Copiar a seleção (Ctrl+C)' })}
-            {tool('Colar', '📋', () => paste(), { disabled: !clip, title: 'Colar (Ctrl+V)' })}
-            {!evMode && tool(selectedIds.length ? 'Agrupar' : 'Submodelo', '▦', groupSel, { title: selectedIds.length ? 'Agrupar os blocos selecionados num submodelo' : 'Criar um submodelo vazio (para agrupar blocos, selecione-os primeiro)' })}
-            {!evMode && selectedSub && tool('Desagrupar', '⊞', () => ungroup(selectedSub.id), { title: 'Desfazer o submodelo: os blocos passam para este nível' })}
-            {tool('Apagar', '🗑', deleteSel, { disabled: !hasSelection, title: 'Apagar blocos e ligações selecionados (Delete)' })}
-            {tool('Alinhar', '⇶', arrange, { disabled: model.blocks.length === 0, title: selectedIds.length > 1 ? 'Alinhar automaticamente os blocos selecionados' : 'Alinhar automaticamente todo o fluxograma' })}
-            {tool('Grelha', '#', () => setSnap((s) => !s), { active: snap, title: 'Grelha magnética' })}
+            {tool(tr('Selecionar', 'Select'), '⬚', () => { setSelectMode((s) => !s); }, { active: selectMode, title: tr('Modo de seleção: arraste para selecionar vários blocos; toque para acrescentar', 'Selection mode: drag to select several blocks; tap to add') })}
+            {tool(tr('Tudo', 'All'), '▣', selectAll, { title: tr('Selecionar todos os blocos (Ctrl+A)', 'Select all blocks (Ctrl+A)') })}
+            {tool(tr('Duplicar', 'Duplicate'), '⧉', duplicate, { disabled: selectedIds.length === 0, title: tr('Duplicar a seleção (Ctrl+D)', 'Duplicate the selection (Ctrl+D)') })}
+            {tool(tr('Copiar', 'Copy'), '⎘', copySel, { disabled: selectedIds.length === 0, title: tr('Copiar a seleção (Ctrl+C)', 'Copy the selection (Ctrl+C)') })}
+            {tool(tr('Colar', 'Paste'), '📋', () => paste(), { disabled: !clip, title: tr('Colar (Ctrl+V)', 'Paste (Ctrl+V)') })}
+            {!evMode && tool(selectedIds.length ? tr('Agrupar', 'Group') : tr('Submodelo', 'Submodel'), '▦', groupSel, { title: selectedIds.length ? tr('Agrupar os blocos selecionados num submodelo', 'Group the selected blocks into a submodel') : tr('Criar um submodelo vazio (para agrupar blocos, selecione-os primeiro)', 'Create an empty submodel (to group blocks, select them first)') })}
+            {!evMode && selectedSub && tool(tr('Desagrupar', 'Ungroup'), '⊞', () => ungroup(selectedSub.id), { title: tr('Desfazer o submodelo: os blocos passam para este nível', 'Undo the submodel: the blocks move to this level') })}
+            {tool(tr('Apagar', 'Delete'), '🗑', deleteSel, { disabled: !hasSelection, title: tr('Apagar blocos e ligações selecionados (Delete)', 'Delete the selected blocks and connections (Delete)') })}
+            {tool(tr('Alinhar', 'Arrange'), '⇶', arrange, { disabled: model.blocks.length === 0, title: selectedIds.length > 1 ? tr('Alinhar automaticamente os blocos selecionados', 'Automatically arrange the selected blocks') : tr('Alinhar automaticamente todo o fluxograma', 'Automatically arrange the whole flowchart') })}
+            {tool(tr('Grelha', 'Grid'), '#', () => setSnap((s) => !s), { active: snap, title: tr('Grelha magnética', 'Snap to grid') })}
             {evMode && (
               <RoutineTabs
                 routines={routines}
@@ -834,9 +835,9 @@ function EditorInner() {
             )}
             {level && (
               <div className="level-bar">
-                <button className="level-up" onClick={() => openSubmodel(levelSub?.parent ?? null)} title="Voltar ao nível de cima">‹ Voltar</button>
+                <button className="level-up" onClick={() => openSubmodel(levelSub?.parent ?? null)} title={tr('Voltar ao nível de cima', 'Back to the level above')}>‹ {tr('Voltar', 'Back')}</button>
                 <span className="crumbs">
-                  <button onClick={() => openSubmodel(null)}>Modelo</button>
+                  <button onClick={() => openSubmodel(null)}>{tr('Modelo', 'Model')}</button>
                   {submodelPath(model, level).map((s) => (
                     <span key={s.id}>
                       <span className="crumb-sep">›</span>
@@ -858,8 +859,8 @@ function EditorInner() {
         <aside className={`side ${phone ? 'sheet' : ''} ${phone && !sheetOpen ? 'hidden' : ''}`}>
           {(selectedBlock || selectedSub) && (
             <div className="side-tabs">
-              <button className={sideTab === 'block' ? 'active' : ''} onClick={() => setSideTab('block')}>Bloco</button>
-              <button className={sideTab === 'model' ? 'active' : ''} onClick={() => setSideTab('model')}>Modelo</button>
+              <button className={sideTab === 'block' ? 'active' : ''} onClick={() => setSideTab('block')}>{tr('Bloco', 'Block')}</button>
+              <button className={sideTab === 'model' ? 'active' : ''} onClick={() => setSideTab('model')}>{tr('Modelo', 'Model')}</button>
             </div>
           )}
           {selectedSub && sideTab === 'block' ? (
@@ -897,7 +898,7 @@ function EditorInner() {
       {flowCheck && flowPlayer && <FlowCheckPanel player={flowPlayer} model={model} selected={flowSelected} onSelect={setFlowSelected} onClose={() => setFlowCheck(null)} />}
       {!flowCheck && issues.length > 0 && issuesOpen && (
         <footer className="issues">
-          <div className="issues-title">Problemas no modelo ({issues.length}) <button className="icon-btn" onClick={() => setIssuesOpen(false)} title="Esconder">✕</button></div>
+          <div className="issues-title">{tr('Problemas no modelo', 'Model problems')} ({issues.length}) <button className="icon-btn" onClick={() => setIssuesOpen(false)} title={tr('Esconder', 'Hide')}>✕</button></div>
           <ul>
             {issues.map((i, k) => (
               <li key={k} className={i.ref && (model.blocks.some((b) => b.id === i.ref) || findSubmodel(model, i.ref)) ? 'clickable' : ''} onClick={() => { if (i.ref && (model.blocks.some((b) => b.id === i.ref) || findSubmodel(model, i.ref))) focusBlock(i.ref); if (phone) setIssuesOpen(false); }}>

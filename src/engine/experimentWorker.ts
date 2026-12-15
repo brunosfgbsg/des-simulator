@@ -1,9 +1,10 @@
 /// <reference lib="webworker" />
 import type { Model, Scenario } from '../model/types';
 import { runSimulation } from './runner';
+import { setLang, type Lang } from '../i18n';
 import { trimReport, type ExperimentResults } from '../run/experiment';
 
-export type ExperimentWorkerIn = { runs: { scenario: Scenario; model: Model }[]; finalExpressions: { name: string; expression: string }[] };
+export type ExperimentWorkerIn = { runs: { scenario: Scenario; model: Model }[]; finalExpressions: { name: string; expression: string }[]; lang?: Lang };
 export type ExperimentWorkerOut =
   | { type: 'progress'; scenario: number; scenarios: number; replication: number; replications: number; fraction: number }
   | { type: 'done'; results: ExperimentResults }
@@ -13,6 +14,7 @@ export type ExperimentWorkerOut =
 self.onmessage = (e: MessageEvent<ExperimentWorkerIn>) => {
   const post = (m: ExperimentWorkerOut) => (self as unknown as Worker).postMessage(m);
   const { runs, finalExpressions } = e.data;
+  if (e.data.lang) setLang(e.data.lang);
   const t0 = performance.now();
   let current = '';
   try {

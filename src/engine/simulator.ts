@@ -13,12 +13,13 @@
 import type { Block, CreateBlock, Distribution, BatchBlock, HoldBlock, MatchBlock, Model, SeparateBlock, ProcessBlock, QueueDiscipline, SeizeBlock } from '../model/types';
 import { matchPorts, modelMode, processSeizes } from '../model/types';
 import { runEventsReplication } from './eventsSimulator';
-import { type EvalContext, type Expr, evalExpr, explainTerms, parseExpr, substituteExpr } from '../model/expr';
+import { type EvalContext, type Expr, evalExpr, explainTerms, exprForDisplay, parseExpr, substituteExpr } from '../model/expr';
 import { describeDistribution } from '../editor/blockCatalog';
 import { blockQueueName, blockQueueNames } from '../model/validate';
 import { Rng, sample, sampleExpo, sampleNormal, sampleTriangular, sampleUniform } from './rng';
 import { Tally, TimeWeighted } from './stats';
 import { flattenModel } from '../model/submodels';
+import { tr as L } from '../i18n';
 
 // ---------------------------------------------------------------------------
 // Resultados de uma replicação
@@ -290,7 +291,7 @@ export function runReplication(original: Model, replication: number, opts: RunOp
   const entryPort = new Map(model.connections.map((c) => [`${c.from}:${c.fromPort}`, c.toPort]));
   const nextOf = (blockId: string, port = 'out'): string => {
     const to = next.get(`${blockId}:${port}`);
-    if (!to) throw new SimulationError(`a saída "${port}" do bloco "${blocks.get(blockId)?.name}" não está ligada`);
+    if (!to) throw new SimulationError(L(`a saída "${port}" do bloco "${blocks.get(blockId)?.name}" não está ligada`, `exit "${port}" of block "${blocks.get(blockId)?.name}" is not connected`));
     return to;
   };
 
@@ -433,7 +434,7 @@ export function runReplication(original: Model, replication: number, opts: RunOp
 
   const tr = (entity: Entity, kind: TraceKind, blockId: string, text: string, extra: Partial<TraceEntry> = {}) =>
     T!({ t: tnow, entity: entity.id, entityType: entity.type, kind, blockId, text, ...extra });
-  const occupancy = (res: ResourceState) => `${res.name}: ${res.busy} de ${res.capacity} ocupados`;
+  const occupancy = (res: ResourceState) => L(`${res.name}: ${res.busy} de ${res.capacity} ocupados`, `${res.name}: ${res.busy} of ${res.capacity} busy`);
 
   // --- Recursos
   const seize = (res: ResourceState, qty: number) => {
@@ -442,10 +443,10 @@ export function runReplication(original: Model, replication: number, opts: RunOp
     res.busyStat.set(tnow, res.busy);
   };
   const release = (res: ResourceState, qty: number, by?: Entity, atBlock?: string) => {
-    if (res.busy < qty) throw new SimulationError(`o recurso "${res.name}" foi libertado sem estar ocupado (t = ${tnow})`);
+    if (res.busy < qty) throw new SimulationError(L(`o recurso "${res.name}" foi libertado sem estar ocupado (t = ${tnow})`, `resource "${res.name}" was released without being busy (t = ${tnow})`));
     res.busy -= qty;
     res.busyStat.set(tnow, res.busy);
-    if (T && by) tr(by, 'release', atBlock!, `liberta ${qty} × ${res.name}`, { details: [occupancy(res)], resId: res.id, busy: res.busy });
+    if (T && by) tr(by, 'release', atBlock!, L(`liberta ${qty} × ${res.name}`, `releases ${qty} × ${res.name}`), { details: [occupancy(res)], resId: res.id, busy: res.busy });
     // Serve quem espera: a fila cuja primeira entidade espera há mais tempo.
     for (;;) {
       let best: Queue | undefined;
@@ -461,8 +462,8 @@ export function runReplication(original: Model, replication: number, opts: RunOp
       const qty = quantityOf(blocks.get(w.blockId)!);
       seize(res, qty);
       if (T) {
-        tr(w.entity, 'leaveQueue', w.blockId, `sai da fila ${best.name} após esperar ${fmt(tnow - w.enterTime)}`, {
-          details: [`ocupa ${qty} × ${res.name}`, occupancy(res)],
+        tr(w.entity, 'leaveQueue', w.blockId, L(`sai da fila ${best.name} após esperar ${fmt(tnow - w.enterTime)}`, `leaves queue ${best.name} after waiting ${fmt(tnow - w.enterTime)}`), {
+          details: [L(`ocupa ${qty} × ${res.name}`, `seizes ${qty} × ${res.name}`), occupancy(res)],
           resId: res.id,
           busy: res.busy,
         });
@@ -480,15 +481,15 @@ export function runReplication(original: Model, replication: number, opts: RunOp
       seize(res, b.quantity);
       q.entered++;
       q.wait.add(0);
-      if (T) tr(entity, 'seize', b.id, `ocupa ${b.quantity} × ${res.name} sem esperar`, { details: [occupancy(res)], resId: res.id, busy: res.busy });
+      if (T) tr(entity, 'seize', b.id, L(`ocupa ${b.quantity} × ${res.name} sem esperar`, `seizes ${b.quantity} × ${res.name} without waiting`), { details: [occupancy(res)], resId: res.id, busy: res.busy });
       return true;
     }
     const why =
       q.items.length > 0
-        ? `já há ${q.items.length} entidade(s) à espera na fila`
-        : `precisa de ${b.quantity} e só há ${res.capacity - res.busy} livre(s) (${occupancy(res)})`;
+        ? L(`já há ${q.items.length} entidade(s) à espera na fila`, `there are already ${q.items.length} entity(ies) waiting in the queue`)
+        : L(`precisa de ${b.quantity} e só há ${res.capacity - res.busy} livre(s) (${occupancy(res)})`, `needs ${b.quantity} and only ${res.capacity - res.busy} free (${occupancy(res)})`);
     q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++ }, tnow);
-    if (T) tr(entity, 'queue', b.id, `entra na fila ${q.name} (posição ${q.items.findIndex((w) => w.entity === entity) + 1})`, { details: [`motivo: ${why}`] });
+    if (T) tr(entity, 'queue', b.id, L(`entra na fila ${q.name} (posição ${q.items.findIndex((w) => w.entity === entity) + 1})`, `joins queue ${q.name} (position ${q.items.findIndex((w) => w.entity === entity) + 1})`), { details: [L(`motivo: ${why}`, `reason: ${why}`)] });
     return false;
   };
 
@@ -501,7 +502,7 @@ export function runReplication(original: Model, replication: number, opts: RunOp
     const ctx = ctxFor(entity);
     const e = compiled(src);
     const terms = explainTerms(e, ctx);
-    return `${src} → ${substituteExpr(e, ctx)} → ${ok ? 'VERDADEIRO' : 'FALSO'}` + (terms.length ? ` (${terms.join('; ')})` : '');
+    return `${exprForDisplay(src)} → ${substituteExpr(e, ctx)} → ${ok ? L('VERDADEIRO', 'TRUE') : L('FALSO', 'FALSE')}` + (terms.length ? ` (${terms.join('; ')})` : '');
   };
   /** À chegada: passa logo se a fila estiver vazia e a condição for verdadeira. */
   const tryHold = (entity: Entity, b: HoldBlock): boolean => {
@@ -510,13 +511,13 @@ export function runReplication(original: Model, replication: number, opts: RunOp
       const d = Math.max(0, evaluate(b.maxWait?.trim() || '0', entity));
       q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++ }, tnow);
       events.push(tnow + d, { kind: 'holdTimeout', blockId: b.id, entity });
-      if (T) tr(entity, 'queue', b.id, `fica retida na fila ${q.name} no máximo ${fmt(d)} (até t = ${fmt(tnow + d)})`, { details: [`tempo máximo de espera: ${b.maxWait} = ${fmt(d)}`] });
+      if (T) tr(entity, 'queue', b.id, L(`fica retida na fila ${q.name} no máximo ${fmt(d)} (até t = ${fmt(tnow + d)})`, `held in queue ${q.name} for at most ${fmt(d)} (until t = ${fmt(tnow + d)})`), { details: [L(`tempo máximo de espera: ${b.maxWait} = ${fmt(d)}`, `max wait time: ${b.maxWait} = ${fmt(d)}`)] });
       return false;
     }
     if (b.mode === 'signal') {
       const code = evaluate(b.signal?.trim() || '0', entity);
       q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++, signal: code }, tnow);
-      if (T) tr(entity, 'queue', b.id, `fica retida na fila ${q.name} à espera do sinal ${fmt(code)} (posição ${q.items.findIndex((w) => w.entity === entity) + 1})`, { details: [`código do sinal: ${b.signal} = ${fmt(code)}`] });
+      if (T) tr(entity, 'queue', b.id, L(`fica retida na fila ${q.name} à espera do sinal ${fmt(code)} (posição ${q.items.findIndex((w) => w.entity === entity) + 1})`, `held in queue ${q.name} waiting for signal ${fmt(code)} (position ${q.items.findIndex((w) => w.entity === entity) + 1})`), { details: [L(`código do sinal: ${b.signal} = ${fmt(code)}`, `signal code: ${b.signal} = ${fmt(code)}`)] });
       return false;
     }
     if (q.items.length === 0) {
@@ -524,15 +525,15 @@ export function runReplication(original: Model, replication: number, opts: RunOp
       if (ok) {
         q.entered++;
         q.wait.add(0);
-        if (T) tr(entity, 'seize', b.id, 'condição verdadeira: passa sem esperar', { details: [explainCondition(b.condition, entity, true)] });
+        if (T) tr(entity, 'seize', b.id, L('condição verdadeira: passa sem esperar', 'condition true: passes without waiting'), { details: [explainCondition(b.condition, entity, true)] });
         return true;
       }
       q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++ }, tnow);
-      if (T) tr(entity, 'queue', b.id, `fica retida na fila ${q.name} (posição 1)`, { details: [`motivo: ${explainCondition(b.condition, entity, false)}`] });
+      if (T) tr(entity, 'queue', b.id, L(`fica retida na fila ${q.name} (posição 1)`, `held in queue ${q.name} (position 1)`), { details: [L(`motivo: ${explainCondition(b.condition, entity, false)}`, `reason: ${explainCondition(b.condition, entity, false)}`)] });
       return false;
     }
     q.push({ entity, blockId: b.id, enterTime: tnow, seq: waitSeq++ }, tnow);
-    if (T) tr(entity, 'queue', b.id, `fica retida na fila ${q.name} (posição ${q.items.findIndex((w) => w.entity === entity) + 1})`, { details: [`motivo: já há ${q.items.length - 1} entidade(s) retida(s) à frente`] });
+    if (T) tr(entity, 'queue', b.id, L(`fica retida na fila ${q.name} (posição ${q.items.findIndex((w) => w.entity === entity) + 1})`, `held in queue ${q.name} (position ${q.items.findIndex((w) => w.entity === entity) + 1})`), { details: [L(`motivo: já há ${q.items.length - 1} entidade(s) retida(s) à frente`, `reason: there are already ${q.items.length - 1} entity(ies) held ahead`)] });
     return false;
   };
   /**
@@ -542,7 +543,7 @@ export function runReplication(original: Model, replication: number, opts: RunOp
   const scanHolds = () => {
     if (!holdBlocks.length && !earlyBatches.length) return;
     for (let guard = 0; ; guard++) {
-      if (guard > MAX_STEPS_PER_INSTANT) throw new SimulationError(`um bloco Reter deixa passar entidades sem fim no mesmo instante (t = ${tnow})`);
+      if (guard > MAX_STEPS_PER_INSTANT) throw new SimulationError(L(`um bloco Reter deixa passar entidades sem fim no mesmo instante (t = ${tnow})`, `a Hold block releases entities endlessly at the same instant (t = ${tnow})`));
       let released = false;
       for (const b of holdBlocks) {
         if (b.mode === 'signal' || b.mode === 'time') continue;
@@ -558,8 +559,8 @@ export function runReplication(original: Model, replication: number, opts: RunOp
           const w = q.shift(tnow);
           if (T) {
             const details = [explainCondition(b.condition, head.entity, true)];
-            if (want !== 1) details.push(`liberta ${n} de uma vez (pedidas ${want}, estavam ${inQueue} na fila); esta é a ${i + 1}.ª`);
-            tr(w.entity, 'leaveQueue', b.id, `condição verdadeira: sai da fila ${q.name} após esperar ${fmt(tnow - w.enterTime)}`, { details });
+            if (want !== 1) details.push(L(`liberta ${n} de uma vez (pedidas ${want}, estavam ${inQueue} na fila); esta é a ${i + 1}.ª`, `releases ${n} at once (asked ${want}, ${inQueue} were in the queue); this is #${i + 1}`));
+            tr(w.entity, 'leaveQueue', b.id, L(`condição verdadeira: sai da fila ${q.name} após esperar ${fmt(tnow - w.enterTime)}`, `condition true: leaves queue ${q.name} after waiting ${fmt(tnow - w.enterTime)}`), { details });
           }
           ready.push({ entity: w.entity, blockId: b.id, phase: 1 });
         }
@@ -571,7 +572,7 @@ export function runReplication(original: Model, replication: number, opts: RunOp
         for (const b of earlyBatches) {
           const head = queues.get(b.id)!.items[0];
           if (!head || !evaluate(b.earlyCondition!, head.entity)) continue;
-          formBatch(b, batchGroup(b, head.entity).slice(0, batchSize(b, head.entity)), `condição verdadeira: ${explainCondition(b.earlyCondition!, head.entity, true)}`);
+          formBatch(b, batchGroup(b, head.entity).slice(0, batchSize(b, head.entity)), L(`condição verdadeira: ${explainCondition(b.earlyCondition!, head.entity, true)}`, `condition true: ${explainCondition(b.earlyCondition!, head.entity, true)}`));
           drainReady();
           released = true;
           break;
@@ -595,9 +596,9 @@ export function runReplication(original: Model, replication: number, opts: RunOp
     while (out.length < want && q.items.length) out.push(q.shift(tnow));
     out.forEach((w, k) => {
       if (T) {
-        const details = k === 0 ? [`tempo máximo de espera atingido (entrou em t = ${fmt(w.enterTime)})`] : [`sai com a entidade n.º ${entity.id}, cujo tempo máximo acabou`];
-        if (want !== 1) details.push(`liberta ${out.length} de uma vez (pedidas ${want}, estavam ${inQueue} na fila)`);
-        tr(w.entity, 'leaveQueue', b.id, `sai da fila ${q.name} após esperar ${fmt(tnow - w.enterTime)}`, { details });
+        const details = k === 0 ? [L(`tempo máximo de espera atingido (entrou em t = ${fmt(w.enterTime)})`, `max wait time reached (entered at t = ${fmt(w.enterTime)})`)] : [L(`sai com a entidade n.º ${entity.id}, cujo tempo máximo acabou`, `leaves with entity #${entity.id}, whose max time is up`)];
+        if (want !== 1) details.push(L(`liberta ${out.length} de uma vez (pedidas ${want}, estavam ${inQueue} na fila)`, `releases ${out.length} at once (asked ${want}, ${inQueue} were in the queue)`));
+        tr(w.entity, 'leaveQueue', b.id, L(`sai da fila ${q.name} após esperar ${fmt(tnow - w.enterTime)}`, `leaves queue ${q.name} after waiting ${fmt(tnow - w.enterTime)}`), { details });
       }
       ready.push({ entity: w.entity, blockId: b.id, phase: 1 });
     });
@@ -619,7 +620,7 @@ export function runReplication(original: Model, replication: number, opts: RunOp
         }
         const w = q.removeAt(i, tnow);
         n++;
-        if (T) tr(w.entity, 'leaveQueue', h.id, `recebeu o sinal ${fmt(code)}: sai da fila ${q.name} após esperar ${fmt(tnow - w.enterTime)}`, { details: [`sinal enviado pela entidade n.º ${entity.id} no bloco ${b.name}`] });
+        if (T) tr(w.entity, 'leaveQueue', h.id, L(`recebeu o sinal ${fmt(code)}: sai da fila ${q.name} após esperar ${fmt(tnow - w.enterTime)}`, `received signal ${fmt(code)}: leaves queue ${q.name} after waiting ${fmt(tnow - w.enterTime)}`), { details: [L(`sinal enviado pela entidade n.º ${entity.id} no bloco ${b.name}`, `signal sent by entity #${entity.id} at block ${b.name}`)] });
         ready.push({ entity: w.entity, blockId: h.id, phase: 1 });
       }
       total += n;
@@ -631,12 +632,12 @@ export function runReplication(original: Model, replication: number, opts: RunOp
       while (q.items.length && n < limit) {
         const head = q.items.find((w) => evaluate(jb.earlySignal!, w.entity) === code);
         if (!head) break;
-        formBatch(jb, batchGroup(jb, head.entity).slice(0, batchSize(jb, head.entity)), `recebeu o sinal ${fmt(code)} enviado pela entidade n.º ${entity.id} no bloco ${b.name}`);
+        formBatch(jb, batchGroup(jb, head.entity).slice(0, batchSize(jb, head.entity)), L(`recebeu o sinal ${fmt(code)} enviado pela entidade n.º ${entity.id} no bloco ${b.name}`, `received signal ${fmt(code)} sent by entity #${entity.id} at block ${b.name}`));
         n++;
       }
       total += n;
     }
-    if (T) tr(entity, 'signal', b.id, `envia o sinal ${fmt(code)}`, { details: [`${total} entidade(s) libertada(s)${Number.isFinite(limit) ? ` (máximo ${limit} por bloco Reter)` : ''}`] });
+    if (T) tr(entity, 'signal', b.id, L(`envia o sinal ${fmt(code)}`, `sends signal ${fmt(code)}`), { details: [L(`${total} entidade(s) libertada(s)${Number.isFinite(limit) ? ` (máximo ${limit} por bloco Reter)` : ''}`, `${total} entity(ies) released${Number.isFinite(limit) ? ` (max ${limit} per Hold block)` : ''}`)] });
   };
 
   // --- Sincronizar
@@ -659,13 +660,13 @@ export function runReplication(original: Model, replication: number, opts: RunOp
     const missing = pos.findIndex((p) => p < 0);
     if (missing >= 0) {
       if (T)
-        tr(entity, 'queue', b.id, `espera na fila ${q.name} (entrada ${idx + 1})`, {
-          details: [`falta uma entidade na entrada ${missing + 1}${byAttr ? ` com ${b.attribute} = ${fmt(want)}` : ''}`],
+        tr(entity, 'queue', b.id, L(`espera na fila ${q.name} (entrada ${idx + 1})`, `waits in queue ${q.name} (input ${idx + 1})`), {
+          details: [L(`falta uma entidade na entrada ${missing + 1}${byAttr ? ` com ${b.attribute} = ${fmt(want)}` : ''}`, `an entity is missing at input ${missing + 1}${byAttr ? ` with ${b.attribute} = ${fmt(want)}` : ''}`)],
         });
       return;
     }
     const ws = qs.map((qq, i) => qq.removeAt(pos[i], tnow));
-    const note = `grupo de ${qs.length} entidades${byAttr ? ` com ${b.attribute} = ${fmt(want)}` : ''}`;
+    const note = L(`grupo de ${qs.length} entidades${byAttr ? ` com ${b.attribute} = ${fmt(want)}` : ''}`, `group of ${qs.length} entities${byAttr ? ` with ${b.attribute} = ${fmt(want)}` : ''}`);
     if (b.group) {
       // Agrupar: a da entrada 1 segue pela saída 1 e leva as outras.
       const head = ws[0].entity;
@@ -673,23 +674,23 @@ export function runReplication(original: Model, replication: number, opts: RunOp
       const temporary = b.groupTemporary !== false;
       ws.slice(1).forEach((w, k) => {
         if (T)
-          tr(w.entity, 'batch', b.id, temporary ? `sincronizada: entra no grupo da entidade n.º ${head.id}` : `sincronizada: junta-se de vez à entidade n.º ${head.id} (grupo permanente)`, {
-            details: [note, `esperou ${fmt(tnow - w.enterTime)} na fila ${qs[k + 1].name}`],
+          tr(w.entity, 'batch', b.id, temporary ? L(`sincronizada: entra no grupo da entidade n.º ${head.id}`, `matched: joins the group of entity #${head.id}`) : L(`sincronizada: junta-se de vez à entidade n.º ${head.id} (grupo permanente)`, `matched: permanently joins entity #${head.id} (permanent group)`), {
+            details: [note, L(`esperou ${fmt(tnow - w.enterTime)} na fila ${qs[k + 1].name}`, `waited ${fmt(tnow - w.enterTime)} in queue ${qs[k + 1].name}`)],
           });
         if (!temporary) dispose(w.entity, b.id);
       });
       if (temporary) head.members = [...(head.members ?? []), ...others];
       if (T)
-        tr(head, 'leaveQueue', b.id, `sincronizada: forma o grupo e sai da fila ${qs[0].name} após esperar ${fmt(tnow - ws[0].enterTime)}`, {
-          details: [note, temporary ? 'grupo temporário: o Separar devolve as entidades' : 'grupo permanente'],
+        tr(head, 'leaveQueue', b.id, L(`sincronizada: forma o grupo e sai da fila ${qs[0].name} após esperar ${fmt(tnow - ws[0].enterTime)}`, `matched: forms the group and leaves queue ${qs[0].name} after waiting ${fmt(tnow - ws[0].enterTime)}`), {
+          details: [note, temporary ? L('grupo temporário: o Separar devolve as entidades', 'temporary group: Separate gives the entities back') : L('grupo permanente', 'permanent group')],
         });
       ready.push({ entity: head, blockId: b.id, phase: 1, port: 'out1' });
       return;
     }
     ws.forEach((w, i) => {
       if (T)
-        tr(w.entity, 'leaveQueue', b.id, `sincronizada: sai da fila ${qs[i].name} após esperar ${fmt(tnow - w.enterTime)}`, {
-          details: [`${note}; sai pela saída ${i + 1}`],
+        tr(w.entity, 'leaveQueue', b.id, L(`sincronizada: sai da fila ${qs[i].name} após esperar ${fmt(tnow - w.enterTime)}`, `matched: leaves queue ${qs[i].name} after waiting ${fmt(tnow - w.enterTime)}`), {
+          details: [L(`${note}; sai pela saída ${i + 1}`, `${note}; leaves through exit ${i + 1}`)],
         });
       ready.push({ entity: w.entity, blockId: b.id, phase: 1, port: `out${i + 1}` });
     });
@@ -724,17 +725,17 @@ export function runReplication(original: Model, replication: number, opts: RunOp
     const head = out[0].entity;
     const others = out.slice(1).map((w) => w.entity);
     const kv = batchKey(b)(head);
-    const note = `lote de ${out.length}${byAttr ? ` com ${b.attribute} = ${fmt(kv)}` : ''}: ${out.map((w) => `n.º ${w.entity.id}`).join(', ')}`;
+    const note = L(`lote de ${out.length}${byAttr ? ` com ${b.attribute} = ${fmt(kv)}` : ''}: ${out.map((w) => `n.º ${w.entity.id}`).join(', ')}`, `batch of ${out.length}${byAttr ? ` with ${b.attribute} = ${fmt(kv)}` : ''}: ${out.map((w) => `#${w.entity.id}`).join(', ')}`);
     for (const o of others) {
       if (b.temporary) {
-        if (T) tr(o, 'batch', b.id, `entra no lote da entidade n.º ${head.id}`, { details: [note, why] });
+        if (T) tr(o, 'batch', b.id, L(`entra no lote da entidade n.º ${head.id}`, `joins the batch of entity #${head.id}`), { details: [note, why] });
       } else {
-        if (T) tr(o, 'batch', b.id, `junta-se de vez à entidade n.º ${head.id} (lote permanente)`, { details: [note, why] });
+        if (T) tr(o, 'batch', b.id, L(`junta-se de vez à entidade n.º ${head.id} (lote permanente)`, `permanently joins entity #${head.id} (permanent batch)`), { details: [note, why] });
         dispose(o, b.id);
       }
     }
     if (b.temporary) head.members = [...(head.members ?? []), ...others];
-    if (T) tr(head, 'leaveQueue', b.id, `forma o lote e segue (após esperar ${fmt(tnow - out[0].enterTime)})`, { details: [note, why, b.temporary ? 'lote temporário: o Separar devolve as entidades' : 'lote permanente'] });
+    if (T) tr(head, 'leaveQueue', b.id, L(`forma o lote e segue (após esperar ${fmt(tnow - out[0].enterTime)})`, `forms the batch and moves on (after waiting ${fmt(tnow - out[0].enterTime)})`), { details: [note, why, b.temporary ? L('lote temporário: o Separar devolve as entidades', 'temporary batch: Separate gives the entities back') : L('lote permanente', 'permanent batch')] });
     ready.push({ entity: head, blockId: b.id, phase: 1 });
     // As que ficaram começam um lote novo: o relógio do tempo máximo conta a partir de agora.
     if (useMaxWait(b)) {
@@ -754,13 +755,13 @@ export function runReplication(original: Model, replication: number, opts: RunOp
     const size = batchSize(b, entity);
     const group = batchGroup(b, entity);
     if (group.length >= size) {
-      formBatch(b, group.slice(0, size), `lote completo (${size})`);
+      formBatch(b, group.slice(0, size), L(`lote completo (${size})`, `batch complete (${size})`));
       return;
     }
     if (group.length === 1 && useMaxWait(b)) startBatchTimer(b, group[0]);
     if (T)
-      tr(entity, 'queue', b.id, `espera na fila ${q.name} (${group.length} de ${size} para o lote)`, {
-        details: b.groupBy === 'attribute' ? [`só junta entidades com ${b.attribute} = ${fmt(batchKey(b)(entity))}`] : undefined,
+      tr(entity, 'queue', b.id, L(`espera na fila ${q.name} (${group.length} de ${size} para o lote)`, `waits in queue ${q.name} (${group.length} of ${size} for the batch)`), {
+        details: b.groupBy === 'attribute' ? [L(`só junta entidades com ${b.attribute} = ${fmt(batchKey(b)(entity))}`, `only batches entities with ${b.attribute} = ${fmt(batchKey(b)(entity))}`)] : undefined,
       });
   };
 
@@ -768,7 +769,7 @@ export function runReplication(original: Model, replication: number, opts: RunOp
   const batchTimeout = (b: BatchBlock, entity: Entity) => {
     const group = batchGroup(b, entity);
     if (!group.length || group[0].entity !== entity) return; // o lote já se formou
-    formBatch(b, group.slice(0, batchSize(b, entity)), `tempo máximo de espera (${b.maxWait}) atingido`);
+    formBatch(b, group.slice(0, batchSize(b, entity)), L(`tempo máximo de espera (${b.maxWait}) atingido`, `max wait time (${b.maxWait}) reached`));
   };
 
   /** Separar: desfaz o lote (as entidades seguem logo depois do representante) ou cria cópias. */
@@ -781,17 +782,17 @@ export function runReplication(original: Model, replication: number, opts: RunOp
         s.wip.add(tnow, 1);
         wipTotal.add(tnow, 1);
         const c: Entity = { id: ++entitySeq, type: entity.type, typeIndex: entity.typeIndex, createTime: entity.createTime, attrs: new Map(entity.attrs), queuedAt: 0 };
-        if (T) tr(c, 'create', b.id, `cópia n.º ${i + 1} da entidade n.º ${entity.id}`, { details: ['mesmos atributos e instante de criação da original'] });
+        if (T) tr(c, 'create', b.id, L(`cópia n.º ${i + 1} da entidade n.º ${entity.id}`, `copy #${i + 1} of entity #${entity.id}`), { details: [L('mesmos atributos e instante de criação da original', 'same attributes and creation time as the original')] });
         ready.push({ entity: c, blockId: b.id, phase: 1, port: 'dup' });
       }
-      if (T) tr(entity, 'unbatch', b.id, `cria ${n} cópia(s) e segue pela saída Original`);
+      if (T) tr(entity, 'unbatch', b.id, L(`cria ${n} cópia(s) e segue pela saída Original`, `creates ${n} copy(ies) and leaves through the Original exit`));
       return;
     }
     const ms = entity.members ?? [];
     entity.members = undefined;
-    if (T) tr(entity, 'unbatch', b.id, ms.length ? `desfaz o lote: saem ${ms.length + 1} entidades` : 'não traz lote: segue sozinha');
+    if (T) tr(entity, 'unbatch', b.id, ms.length ? L(`desfaz o lote: saem ${ms.length + 1} entidades`, `splits the batch: ${ms.length + 1} entities leave`) : L('não traz lote: segue sozinha', 'carries no batch: moves on alone'));
     for (const m of ms) {
-      if (T) tr(m, 'unbatch', b.id, `sai do lote da entidade n.º ${entity.id}`);
+      if (T) tr(m, 'unbatch', b.id, L(`sai do lote da entidade n.º ${entity.id}`, `leaves the batch of entity #${entity.id}`));
       ready.push({ entity: m, blockId: b.id, phase: 1 });
     }
   };
@@ -805,7 +806,7 @@ export function runReplication(original: Model, replication: number, opts: RunOp
     for (const m of entity.members ?? []) dispose(m, blockId);
     entity.members = undefined;
     wipTotal.add(tnow, -1);
-    if (T) tr(entity, 'dispose', blockId, `sai do sistema; tempo no sistema ${fmt(tnow - entity.createTime)}`);
+    if (T) tr(entity, 'dispose', blockId, L(`sai do sistema; tempo no sistema ${fmt(tnow - entity.createTime)}`, `leaves the system; time in system ${fmt(tnow - entity.createTime)}`));
     const s = typeStats(entity.type);
     s.out++;
     s.tis.add(tnow - entity.createTime);
@@ -821,14 +822,14 @@ export function runReplication(original: Model, replication: number, opts: RunOp
     const go = (from: string, port = 'out') => {
       const to = nextOf(from, port);
       inPort = entryPort.get(`${from}:${port}`);
-      if (T) tr(entity, 'move', from, `segue para ${blocks.get(to)!.name}`, { to, port });
+      if (T) tr(entity, 'move', from, L(`segue para ${blocks.get(to)!.name}`, `moves to ${blocks.get(to)!.name}`), { to, port });
       return to;
     };
     let blockId = startBlock;
     let phase = startPhase;
     for (let steps = 0; ; steps++) {
       if (steps > MAX_STEPS_PER_INSTANT)
-        throw new SimulationError(`a entidade ficou presa num ciclo sem tempo a passar (bloco "${blocks.get(blockId)?.name}", t = ${tnow})`);
+        throw new SimulationError(L(`a entidade ficou presa num ciclo sem tempo a passar (bloco "${blocks.get(blockId)?.name}", t = ${tnow})`, `the entity is stuck in a loop with no time passing (block "${blocks.get(blockId)?.name}", t = ${tnow})`));
       const b = blocks.get(blockId)!;
       switch (b.type) {
         case 'create':
@@ -840,14 +841,14 @@ export function runReplication(original: Model, replication: number, opts: RunOp
             const v = evaluate(a.expression, entity);
             if (a.target === 'attribute') entity.attrs.set(a.name, v);
             else vars.set(a.name, v);
-            if (T) tr(entity, 'assign', b.id, `${a.target === 'attribute' ? 'atributo' : 'variável'} ${a.name} = ${fmt(v)}`, { details: [`expressão: ${a.expression}`] });
+            if (T) tr(entity, 'assign', b.id, L(`${a.target === 'attribute' ? 'atributo' : 'variável'} ${a.name} = ${fmt(v)}`, `${a.target === 'attribute' ? 'attribute' : 'variable'} ${a.name} = ${fmt(v)}`), { details: [L(`expressão: ${a.expression}`, `expression: ${exprForDisplay(a.expression)}`)] });
           }
           blockId = go(b.id);
           phase = 0;
           continue;
         case 'decide': {
           let port = b.elsePort;
-          const label = (p: string) => b.branches.find((br) => br.port === p)?.label ?? 'Senão';
+          const label = (p: string) => b.branches.find((br) => br.port === p)?.label ?? L('Senão', 'Else');
           if (b.mode === 'chance') {
             const u = rng(streamFor(b, b.stream)).next();
             let acc = 0;
@@ -855,15 +856,15 @@ export function runReplication(original: Model, replication: number, opts: RunOp
             for (const br of b.branches) {
               const lo = acc;
               acc += br.probability ?? 0;
-              if (T) details.push(`${br.label}: intervalo [${fmt(lo)}; ${fmt(acc)}[`);
+              if (T) details.push(L(`${br.label}: intervalo [${fmt(lo)}; ${fmt(acc)}[`, `${br.label}: interval [${fmt(lo)}; ${fmt(acc)}[`));
               if (u < acc) {
                 port = br.port;
                 break;
               }
             }
             if (T) {
-              if (port === b.elsePort) details.push(`Senão: intervalo [${fmt(acc)}; 1[`);
-              tr(entity, 'decide', b.id, `sorteio u = ${fmt(u)} → ${label(port)}`, { details, result: true });
+              if (port === b.elsePort) details.push(L(`Senão: intervalo [${fmt(acc)}; 1[`, `Else: interval [${fmt(acc)}; 1[`));
+              tr(entity, 'decide', b.id, L(`sorteio u = ${fmt(u)} → ${label(port)}`, `draw u = ${fmt(u)} → ${label(port)}`), { details, result: true });
             }
           } else {
             const details: string[] = [];
@@ -874,7 +875,7 @@ export function runReplication(original: Model, replication: number, opts: RunOp
                 const ctx = ctxFor(entity);
                 const terms = explainTerms(compiled(src), ctx);
                 details.push(
-                  `${br.label}: ${src} → ${substituteExpr(compiled(src), ctx)} → ${ok ? 'VERDADEIRO' : 'FALSO'}` + (terms.length ? ` (${terms.join('; ')})` : ''),
+                  `${br.label}: ${exprForDisplay(src)} → ${substituteExpr(compiled(src), ctx)} → ${ok ? L('VERDADEIRO', 'TRUE') : L('FALSO', 'FALSE')}` + (terms.length ? ` (${terms.join('; ')})` : ''),
                 );
               }
               if (ok) {
@@ -883,8 +884,8 @@ export function runReplication(original: Model, replication: number, opts: RunOp
               }
             }
             if (T) {
-              if (port === b.elsePort) details.push('nenhuma condição verdadeira → Senão');
-              tr(entity, 'decide', b.id, `verificação → ${label(port)}`, { details, result: port !== b.elsePort });
+              if (port === b.elsePort) details.push(L('nenhuma condição verdadeira → Senão', 'no condition true → Else'));
+              tr(entity, 'decide', b.id, L(`verificação → ${label(port)}`, `check → ${label(port)}`), { details, result: port !== b.elsePort });
             }
           }
           blockId = go(b.id, port);
@@ -898,22 +899,22 @@ export function runReplication(original: Model, replication: number, opts: RunOp
             records.set(b.statistic, r);
           }
           r.count++;
-          let note = `contagem ${r.count}`;
+          let note = L(`contagem ${r.count}`, `count ${r.count}`);
           if (b.kind === 'interval') {
             const since = b.since === 'createTime' ? entity.createTime : (entity.attrs.get(b.since ?? '') ?? vars.get(b.since ?? '') ?? 0);
             r.tally.add(tnow - since);
-            note = `intervalo = TNOW − ${b.since ?? 'createTime'} = ${fmt(tnow)} − ${fmt(since)} = ${fmt(tnow - since)}`;
+            note = L(`intervalo = TNOW − ${b.since ?? 'createTime'} = ${fmt(tnow)} − ${fmt(since)} = ${fmt(tnow - since)}`, `interval = TNOW − ${b.since ?? 'createTime'} = ${fmt(tnow)} − ${fmt(since)} = ${fmt(tnow - since)}`);
           } else if (b.kind === 'timeBetween') {
             const last = lastPass.get(b.id);
             if (last !== undefined) r.tally.add(tnow - last);
-            note = last === undefined ? 'primeira passagem (sem intervalo)' : `tempo desde a passagem anterior = ${fmt(tnow - last)}`;
+            note = last === undefined ? L('primeira passagem (sem intervalo)', 'first passage (no interval)') : L(`tempo desde a passagem anterior = ${fmt(tnow - last)}`, `time since the previous passage = ${fmt(tnow - last)}`);
             lastPass.set(b.id, tnow);
           } else if (b.kind === 'expression') {
             const v = evaluate(b.expression ?? '0', entity);
             r.tally.add(v);
             note = `${b.expression} = ${fmt(v)}`;
           }
-          if (T) tr(entity, 'record', b.id, `regista ${b.statistic}`, { details: [note] });
+          if (T) tr(entity, 'record', b.id, L(`regista ${b.statistic}`, `records ${b.statistic}`), { details: [note] });
           blockId = go(b.id);
           phase = 0;
           continue;
@@ -965,11 +966,11 @@ export function runReplication(original: Model, replication: number, opts: RunOp
         case 'delay': {
           if (phase === 0) {
             const d = draw(b.duration, b.duration, entity);
-            if (T) tr(entity, 'delay', b.id, `espera ${fmt(d)} (até t = ${fmt(tnow + d)})`, { until: tnow + d, details: [`duração: ${describeDistribution(b.duration)}`] });
+            if (T) tr(entity, 'delay', b.id, L(`espera ${fmt(d)} (até t = ${fmt(tnow + d)})`, `delays ${fmt(d)} (until t = ${fmt(tnow + d)})`), { until: tnow + d, details: [L(`duração: ${describeDistribution(b.duration)}`, `duration: ${describeDistribution(b.duration)}`)] });
             events.push(tnow + d, { kind: 'resume', entity, blockId: b.id, phase: 2 });
             return;
           }
-          if (T) tr(entity, 'delayEnd', b.id, 'fim da espera');
+          if (T) tr(entity, 'delayEnd', b.id, L('fim da espera', 'end of delay'));
           blockId = go(b.id);
           phase = 0;
           continue;
@@ -981,12 +982,12 @@ export function runReplication(original: Model, replication: number, opts: RunOp
           }
           if (phase === 0 || phase === 1) {
             const d = draw(b.duration, b.duration, entity);
-            if (T) tr(entity, 'delay', b.id, `processamento de ${fmt(d)} (até t = ${fmt(tnow + d)})`, { until: tnow + d, details: [`duração: ${describeDistribution(b.duration)}`] });
+            if (T) tr(entity, 'delay', b.id, L(`processamento de ${fmt(d)} (até t = ${fmt(tnow + d)})`, `processing for ${fmt(d)} (until t = ${fmt(tnow + d)})`), { until: tnow + d, details: [L(`duração: ${describeDistribution(b.duration)}`, `duration: ${describeDistribution(b.duration)}`)] });
             events.push(tnow + d, { kind: 'resume', entity, blockId: b.id, phase: 2 });
             return;
           }
           // phase 2: fim do atraso
-          if (T) tr(entity, 'delayEnd', b.id, 'fim do processamento');
+          if (T) tr(entity, 'delayEnd', b.id, L('fim do processamento', 'end of processing'));
           if (b.action === 'seizeDelayRelease' || b.action === 'delayRelease') release(resources.get(b.resourceId ?? '')!, b.quantity, entity, b.id);
           blockId = go(b.id);
           phase = 0;
@@ -1074,7 +1075,7 @@ export function runReplication(original: Model, replication: number, opts: RunOp
     if (item.time > runLength) break;
     tnow = item.time;
     const ev = item.ev;
-    if (++count > maxEvents) throw new SimulationError(`limite de ${maxEvents.toLocaleString('pt-PT')} acontecimentos atingido (t = ${tnow.toFixed(2)})`);
+    if (++count > maxEvents) throw new SimulationError(L(`limite de ${maxEvents.toLocaleString('pt-PT')} acontecimentos atingido (t = ${tnow.toFixed(2)})`, `limit of ${maxEvents.toLocaleString('en-GB')} events reached (t = ${tnow.toFixed(2)})`));
     if (opts.onProgress && tnow >= nextProgress) {
       opts.onProgress(tnow / runLength);
       nextProgress += runLength / 50;
@@ -1112,7 +1113,7 @@ export function runReplication(original: Model, replication: number, opts: RunOp
       arrivalsCount.set(b.id, n);
       for (let i = 0; i < (b.batchSize ?? 1); i++) {
         const e = createEntity(b);
-        if (T) tr(e, 'create', b.id, `criada (${b.entityType} n.º ${e.id})`, { details: [`chegada n.º ${n} do bloco ${b.name}`] });
+        if (T) tr(e, 'create', b.id, L(`criada (${b.entityType} n.º ${e.id})`, `created (${b.entityType} #${e.id})`), { details: [L(`chegada n.º ${n} do bloco ${b.name}`, `arrival #${n} from block ${b.name}`)] });
         ready.push({ entity: e, blockId: b.id, phase: 0 });
       }
       const limitReached = opts.maxEntities !== undefined && entitySeq >= opts.maxEntities;

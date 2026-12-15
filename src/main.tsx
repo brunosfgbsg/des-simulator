@@ -7,7 +7,9 @@ import './dark.css';
 import { initTheme } from './theme';
 import { initSelectOnFocus } from './selectOnFocus';
 import { applyPrefs } from './prefs';
+import { getLang } from './i18n';
 
+document.documentElement.lang = getLang() === 'en' ? 'en' : 'pt-PT';
 initTheme();
 initSelectOnFocus();
 applyPrefs();
