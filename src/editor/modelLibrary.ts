@@ -72,8 +72,8 @@ export function setCurrentId(id: string) {
 }
 
 // ---------------------------------------------------------------------------
-// Ficheiro com todos os modelos (para guardar no iCloud Drive e abrir noutro
-// dispositivo). Não há servidor: o ficheiro fica na conta iCloud do utilizador.
+// Ficheiro com todos os modelos (biblioteca), para guardar numa pasta na nuvem
+// e abrir noutro dispositivo. Não há servidor: o ficheiro fica onde o utilizador escolher.
 // ---------------------------------------------------------------------------
 
 export const LIBRARY_FILE_KIND = 'des-simulator-library';
