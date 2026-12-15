@@ -3,6 +3,19 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.8.0 (2026-12-15)
+- Modelos no iCloud a partir do computador (Chrome/Edge, também como app):
+  "Guardar todos no iCloud" pergunta da primeira vez onde guardar (ex.: iCloud
+  Drive) em vez de descarregar para Transferências. Depois grava sempre no
+  mesmo ficheiro, substituindo-o, sem criar cópias; "Abrir do iCloud" lê esse
+  mesmo ficheiro. "Escolher outro ficheiro…" muda o local.
+- Ao gravar por cima do ficheiro, os modelos que só lá estão (vindos do outro
+  dispositivo) mantêm-se, ficando sempre a versão mais recente de cada um.
+- "Exportar atual" e a exportação de resultados/acontecimentos em CSV também
+  perguntam onde guardar no computador.
+- No iPhone/iPad continua a folha de partilha (o Safari não deixa a app gravar
+  diretamente num ficheiro); a ajuda recomenda abrir antes de guardar.
+
 ## v0.7.9 (2026-12-15)
 - A aplicação está agora também em inglês, toda ela (editor, blocos,
   propriedades, resultados, experiências, Verificar fluxo, ajuda e exemplos).

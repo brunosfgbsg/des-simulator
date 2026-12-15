@@ -48,4 +48,23 @@ describe('sincronização da biblioteca por ficheiro', () => {
     lib.saveToLibrary('a', a);
     expect(lib.listModels()[0].updated).toBe(100);
   });
+
+  it('ao regravar o ficheiro mantém os modelos que só lá estão e a versão mais recente', () => {
+    const a = { ...defaultModel(), name: 'A' };
+    lib.saveToLibrary('a', a, 300);
+    lib.saveToLibrary('b', { ...a, name: 'B' }, 100);
+    const existing = {
+      ...lib.exportLibrary(),
+      models: [
+        { id: 'a', updated: 200, model: { ...a, name: 'A antigo' } },
+        { id: 'b', updated: 150, model: { ...a, name: 'B no iPad' } },
+        { id: 'c', updated: 50, model: { ...a, name: 'C do iPad' } },
+      ],
+    };
+    const { file, keptFromFile } = lib.libraryUnion(existing);
+    const names = Object.fromEntries(file.models.map((e) => [e.id, e.model.name]));
+    expect(names).toEqual({ a: 'A', b: 'B no iPad', c: 'C do iPad' });
+    expect(keptFromFile).toBe(1);
+    expect(lib.libraryUnion(null).file.models.length).toBe(2);
+  });
 });

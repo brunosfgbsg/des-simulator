@@ -139,3 +139,23 @@ export function getLastCloudSave(): number | null {
 export function setLastCloudSave(t: number) {
   localStorage.setItem(SYNC_KEY, String(t));
 }
+
+/**
+ * Conteúdo a gravar num ficheiro de modelos que já existe: os modelos deste
+ * dispositivo mais os que só estão no ficheiro (por exemplo, criados no outro
+ * dispositivo), ficando sempre a versão mais recente de cada um. Assim, gravar
+ * nunca faz desaparecer do ficheiro modelos de outro dispositivo.
+ */
+export function libraryUnion(existing: LibraryFile | null): { file: LibraryFile; keptFromFile: number } {
+  const mine = exportLibrary();
+  if (!existing) return { file: mine, keptFromFile: 0 };
+  const byId = new Map(mine.models.map((e) => [e.id, e]));
+  let keptFromFile = 0;
+  for (const e of existing.models) {
+    if (!e?.id || !e.model) continue;
+    const here = byId.get(e.id);
+    if (!here) keptFromFile++;
+    if (!here || e.updated > here.updated) byId.set(e.id, e);
+  }
+  return { file: { ...mine, models: [...byId.values()] }, keptFromFile };
+}

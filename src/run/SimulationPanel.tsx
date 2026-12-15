@@ -1,3 +1,4 @@
+import { shareFile } from '../editor/ModelsDialog';
 import { getLang, locale, tr } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { Model } from '../model/types';
@@ -69,12 +70,8 @@ export function SimulationPanel({ model, modelId, mode, canRun, onRerun, onClose
 
   const exportCsv = () => {
     if (!report) return;
-    const blob = new Blob(['\ufeff' + toCsv(report)], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = tr(`${report.modelName || tr('resultados', 'results')} - resultados.csv`, `${report.modelName || 'results'} - results.csv`);
-    a.click();
-    URL.revokeObjectURL(a.href);
+    const name = tr(`${report.modelName || tr('resultados', 'results')} - resultados.csv`, `${report.modelName || 'results'} - results.csv`);
+    void shareFile(new File(['\ufeff' + toCsv(report)], name, { type: 'text/csv;charset=utf-8' }), report.modelName);
   };
 
   const s = mode === 'view' && report
