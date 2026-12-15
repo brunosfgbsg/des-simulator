@@ -137,12 +137,12 @@ export function ModelsDialog({ current, currentId, onClose, onOpen, onNew, onImp
     if (desktop) return saveDesktop();
     const data = exportLibrary();
     const file = new File([JSON.stringify(data, null, 1)], LIBRARY_FILE_NAME, { type: 'application/json' });
-    const r = await shareFile(file, tr('Modelos DES Simulator', 'DES Simulator models'));
+    const r = await shareFile(file, tr('Biblioteca DES Simulator', 'DES Simulator library'));
     if (r === 'cancelled') return setCloudMsg(tr('Cancelado. Nada foi guardado.', 'Cancelled. Nothing was saved.'));
     setLastCloudSave(data.exportedAt);
     setCloudMsg(r === 'shared'
-      ? tr(`${data.models.length} modelo(s) enviados. Se escolheu "Guardar em Ficheiros" › iCloud Drive, o outro dispositivo já os pode abrir. `, `${data.models.length} model(s) sent. If you chose "Save to Files" › iCloud Drive, the other device can now open them. `) +
-        tr('Se o iOS criou uma cópia com outro nome (por exemplo "… 2.json"), pode apagar a antiga na app Ficheiros.', 'If iOS created a copy with another name (for example "… 2.json"), you can delete the old one in the Files app.')
+      ? tr(`${data.models.length} modelo(s) enviados. Se os guardou numa pasta sincronizada na nuvem, os outros dispositivos já os podem abrir. `, `${data.models.length} model(s) sent. If you saved them to a cloud-synced folder, your other devices can now open them. `) +
+        tr('Se o sistema criou uma cópia com outro nome (por exemplo "… 2.json"), pode apagar a antiga na app Ficheiros.', 'If the system created a copy with another name (for example "… 2.json"), you can delete the old one in the Files app.')
       : tr(`${data.models.length} modelo(s) guardados em "${LIBRARY_FILE_NAME}".`, `${data.models.length} model(s) saved to "${LIBRARY_FILE_NAME}".`));
   };
 
@@ -165,7 +165,7 @@ export function ModelsDialog({ current, currentId, onClose, onOpen, onNew, onImp
     }
     if (reloadCurrent) {
       const m = loadFromLibrary(currentId);
-      if (m) { onOpen(m, currentId); onNotice(tr(`Modelos do iCloud: ${msgs.join(' ')}`, `Models from iCloud: ${msgs.join(' ')}`)); return; }
+      if (m) { onOpen(m, currentId); onNotice(tr(`Biblioteca aberta: ${msgs.join(' ')}`, `Library opened: ${msgs.join(' ')}`)); return; }
     }
     setCloudMsg(msgs.join(' '));
     refresh((x) => x + 1);
@@ -178,19 +178,30 @@ export function ModelsDialog({ current, currentId, onClose, onOpen, onNew, onImp
           {tr('Modelos', 'Models')}
           <button className="icon-btn close" onClick={onClose} title={tr('Fechar', 'Close')}>✕</button>
         </div>
-        <p className="panel-desc">{tr('Os modelos ficam guardados neste dispositivo e funcionam sem internet. Para os ter também no outro dispositivo, use o iCloud (abaixo).', 'Models are stored on this device and work without internet. To have them on your other device too, use iCloud (below).')}</p>
+        <p className="panel-desc">{tr('Os modelos ficam guardados neste dispositivo e funcionam sem internet. Para os ter noutros dispositivos, guarde a biblioteca numa pasta com sincronização na nuvem (abaixo).', 'Models are stored on this device and work without internet. To have them on other devices, save the library to a cloud-synced folder (below).')}</p>
         <div className="models-actions">
           <button className="primary-btn" onClick={onNew}>{tr('＋ Novo', '＋ New')}</button>
-          <button className="small-btn" onClick={() => fileRef.current?.click()}>{tr('📂 Importar ficheiro', '📂 Import file')}</button>
-          <button className="small-btn" onClick={async () => { const msg = await exportModel(current); if (msg) onNotice(msg); }}>{tr('⤓ Exportar atual', '⤓ Export current')}</button>
         </div>
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void openFromCloud([f]); }} />
         <input ref={cloudRef} type="file" accept=".json,application/json" multiple hidden onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) void openFromCloud(fs); }} />
         <fieldset className="cloud-sync">
-          <legend>{tr('☁ iCloud: ter os mesmos modelos no iPad, iPhone e Mac', '☁ iCloud: keep the same models on iPad, iPhone and Mac')}</legend>
+          <legend>{tr('📄 Um modelo: importar e exportar', '📄 One model: import and export')}</legend>
           <div className="models-actions">
-            <button className="primary-btn" onClick={saveToCloud}>{tr('☁↑ Guardar todos no iCloud', '☁↑ Save all to iCloud')}</button>
-            <button className="small-btn" onClick={() => (desktop ? void openDesktop() : cloudRef.current?.click())}>{tr('☁↓ Abrir do iCloud', '☁↓ Open from iCloud')}</button>
+            <button className="small-btn" onClick={() => fileRef.current?.click()}>{tr('📂 Importar ficheiro', '📂 Import file')}</button>
+            <button className="small-btn" onClick={async () => { const msg = await exportModel(current); if (msg) onNotice(msg); }}>{tr('⤓ Exportar atual', '⤓ Export current')}</button>
+          </div>
+          <p className="panel-desc">
+            {tr(
+              <><b>Exportar:</b> grava só o modelo aberto num ficheiro próprio, com o nome do modelo. Serve para o enviar a alguém ou guardar uma cópia à parte. <b>Importar:</b> abre um ficheiro de um modelo e acrescenta-o aos modelos deste dispositivo.</>,
+              <><b>Export:</b> saves only the open model to its own file, named after the model. Use it to send the model to someone or keep a separate copy. <b>Import:</b> opens a model file and adds it to the models on this device.</>,
+            )}
+          </p>
+        </fieldset>
+        <fieldset className="cloud-sync">
+          <legend>{tr('☁ Biblioteca: todos os modelos num só ficheiro', '☁ Library: all models in one file')}</legend>
+          <div className="models-actions">
+            <button className="primary-btn" onClick={saveToCloud}>{tr('↑ Guardar biblioteca', '↑ Save library')}</button>
+            <button className="small-btn" onClick={() => (desktop ? void openDesktop() : cloudRef.current?.click())}>{tr('↓ Abrir biblioteca', '↓ Open library')}</button>
           </div>
           {desktop ? (
             <p className="panel-desc">
@@ -198,21 +209,21 @@ export function ModelsDialog({ current, currentId, onClose, onOpen, onNew, onImp
                 ? tr(<>Ficheiro: <b>{handle.name}</b>. </>, <>File: <b>{handle.name}</b>. </>)
                 : null}
               {tr(
-                <><b>Guardar:</b> da primeira vez a app pergunta onde guardar: escolha o iCloud Drive (a mesma pasta que usa no iPad/iPhone). Depois grava sempre nesse mesmo ficheiro, substituindo-o, sem criar cópias. Modelos que só estejam no ficheiro (do outro dispositivo) são mantidos. <b>Abrir:</b> lê esse ficheiro e junta os modelos aos deste computador, ficando a versão mais recente de cada um. Os ficheiros ficam só na sua conta iCloud.</>,
-                <><b>Save:</b> the first time, the app asks where to save: choose iCloud Drive (the same folder you use on the iPad/iPhone). After that it always writes to that same file, replacing it, without creating copies. Models that are only in the file (from the other device) are kept. <b>Open:</b> reads that file and merges its models with those on this computer, keeping the newest version of each. The files stay only in your iCloud account.</>,
+                <>Serve para ter os mesmos modelos em vários dispositivos. <b>Guardar:</b> da primeira vez a app pergunta onde guardar; para usar noutros dispositivos escolha uma pasta sincronizada na nuvem (iCloud Drive, OneDrive, Google Drive, Dropbox…). Depois grava sempre nesse mesmo ficheiro, substituindo-o, sem criar cópias. Modelos que só estejam no ficheiro (de outro dispositivo) são mantidos. <b>Abrir:</b> lê esse ficheiro e junta os modelos aos deste computador, ficando a versão mais recente de cada um.</>,
+                <>Use it to have the same models on several devices. <b>Save:</b> the first time, the app asks where to save; to use it on other devices choose a cloud-synced folder (iCloud Drive, OneDrive, Google Drive, Dropbox…). After that it always writes to that same file, replacing it, without creating copies. Models that are only in the file (from another device) are kept. <b>Open:</b> reads that file and merges its models with those on this computer, keeping the newest version of each.</>,
               )}
               {handle && <> <button className="link-btn" onClick={() => void forgetHandle()}>{tr('Escolher outro ficheiro…', 'Choose another file…')}</button></>}
             </p>
           ) : (
             <p className="panel-desc">
               {tr(
-                <><b>Guardar:</b> na folha de partilha escolha "Guardar em Ficheiros" › iCloud Drive, sempre na mesma pasta. O ficheiro tem sempre o mesmo nome; se o iOS perguntar, escolha <b>Substituir</b>. Quem decide o nome final é o iOS (a app não consegue ver o iCloud), por isso, se aparecer uma cópia como "… 2.json", apague a antiga na app Ficheiros. Como aqui o ficheiro é substituído, use primeiro <b>Abrir</b> para não perder modelos que só estejam no outro dispositivo. <b>Abrir:</b> no outro dispositivo escolha o ficheiro mais recente (pode escolher vários). Os modelos juntam-se aos deste dispositivo: fica sempre a versão mais recente de cada um e nada é apagado. Os ficheiros ficam só na sua conta iCloud.</>,
-                <><b>Save:</b> in the share sheet choose "Save to Files" › iCloud Drive, always in the same folder. The file always has the same name; if iOS asks, choose <b>Replace</b>. iOS decides the final name (the app cannot see iCloud), so if a copy like "… 2.json" appears, delete the old one in the Files app. Since the file is replaced here, use <b>Open</b> first so you don't lose models that are only on the other device. <b>Open:</b> on the other device choose the most recent file (you can choose several). The models are merged with those on this device: the newest version of each is kept and nothing is deleted. The files stay only in your iCloud account.</>,
+                <>Serve para ter os mesmos modelos em vários dispositivos. <b>Guardar:</b> na folha de partilha escolha "Guardar em Ficheiros" e uma pasta sincronizada na nuvem (iCloud Drive, OneDrive, Google Drive…), sempre a mesma. O ficheiro tem sempre o mesmo nome; se o sistema perguntar, escolha <b>Substituir</b>. Se aparecer uma cópia como "… 2.json", apague a antiga na app Ficheiros. Como o ficheiro é substituído, use primeiro <b>Abrir</b> para não perder modelos que só estejam noutro dispositivo. <b>Abrir:</b> escolha o ficheiro mais recente (pode escolher vários). Os modelos juntam-se aos deste dispositivo: fica sempre a versão mais recente de cada um e nada é apagado.</>,
+                <>Use it to have the same models on several devices. <b>Save:</b> in the share sheet choose "Save to Files" and a cloud-synced folder (iCloud Drive, OneDrive, Google Drive…), always the same one. The file always has the same name; if the system asks, choose <b>Replace</b>. If a copy like "… 2.json" appears, delete the old one in the Files app. Since the file is replaced, use <b>Open</b> first so you don't lose models that are only on another device. <b>Open:</b> choose the most recent file (you can choose several). The models are merged with those on this device: the newest version of each is kept and nothing is deleted.</>,
               )}
             </p>
           )}
           <p className="panel-desc">
-            {lastSave ? tr(`Última cópia para o iCloud: ${fmtDate(lastSave)}.`, `Last copy to iCloud: ${fmtDate(lastSave)}.`) : tr('Ainda não guardou os modelos no iCloud neste dispositivo.', 'You have not saved the models to iCloud on this device yet.')}
+            {lastSave ? tr(`Última vez que guardou a biblioteca: ${fmtDate(lastSave)}.`, `Library last saved: ${fmtDate(lastSave)}.`) : tr('Ainda não guardou a biblioteca neste dispositivo.', 'You have not saved the library on this device yet.')}
             {lastSave && changedSince > 0 ? tr(` ${changedSince} modelo(s) alterado(s) desde então.`, ` ${changedSince} model(s) changed since then.`) : ''}
           </p>
           {cloudMsg && <p className="cloud-msg">{cloudMsg}</p>}

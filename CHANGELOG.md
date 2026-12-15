@@ -3,6 +3,15 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.8.2 (2026-12-15)
+- Janela Modelos reorganizada em duas partes, cada uma com uma breve
+  descrição: "Um modelo: importar e exportar" e "Biblioteca: todos os modelos
+  num só ficheiro".
+- Sem referências ao iCloud: os botões passam a "Guardar biblioteca" e "Abrir
+  biblioteca". A biblioteca pode ficar em qualquer lado; para a usar noutros
+  dispositivos, basta uma pasta sincronizada na nuvem (iCloud Drive, OneDrive,
+  Google Drive, Dropbox...).
+
 ## v0.8.1 (2026-12-15)
 - iPhone/iPad: ao guardar no iCloud (ou exportar) pela folha de partilha, o
   iOS deixa de gravar um ficheiro .txt extra ao lado do .json (a app enviava

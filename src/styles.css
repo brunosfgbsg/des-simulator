@@ -507,7 +507,7 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 @media (max-height: 500px) and (min-width: 701px) { .help-head { top: -8px; } }
 @media (max-width: 700px) { .modal.help { max-height: 100%; align-self: stretch; } }
 
-/* iCloud nos Modelos */
+/* Biblioteca e importar/exportar nos Modelos */
 .cloud-sync { margin: 10px 0; }
 .cloud-sync .models-actions { margin-bottom: 4px; }
 .cloud-msg { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; border-radius: 6px; padding: 6px 8px; font-size: 13px; margin: 6px 0 0; }
