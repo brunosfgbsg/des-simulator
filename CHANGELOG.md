@@ -3,6 +3,11 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.8.1 (2026-12-15)
+- iPhone/iPad: ao guardar no iCloud (ou exportar) pela folha de partilha, o
+  iOS deixa de gravar um ficheiro .txt extra ao lado do .json (a app enviava
+  também um título, que o iOS guardava como texto).
+
 ## v0.8.0 (2026-12-15)
 - Modelos no iCloud a partir do computador (Chrome/Edge, também como app):
   "Guardar todos no iCloud" pergunta da primeira vez onde guardar (ex.: iCloud

@@ -41,7 +41,7 @@ const isTouch = () => matchMedia('(pointer: coarse)').matches;
  * Partilha um ficheiro (folha de partilha no iPad/iPhone); no computador
  * pergunta onde o guardar (Chrome/Edge) ou, noutros browsers, descarrega-o.
  */
-export async function shareFile(file: File, title: string): Promise<'shared' | 'cancelled' | 'downloaded' | 'saved'> {
+export async function shareFile(file: File, _title?: string): Promise<'shared' | 'cancelled' | 'downloaded' | 'saved'> {
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   if (!isTouch() && hasFileSystemAccess()) {
     const h = await pickSaveFile(file.name);
@@ -52,7 +52,8 @@ export async function shareFile(file: File, title: string): Promise<'shared' | '
   }
   if (nav.share && nav.canShare?.({ files: [file] }) && isTouch()) {
     try {
-      await nav.share({ files: [file], title });
+      // só o ficheiro: com título/texto, o iOS grava também um .txt ao lado em "Guardar em Ficheiros"
+      await nav.share({ files: [file] });
       return 'shared';
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
