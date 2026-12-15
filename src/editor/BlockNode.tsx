@@ -3,6 +3,7 @@ import { Handle, Position, useUpdateNodeInternals, type Node, type NodeProps } f
 import type { Block } from '../model/types';
 import { outputPorts, hasInput, inputPorts } from '../model/types';
 import { BLOCK_CATALOG, portLabel } from './blockCatalog';
+import { tr } from '../i18n';
 
 export type BlockNodeData = { block: Block; summary: string; issues: string[]; queueName?: string };
 export type BlockNodeType = Node<BlockNodeData, 'block'>;
@@ -42,7 +43,7 @@ export function BlockNode({ id, data, selected }: NodeProps<BlockNodeType>) {
       {diamond && (
         <div className="diamond-badges">
           {ent && <span className={`ent-badge ent-${ent.cls}`} title={ent.title}>{ent.text}</span>}
-          {bad && <span className="issue-badge" aria-label={`${issues.length} problema(s)`}>⚠ {issues.length}</span>}
+          {bad && <span className="issue-badge" aria-label={tr(`${issues.length} problema(s)`, `${issues.length} problem(s)`)}>⚠ {issues.length}</span>}
         </div>
       )}
       {diamond && (
@@ -55,12 +56,12 @@ export function BlockNode({ id, data, selected }: NodeProps<BlockNodeType>) {
       {!diamond && <div className="block-head" style={{ background: info.color }}>
         <span className="block-icon">{info.icon}</span> <span className="block-label">{info.label}</span>
         {ent && <span className={`ent-badge ent-${ent.cls}`} title={ent.title}>{ent.text}</span>}
-        {bad && <span className="issue-badge" aria-label={`${issues.length} problema(s)`}>⚠ {issues.length}</span>}
+        {bad && <span className="issue-badge" aria-label={tr(`${issues.length} problema(s)`, `${issues.length} problem(s)`)}>⚠ {issues.length}</span>}
       </div>}
       {!diamond && <div className="block-body">
         <div className="block-name">{block.name}</div>
         {summary && <div className="block-summary">{summary}</div>}
-        {queueName && <div className="block-queue" title="Fila de espera deste bloco">⧗ {queueName}</div>}
+        {queueName && <div className="block-queue" title={tr('Fila de espera deste bloco', 'Queue of this block')}>⧗ {queueName}</div>}
       </div>}
       {queueName && <div className="queue-glyph" aria-hidden><i /><i /><i /></div>}
       {ports.map((p, i) => (
@@ -86,13 +87,13 @@ export function BlockNode({ id, data, selected }: NodeProps<BlockNodeType>) {
  */
 function entityBadge(b: Block): { text: string; cls: string; title: string } | null {
   if (b.routine === undefined) return null;
-  const A = { text: 'A', cls: 'a', title: 'Entidade atual (a do acontecimento)' };
-  const R = { text: 'R', cls: 'r', title: 'Entidade retirada (a última retirada de um ficheiro nesta rotina)' };
+  const A = { text: tr('A', 'C'), cls: 'a', title: tr('Entidade atual (a do acontecimento)', "Current entity (the event's entity)") };
+  const R = { text: 'R', cls: 'r', title: tr('Entidade retirada (a última retirada de um ficheiro nesta rotina)', 'Removed entity (the last one removed from a file in this routine)') };
   const of = (ref: string | undefined) => (ref === 'removed' ? R : A);
   switch (b.type) {
-    case 'evSchedule': return b.entity === 'new' ? { text: 'N', cls: 'n', title: 'Entidade nova (nasce quando o acontecimento ocorrer)' } : of(b.entity);
+    case 'evSchedule': return b.entity === 'new' ? { text: 'N', cls: 'n', title: tr('Entidade nova (nasce quando o acontecimento ocorrer)', 'New entity (created when the event occurs)') } : of(b.entity);
     case 'evInsert': case 'evDispose': return of(b.entity);
-    case 'evRemove': return b.which === 'current' ? A : { text: '→R', cls: 'r', title: 'Retira a primeira do ficheiro: passa a ser a entidade retirada' };
+    case 'evRemove': return b.which === 'current' ? A : { text: '→R', cls: 'r', title: tr('Retira a primeira do ficheiro: passa a ser a entidade retirada', 'Removes the first one from the file: it becomes the removed entity') };
     case 'assign': case 'record': return of(b.entity);
     case 'decide': return b.mode === 'chance' ? null : of(b.entity);
     default: return null;

@@ -1,5 +1,6 @@
 import { submodelPath } from './submodels';
 import type { Block, Distribution, Experiment, Model, ParameterValue, Scenario } from './types';
+import { tr } from '../i18n';
 
 /**
  * Parâmetros do modelo que os cenários podem fazer variar. Cada parâmetro tem
@@ -10,7 +11,8 @@ export type ParameterKind = 'int' | 'number' | 'prob' | 'distribution' | 'expres
 
 export interface ParameterDef {
   key: string;
-  group: 'Recursos' | 'Chegadas' | 'Processos' | 'Decisões' | 'Lotes' | 'Reter' | 'Variáveis' | 'Atributos' | 'Acontecimentos';
+  /** Grupo, no idioma da interface (Recursos, Chegadas...). */
+  group: string;
   /** Elemento do modelo (recurso, bloco, variável...). */
   element: string;
   /** O que se altera (capacidade, duração...). */
@@ -30,9 +32,9 @@ export function listParameters(model: Model): ParameterDef[] {
   for (const r of model.resources) {
     out.push({
       key: `resource:${r.id}:capacity`,
-      group: 'Recursos',
+      group: tr('Recursos', 'Resources'),
       element: r.name,
-      label: 'Capacidade',
+      label: tr('Capacidade', 'Capacity'),
       kind: 'int',
       get: (m) => m.resources.find((x) => x.id === r.id)?.capacity ?? r.capacity,
       set: (m, v) => ({ ...m, resources: m.resources.map((x) => (x.id === r.id ? { ...x, capacity: Number(v) } : x)) }),
@@ -45,33 +47,33 @@ export function listParameters(model: Model): ParameterDef[] {
     const id = b.id;
     if (b.type === 'create') {
       out.push({
-        key: `block:${id}:interarrival`, group: 'Chegadas', element: elName(b), label: 'Tempo entre chegadas', kind: 'distribution',
+        key: `block:${id}:interarrival`, group: tr('Chegadas', 'Arrivals'), element: elName(b), label: tr('Tempo entre chegadas', 'Time between arrivals'), kind: 'distribution',
         get: (m) => (blockOf(m, id) as typeof b).interarrival,
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), interarrival: keepStream((x as typeof b).interarrival, v as Distribution) })),
       });
       out.push({
-        key: `block:${id}:batchSize`, group: 'Chegadas', element: elName(b), label: 'Entidades por chegada', kind: 'int',
+        key: `block:${id}:batchSize`, group: tr('Chegadas', 'Arrivals'), element: elName(b), label: tr('Entidades por chegada', 'Entities per arrival'), kind: 'int',
         get: (m) => (blockOf(m, id) as typeof b).batchSize ?? 1,
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), batchSize: Number(v) })),
       });
     }
     if (b.type === 'process' || b.type === 'delay') {
       out.push({
-        key: `block:${id}:duration`, group: 'Processos', element: elName(b), label: 'Duração', kind: 'distribution',
+        key: `block:${id}:duration`, group: tr('Processos', 'Processes'), element: elName(b), label: tr('Duração', 'Duration'), kind: 'distribution',
         get: (m) => (blockOf(m, id) as typeof b).duration,
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), duration: keepStream((x as typeof b).duration, v as Distribution) })),
       });
     }
     if (b.type === 'evSchedule') {
       out.push({
-        key: `block:${id}:delay`, group: 'Acontecimentos', element: elName(b), label: 'Atraso', kind: 'distribution',
+        key: `block:${id}:delay`, group: tr('Acontecimentos', 'Events'), element: elName(b), label: tr('Atraso', 'Delay'), kind: 'distribution',
         get: (m) => (blockOf(m, id) as typeof b).delay,
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), delay: keepStream((x as typeof b).delay, v as Distribution) })),
       });
     }
     if ((b.type === 'process' && (b.action === 'seizeDelayRelease' || b.action === 'seizeDelay')) || b.type === 'seize') {
       out.push({
-        key: `block:${id}:quantity`, group: 'Processos', element: elName(b), label: 'Quantidade do recurso', kind: 'int',
+        key: `block:${id}:quantity`, group: tr('Processos', 'Processes'), element: elName(b), label: tr('Quantidade do recurso', 'Resource quantity'), kind: 'int',
         get: (m) => (blockOf(m, id) as typeof b).quantity,
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), quantity: Number(v) })),
       });
@@ -79,7 +81,7 @@ export function listParameters(model: Model): ParameterDef[] {
     if (b.type === 'decide' && b.mode === 'chance') {
       for (const br of b.branches) {
         out.push({
-          key: `block:${id}:prob:${br.port}`, group: 'Decisões', element: elName(b), label: `Probabilidade "${br.label}"`, kind: 'prob',
+          key: `block:${id}:prob:${br.port}`, group: tr('Decisões', 'Decisions'), element: elName(b), label: tr(`Probabilidade "${br.label}"`, `Probability "${br.label}"`), kind: 'prob',
           get: (m) => (blockOf(m, id) as typeof b).branches.find((x) => x.port === br.port)?.probability ?? 0,
           set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), branches: (x as typeof b).branches.map((y) => (y.port === br.port ? { ...y, probability: Number(v) } : y)) })),
         });
@@ -87,13 +89,13 @@ export function listParameters(model: Model): ParameterDef[] {
     }
     if (b.type === 'batch') {
       out.push({
-        key: `block:${id}:size`, group: 'Lotes', element: elName(b), label: 'Tamanho do lote', kind: 'expression',
+        key: `block:${id}:size`, group: tr('Lotes', 'Batches'), element: elName(b), label: tr('Tamanho do lote', 'Batch size'), kind: 'expression',
         get: (m) => (blockOf(m, id) as typeof b).size,
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), size: String(v) })),
       });
       if (b.early && b.maxWait?.trim()) {
         out.push({
-          key: `block:${id}:maxWait`, group: 'Lotes', element: elName(b), label: 'Tempo máximo de espera', kind: 'expression',
+          key: `block:${id}:maxWait`, group: tr('Lotes', 'Batches'), element: elName(b), label: tr('Tempo máximo de espera', 'Max wait time'), kind: 'expression',
           get: (m) => (blockOf(m, id) as typeof b).maxWait ?? '',
           set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), maxWait: String(v) })),
         });
@@ -101,21 +103,21 @@ export function listParameters(model: Model): ParameterDef[] {
     }
     if (b.type === 'separate' && b.mode === 'duplicate') {
       out.push({
-        key: `block:${id}:copies`, group: 'Lotes', element: elName(b), label: 'Número de cópias', kind: 'expression',
+        key: `block:${id}:copies`, group: tr('Lotes', 'Batches'), element: elName(b), label: tr('Número de cópias', 'Number of copies'), kind: 'expression',
         get: (m) => (blockOf(m, id) as typeof b).copies ?? '1',
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), copies: String(v) })),
       });
     }
     if (b.type === 'hold' && b.mode === 'time') {
       out.push({
-        key: `block:${id}:holdMaxWait`, group: 'Reter', element: b.name, label: 'Tempo máximo de espera', kind: 'expression',
+        key: `block:${id}:holdMaxWait`, group: tr('Reter', 'Hold'), element: b.name, label: tr('Tempo máximo de espera', 'Max wait time'), kind: 'expression',
         get: (m) => (blockOf(m, id) as typeof b).maxWait ?? '',
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), maxWait: String(v) })),
       });
     }
     if (b.type === 'hold' && b.mode !== 'signal') {
       out.push({
-        key: `block:${id}:releaseCount`, group: 'Reter', element: elName(b), label: 'Entidades a libertar', kind: 'expression',
+        key: `block:${id}:releaseCount`, group: tr('Reter', 'Hold'), element: elName(b), label: tr('Entidades a libertar', 'Entities to release'), kind: 'expression',
         get: (m) => (blockOf(m, id) as typeof b).releaseCount ?? '1',
         set: (m, v) => setBlock(m, id, (x) => ({ ...(x as typeof b), releaseCount: String(v) })),
       });
@@ -123,14 +125,14 @@ export function listParameters(model: Model): ParameterDef[] {
   }
   for (const v of model.variables) {
     out.push({
-      key: `variable:${v.name}`, group: 'Variáveis', element: v.name, label: 'Valor inicial', kind: 'number',
+      key: `variable:${v.name}`, group: tr('Variáveis', 'Variables'), element: v.name, label: tr('Valor inicial', 'Initial value'), kind: 'number',
       get: (m) => m.variables.find((x) => x.name === v.name)?.initial ?? v.initial,
       set: (m, val) => ({ ...m, variables: m.variables.map((x) => (x.name === v.name ? { ...x, initial: Number(val) } : x)) }),
     });
   }
   for (const a of model.attributes) {
     out.push({
-      key: `attribute:${a.name}`, group: 'Atributos', element: a.name, label: 'Valor inicial', kind: 'number',
+      key: `attribute:${a.name}`, group: tr('Atributos', 'Attributes'), element: a.name, label: tr('Valor inicial', 'Initial value'), kind: 'number',
       get: (m) => m.attributes.find((x) => x.name === a.name)?.initial ?? a.initial,
       set: (m, val) => ({ ...m, attributes: m.attributes.map((x) => (x.name === a.name ? { ...x, initial: Number(val) } : x)) }),
     });

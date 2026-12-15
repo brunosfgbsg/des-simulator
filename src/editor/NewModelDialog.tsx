@@ -1,5 +1,6 @@
 import type { ModelMode } from '../model/types';
 import { MODEL_MODE_LABELS } from '../model/types';
+import { tr } from '../i18n';
 
 interface Props {
   onClose: () => void;
@@ -15,12 +16,12 @@ const MODES: { mode: ModelMode; icon: string; text: string }[] = [
   {
     mode: 'process',
     icon: '⇢',
-    text: 'As entidades percorrem um fluxograma de blocos (Criar, Processo, Decidir, Reter, …). Os acontecimentos são planeados automaticamente pelo motor.',
+    text: tr('As entidades percorrem um fluxograma de blocos (Criar, Processo, Decidir, Reter, …). Os acontecimentos são planeados automaticamente pelo motor.', 'Entities move through a flowchart of blocks (Create, Process, Decide, Hold, …). Events are scheduled automatically by the engine.'),
   },
   {
     mode: 'events',
     icon: '⏲',
-    text: 'Desenha-se uma rotina para cada tipo de acontecimento: planear acontecimentos futuros, inserir e remover entidades de ficheiros, decidir e atribuir.',
+    text: tr('Desenha-se uma rotina para cada tipo de acontecimento: planear acontecimentos futuros, inserir e remover entidades de ficheiros, decidir e atribuir.', 'You draw a routine for each event type: schedule future events, insert and remove entities from files, decide and assign.'),
   },
 ];
 
@@ -30,10 +31,10 @@ export function NewModelDialog({ onClose, onCreate }: Props) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal new-model" onClick={(e) => e.stopPropagation()}>
         <div className="panel-title">
-          Novo modelo
-          <button className="icon-btn close" onClick={onClose} title="Fechar">✕</button>
+          {tr('Novo modelo', 'New model')}
+          <button className="icon-btn close" onClick={onClose} title={tr('Fechar', 'Close')}>✕</button>
         </div>
-        <p className="panel-desc">Escolha o modo de simulação. Depois de criado, o modelo fica sempre neste modo.</p>
+        <p className="panel-desc">{tr('Escolha o modo de simulação. Depois de criado, o modelo fica sempre neste modo.', 'Choose the simulation mode. Once created, the model always stays in this mode.')}</p>
         <div className="mode-cards">
           {MODES.map(({ mode, icon, text }) => {
             const available = mode === 'process' || EVENTS_MODE_AVAILABLE;
@@ -43,8 +44,8 @@ export function NewModelDialog({ onClose, onCreate }: Props) {
                 <span className="mode-text">
                   <strong>{MODEL_MODE_LABELS[mode]}</strong>
                   <span>{text}</span>
-                  {!available && <em className="mode-soon">Em desenvolvimento: disponível numa próxima versão.</em>}
-                  {available && mode === 'events' && !EVENTS_ENGINE_READY && <em className="mode-soon">Já pode modelar; simular chega numa próxima versão.</em>}
+                  {!available && <em className="mode-soon">{tr('Em desenvolvimento: disponível numa próxima versão.', 'In development: available in a future version.')}</em>}
+                  {available && mode === 'events' && !EVENTS_ENGINE_READY && <em className="mode-soon">{tr('Já pode modelar; simular chega numa próxima versão.', 'You can already model; simulating comes in a future version.')}</em>}
                 </span>
               </button>
             );

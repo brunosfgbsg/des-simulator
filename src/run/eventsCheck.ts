@@ -1,5 +1,7 @@
 import type { Model } from '../model/types';
 import { runReplication, SimulationError, StopTrace, type EventSnapshot, type TraceEntry } from '../engine/simulator';
+import { getLang, tr } from '../i18n';
+import { fnDisplayName } from '../model/expr';
 
 /** Um acontecimento executado: o que a rotina fez e o estado do sistema no fim. */
 export interface EventStep {
@@ -65,16 +67,16 @@ export function eventsTable(result: EventsCheckResult, model: Model): EventsTabl
   const files = (model.files ?? []).map((f) => f.name);
   const vars = model.variables.map((v) => v.name);
   const fmt = (v: number) => (Number.isInteger(v) ? String(v) : Number(v.toFixed(3)).toString());
-  const head = ['N.º', 'TNOW', 'Acontecimento', 'Entidade', ...files.map((f) => `NEF(${f})`), ...vars, 'Lista de acontecimentos futuros'];
+  const head = [tr('N.º', '#'), 'TNOW', tr('Acontecimento', 'Event'), tr('Entidade', 'Entity'), ...files.map((f) => `${fnDisplayName('NEF')}(${f})`), ...vars, tr('Lista de acontecimentos futuros', 'Future event list')];
   const rows = result.steps.map((s, i) => {
     const isStart = model.blocks.find((b) => b.id === s.routineId)?.type === 'evStart';
     const fel = s.snap
-      ? s.snap.fel.map((x) => `${fmt(x.t)} ${name(x.eventId)} (${x.newType !== undefined ? 'nova' : x.entity ? `n.º ${x.entity}` : '—'})`).join(' · ')
-      : 'erro';
+      ? s.snap.fel.map((x) => `${fmt(x.t)} ${name(x.eventId)} (${x.newType !== undefined ? tr('nova', 'new') : x.entity ? tr(`n.º ${x.entity}`, `#${x.entity}`) : '—'})`).join(' · ')
+      : tr('erro', 'error');
     return [
       i + 1,
       s.t,
-      isStart ? 'Início' : name(s.routineId),
+      isStart ? tr('Início', 'Start') : name(s.routineId),
       s.entity ? s.entity : '—',
       ...files.map((f) => (s.snap ? s.snap.files[f]?.length ?? 0 : '')),
       ...vars.map((v) => (s.snap ? s.snap.variables[v] ?? '' : '')),
@@ -84,11 +86,12 @@ export function eventsTable(result: EventsCheckResult, model: Model): EventsTabl
   return { head, rows };
 }
 
-/** CSV para o Excel em português: separador ";" e vírgula decimal. */
+/** CSV para o Excel: em português separador ";" e vírgula decimal; em inglês "," e ponto decimal. */
 export function eventsTableCsv(t: EventsTable): string {
+  const en = getLang() === 'en';
   const cell = (c: string | number) => {
-    const s = typeof c === 'number' ? String(Number(c.toFixed(6))).replace('.', ',') : c;
+    const s = typeof c === 'number' ? (en ? String(Number(c.toFixed(6))) : String(Number(c.toFixed(6))).replace('.', ',')) : c;
     return `"${s.replace(/"/g, '""')}"`;
   };
-  return [t.head, ...t.rows].map((r) => r.map(cell).join(';')).join('\n');
+  return [t.head, ...t.rows].map((r) => r.map(cell).join(en ? ',' : ';')).join('\n');
 }

@@ -20,6 +20,8 @@
  * Valores lógicos são números: verdadeiro = 1, falso = 0.
  */
 
+import { getLang, tr } from '../i18n';
+
 export type Expr =
   | { k: 'num'; v: number }
   | { k: 'id'; name: string }
@@ -73,28 +75,47 @@ export const FUNCTIONS: Record<string, FnSpec> = {
   TRIA: { min: 3, max: 3, arg: 'expr' },
 };
 
-/** Nomes antigos (em inglês) ainda aceites, convertidos para os atuais. */
-export const FUNCTION_ALIASES: Record<string, string> = { NQ: 'NEF', NR: 'NRO', livres: 'NRL', MR: 'CR' };
+/**
+ * Nomes em inglês das funções (os modelos guardam sempre os nomes em
+ * português; os nomes ingleses são aceites e mostrados quando a app está em
+ * inglês). NQ, NR e MR eram já os nomes antigos.
+ */
+export const EN_FUNCTION_NAMES: Record<string, string> = {
+  NEF: 'NQ', NRO: 'NR', NRL: 'NFR', CR: 'MR',
+  TMF: 'AWQ', TXF: 'MWQ', NMF: 'ANQ', NXF: 'MNQ', NTF: 'TNQ',
+  NMO: 'ANR', NXO: 'MNR', TUR: 'RUT', NAF: 'NFE',
+};
+
+/** Nomes alternativos aceites, convertidos para os nomes guardados. */
+export const FUNCTION_ALIASES: Record<string, string> = {
+  livres: 'NRL',
+  ...Object.fromEntries(Object.entries(EN_FUNCTION_NAMES).map(([pt, en]) => [en, pt])),
+};
+
+/** Nome da função como aparece no idioma atual. */
+export function fnDisplayName(name: string): string {
+  return getLang() === 'en' ? (EN_FUNCTION_NAMES[name] ?? name) : name;
+}
 
 /** Funções de estado do sistema, para o ajudante de expressões. */
 export const STATE_FUNCTIONS = [
-  { name: 'NEF', arg: 'queue', title: 'Número de Entidades na Fila', help: 'quantas entidades estão à espera na fila' },
-  { name: 'NRO', arg: 'resource', title: 'Número de Recursos Ocupados', help: 'unidades do recurso ocupadas neste instante' },
-  { name: 'NRL', arg: 'resource', title: 'Número de Recursos Livres', help: 'unidades do recurso livres neste instante' },
-  { name: 'CR', arg: 'resource', title: 'Capacidade do Recurso', help: 'número total de unidades do recurso' },
-  { name: 'TMF', arg: 'queue', title: 'Tempo Médio na Fila', help: 'média aritmética do tempo de espera das entidades que já saíram da fila (inclui esperas de 0)' },
-  { name: 'TXF', arg: 'queue', title: 'Tempo Máximo na Fila', help: 'maior tempo de espera registado até agora' },
-  { name: 'NMF', arg: 'queue', title: 'Número Médio na Fila', help: 'média no tempo do número de entidades na fila até agora' },
-  { name: 'NXF', arg: 'queue', title: 'Número Máximo na Fila', help: 'maior número de entidades que esteve na fila até agora' },
-  { name: 'NTF', arg: 'queue', title: 'Número Total que entrou na Fila', help: 'entidades que já passaram pela fila (inclui as que não esperaram)' },
-  { name: 'NMO', arg: 'resource', title: 'Número Médio de recursos Ocupados', help: 'média no tempo das unidades ocupadas até agora' },
-  { name: 'NXO', arg: 'resource', title: 'Número Máximo de recursos Ocupados', help: 'maior número de unidades ocupadas ao mesmo tempo até agora' },
-  { name: 'TUR', arg: 'resource', title: 'Taxa de Utilização do Recurso', help: 'NMO / CR, entre 0 e 1' },
+  { name: 'NEF', arg: 'queue', title: tr('Número de Entidades na Fila', 'Number in Queue'), help: tr('quantas entidades estão à espera na fila', 'how many entities are waiting in the queue') },
+  { name: 'NRO', arg: 'resource', title: tr('Número de Recursos Ocupados', 'Number of busy Resource units'), help: tr('unidades do recurso ocupadas neste instante', 'units of the resource busy right now') },
+  { name: 'NRL', arg: 'resource', title: tr('Número de Recursos Livres', 'Number of Free Resource units'), help: tr('unidades do recurso livres neste instante', 'units of the resource free right now') },
+  { name: 'CR', arg: 'resource', title: tr('Capacidade do Recurso', 'Resource capacity'), help: tr('número total de unidades do recurso', 'total number of units of the resource') },
+  { name: 'TMF', arg: 'queue', title: tr('Tempo Médio na Fila', 'Average Wait in Queue'), help: tr('média aritmética do tempo de espera das entidades que já saíram da fila (inclui esperas de 0)', 'arithmetic mean of the waiting time of the entities that have left the queue (includes waits of 0)') },
+  { name: 'TXF', arg: 'queue', title: tr('Tempo Máximo na Fila', 'Maximum Wait in Queue'), help: tr('maior tempo de espera registado até agora', 'longest waiting time recorded so far') },
+  { name: 'NMF', arg: 'queue', title: tr('Número Médio na Fila', 'Average Number in Queue'), help: tr('média no tempo do número de entidades na fila até agora', 'time-average number of entities in the queue so far') },
+  { name: 'NXF', arg: 'queue', title: tr('Número Máximo na Fila', 'Maximum Number in Queue'), help: tr('maior número de entidades que esteve na fila até agora', 'largest number of entities in the queue so far') },
+  { name: 'NTF', arg: 'queue', title: tr('Número Total que entrou na Fila', 'Total Number that entered the Queue'), help: tr('entidades que já passaram pela fila (inclui as que não esperaram)', 'entities that have passed through the queue (including those that did not wait)') },
+  { name: 'NMO', arg: 'resource', title: tr('Número Médio de recursos Ocupados', 'Average Number of busy Resource units'), help: tr('média no tempo das unidades ocupadas até agora', 'time-average of busy units so far') },
+  { name: 'NXO', arg: 'resource', title: tr('Número Máximo de recursos Ocupados', 'Maximum Number of busy Resource units'), help: tr('maior número de unidades ocupadas ao mesmo tempo até agora', 'largest number of units busy at the same time so far') },
+  { name: 'TUR', arg: 'resource', title: tr('Taxa de Utilização do Recurso', 'Resource UTilization'), help: tr('NMO / CR, entre 0 e 1', 'ANR / MR, between 0 and 1') },
 ] as const;
 
 /** Funções só do modo Planeamento de Acontecimentos. */
 export const EVENT_FUNCTIONS = [
-  { name: 'NAF', arg: 'event', title: 'Número de Acontecimentos Futuros', help: 'quantos acontecimentos deste tipo estão planeados na lista de acontecimentos futuros' },
+  { name: 'NAF', arg: 'event', title: tr('Número de Acontecimentos Futuros', 'Number of Future Events'), help: tr('quantos acontecimentos deste tipo estão planeados na lista de acontecimentos futuros', 'how many events of this type are scheduled in the future event list') },
 ] as const;
 
 /** Funções estatísticas de filas e recursos (calculadas pelo motor; reiniciam no fim do warm-up). */
@@ -102,7 +123,20 @@ export type StatFunction = 'TMF' | 'TXF' | 'NMF' | 'NXF' | 'NTF' | 'NMO' | 'NXO'
 
 /** Converte os nomes antigos das funções de estado numa expressão (NQ( → NEF( ...). */
 export function renameLegacyFunctions(src: string): string {
-  return src.replace(/\b(NQ|NR|livres|MR)(\s*\()/g, (_, f: string, par: string) => FUNCTION_ALIASES[f] + par);
+  return src.replace(ALIAS_RE, (_, f: string, par: string) => FUNCTION_ALIASES[f] + par);
+}
+const ALIAS_RE = new RegExp(`\\b(${Object.keys(FUNCTION_ALIASES).join('|')})(\\s*\\()`, 'g');
+const CANON_RE = new RegExp(`\\b(${Object.keys(EN_FUNCTION_NAMES).join('|')})(\\s*\\()`, 'g');
+
+/** Expressão como deve ser mostrada no idioma atual (NEF( → NQ( em inglês). */
+export function exprForDisplay(src: string): string {
+  if (getLang() !== 'en' || !src) return src;
+  return src.replace(CANON_RE, (_, f: string, par: string) => EN_FUNCTION_NAMES[f] + par);
+}
+
+/** Expressão escrita pelo utilizador, com os nomes guardados (NQ( → NEF(). */
+export function exprForStorage(src: string): string {
+  return renameLegacyFunctions(src);
 }
 
 // ---------------------------------------------------------------------------
@@ -140,7 +174,7 @@ function tokenize(src: string): Tok[] {
       i += op.length;
       continue;
     }
-    throw new ExprError(`carácter inesperado "${c}"`, i);
+    throw new ExprError(tr(`carácter inesperado "${c}"`, `unexpected character "${c}"`), i);
   }
   toks.push({ t: 'end', pos: src.length });
   return toks;
@@ -163,7 +197,7 @@ export function parseExpr(src: string): Expr {
     return t.t === 'id' && t.v === w;
   };
   const expectOp = (v: string) => {
-    if (!isOp(v)) throw new ExprError(`esperava "${v}"`, peek().pos);
+    if (!isOp(v)) throw new ExprError(tr(`esperava "${v}"`, `expected "${v}"`), peek().pos);
     p++;
   };
 
@@ -255,11 +289,11 @@ export function parseExpr(src: string): Expr {
         expectOp(')');
         const fnName = FUNCTION_ALIASES[t.v] ?? t.v;
         const spec = FUNCTIONS[fnName];
-        if (!spec) throw new ExprError(`função desconhecida "${t.v}"`, t.pos);
+        if (!spec) throw new ExprError(tr(`função desconhecida "${t.v}"`, `unknown function "${t.v}"`), t.pos);
         if (args.length < spec.min || args.length > spec.max)
-          throw new ExprError(`"${t.v}" recebe ${spec.min === spec.max ? spec.min : `${spec.min} ou mais`} argumento(s)`, t.pos);
+          throw new ExprError(tr(`"${t.v}" recebe ${spec.min === spec.max ? spec.min : `${spec.min} ou mais`} argumento(s)`, `"${t.v}" takes ${spec.min === spec.max ? spec.min : `${spec.min} or more`} argument(s)`), t.pos);
         if (spec.arg !== 'expr' && args.some((a) => a.k !== 'id'))
-          throw new ExprError(`"${fnName}" recebe o nome de ${spec.arg === 'queue' ? 'uma fila' : spec.arg === 'event' ? 'um acontecimento' : 'um recurso'}`, t.pos);
+          throw new ExprError(tr(`"${t.v}" recebe o nome de ${spec.arg === 'queue' ? 'uma fila' : spec.arg === 'event' ? 'um acontecimento' : 'um recurso'}`, `"${t.v}" takes the name of ${spec.arg === 'queue' ? 'a queue' : spec.arg === 'event' ? 'an event' : 'a resource'}`), t.pos);
         return { k: 'call', fn: fnName, args };
       }
       return { k: 'id', name: t.v };
@@ -270,11 +304,11 @@ export function parseExpr(src: string): Expr {
       expectOp(')');
       return e;
     }
-    throw new ExprError(t.t === 'end' ? 'expressão incompleta' : 'termo inesperado', t.pos);
+    throw new ExprError(t.t === 'end' ? tr('expressão incompleta', 'incomplete expression') : tr('termo inesperado', 'unexpected term'), t.pos);
   }
 
   const e = orExpr();
-  if (peek().t !== 'end') throw new ExprError('texto a mais no fim da expressão', peek().pos);
+  if (peek().t !== 'end') throw new ExprError(tr('texto a mais no fim da expressão', 'extra text at the end of the expression'), peek().pos);
   return e;
 }
 
@@ -392,7 +426,7 @@ export function evalExpr(e: Expr, ctx: EvalContext): number {
         case 'TRIA':
           return ctx.random(e.fn, v);
       }
-      throw new Error(`função desconhecida ${e.fn}`);
+      throw new Error(tr(`função desconhecida ${e.fn}`, `unknown function ${e.fn}`));
     }
   }
 }
@@ -419,7 +453,7 @@ export function substituteExpr(e: Expr, ctx: EvalContext): string {
       }
       case 'call':
         if (FUNCTIONS[x.fn]?.arg !== 'expr') return fmtNum(evalExpr(x, ctx));
-        return `${x.fn}(${x.args.map((a) => sub(a)).join(', ')})`;
+        return `${fnDisplayName(x.fn)}(${x.args.map((a) => sub(a)).join(', ')})`;
     }
   };
   return sub(e);

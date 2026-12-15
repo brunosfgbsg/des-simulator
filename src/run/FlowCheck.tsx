@@ -1,5 +1,5 @@
 /**
- * Modo "Verificar fluxo": anima as entidades a percorrer o fluxograma e mostra
+ * Modo tr('Verificar fluxo', 'Check flow'): anima as entidades a percorrer o fluxograma e mostra
  * um log do percurso de cada uma (blocos, ligações, recursos, tempos e o
  * resultado de cada verificação).
  *
@@ -13,6 +13,7 @@ import type { TraceEntry } from '../engine/simulator';
 import type { Block, Model } from '../model/types';
 import { blockQueueNames } from '../model/validate';
 import type { FlowCheckResult } from './flowCheck';
+import { tr } from '../i18n';
 
 /** Velocidades: unidades de tempo simulado por segundo real. */
 export const SPEEDS = [0.25, 0.5, 1, 2, 5, 10, 20, 50, 100];
@@ -309,7 +310,7 @@ export function FlowOverlay({
                 background: colorOf(types, e.type),
                 animationDuration: `${player.playing ? player.moveMs : 350}ms`,
               }}
-              title={`${e.type} n.º ${e.id}`}
+              title={tr(`${e.type} n.º ${e.id}`, `${e.type} #${e.id}`)}
               onClick={(ev) => {
                 ev.stopPropagation();
                 onSelect(e.id);
@@ -329,7 +330,7 @@ export function FlowOverlay({
           key={e.id}
           className={`flow-dot ${e.status} ${selected === e.id ? 'selected' : ''}`}
           style={{ transform: `translate(${x - 8}px, ${y - 8}px) scale(${k})`, background: colorOf(types, e.type), transitionDuration: `${player.playing ? player.moveMs : 150}ms` }}
-          title={`${e.type} n.º ${e.id}`}
+          title={tr(`${e.type} n.º ${e.id}`, `${e.type} #${e.id}`)}
           onClick={(ev) => {
             ev.stopPropagation();
             onSelect(e.id);
@@ -352,8 +353,8 @@ export function FlowOverlay({
   const subBadges = [...inSub].map(([node, n]) => {
     const bg = geom.get(node);
     return bg ? (
-      <div key={`s-${node}`} className="flow-badge res busy" style={{ transform: `translate(${bg.x + bg.w}px, ${bg.y + bg.h + 3 * k}px) translate(-100%, 0) scale(${k})`, ['--pct' as string]: '0%' }} title={`${n} entidade(s) dentro do submodelo`}>
-        lá dentro {n}
+      <div key={`s-${node}`} className="flow-badge res busy" style={{ transform: `translate(${bg.x + bg.w}px, ${bg.y + bg.h + 3 * k}px) translate(-100%, 0) scale(${k})`, ['--pct' as string]: '0%' }} title={tr(`${n} entidade(s) dentro do submodelo`, `${n} entity(ies) inside the submodel`)}>
+        {tr('lá dentro', 'inside')} {n}
       </div>
     ) : null;
   });
@@ -365,7 +366,7 @@ export function FlowOverlay({
     if (qn) {
       const n = queues.get(b.id)?.length ?? 0;
       out.push(
-        <div key={`q-${b.id}`} className={`flow-badge queue ${n ? 'busy' : ''}`} style={{ transform: `translate(${bg.x + bg.w}px, ${bg.y - 3 * k}px) translate(-100%, -100%) scale(${k})` }} title={`${qn}: ${n} entidade(s) na fila`}>
+        <div key={`q-${b.id}`} className={`flow-badge queue ${n ? 'busy' : ''}`} style={{ transform: `translate(${bg.x + bg.w}px, ${bg.y - 3 * k}px) translate(-100%, -100%) scale(${k})` }} title={tr(`${qn}: ${n} entidade(s) na fila`, `${qn}: ${n} entity(ies) in queue`)}>
           fila {n}
         </div>,
       );
@@ -380,7 +381,7 @@ export function FlowOverlay({
           key={`r-${b.id}`}
           className={`flow-badge res ${used >= res.capacity ? 'full' : ''}`}
           style={{ transform: `translate(${bg.x + bg.w}px, ${bg.y + bg.h + 3 * k}px) translate(-100%, 0) scale(${k})`, ['--pct' as string]: `${pct}%` }}
-          title={`${res.name}: ${used} ocupados de ${res.capacity}`}
+          title={tr(`${res.name}: ${used} ocupados de ${res.capacity}`, `${res.name}: ${used} busy of ${res.capacity}`)}
         >
           {res.name} {used}/{res.capacity}
         </div>,
@@ -388,7 +389,7 @@ export function FlowOverlay({
     } else if ((inDelay.get(b.id) ?? 0) > 0) {
       out.push(
         <div key={`d-${b.id}`} className="flow-badge res" style={{ transform: `translate(${bg.x + bg.w}px, ${bg.y + bg.h + 3 * k}px) translate(-100%, 0) scale(${k})`, ['--pct' as string]: '0%' }}>
-          em curso {inDelay.get(b.id)}
+          {tr('em curso', 'in progress')} {inDelay.get(b.id)}
         </div>,
       );
     }
@@ -487,45 +488,45 @@ export function FlowCheckPanel({
   }, [selected, view]);
 
   const statusLabel = (e: EntityState) =>
-    e.status === 'gone' ? 'saiu' : e.status === 'batched' ? 'dentro de um lote' : e.status === 'queue' ? `na fila em ${blockName(e.blockId)}` : e.status === 'delay' ? `em ${blockName(e.blockId)} até t = ${fmtT(e.until ?? 0)}` : `em ${blockName(e.blockId)}`;
+    e.status === 'gone' ? tr('saiu', 'left') : e.status === 'batched' ? tr('dentro de um lote', 'inside a batch') : e.status === 'queue' ? tr(`na fila em ${blockName(e.blockId)}`, `in queue at ${blockName(e.blockId)}`) : e.status === 'delay' ? tr(`em ${blockName(e.blockId)} até t = ${fmtT(e.until ?? 0)}`, `at ${blockName(e.blockId)} until t = ${fmtT(e.until ?? 0)}`) : tr(`em ${blockName(e.blockId)}`, `at ${blockName(e.blockId)}`);
 
   return (
-    <section className="flow-panel" aria-label="Verificar fluxo">
+    <section className="flow-panel" aria-label={tr('Verificar fluxo', 'Check flow')}>
       <div className="flow-controls">
-        <strong className="flow-title">🔍 Verificar fluxo</strong>
-        <button onClick={player.restart} title="Recomeçar">⏮</button>
-        <button onClick={() => player.step(-1)} disabled={cursor === 0} title="Passo anterior">◀︎</button>
-        <button className="flow-play" onClick={() => player.setPlaying(!player.playing)} title={player.playing ? 'Pausa' : 'Reproduzir'}>
+        <strong className="flow-title">🔍 {tr('Verificar fluxo', 'Check flow')}</strong>
+        <button onClick={player.restart} title={tr('Recomeçar', 'Restart')}>⏮</button>
+        <button onClick={() => player.step(-1)} disabled={cursor === 0} title={tr('Passo anterior', 'Previous step')}>◀︎</button>
+        <button className="flow-play" onClick={() => player.setPlaying(!player.playing)} title={player.playing ? tr('Pausa', 'Pause') : tr('Reproduzir', 'Play')}>
           {player.playing ? '⏸' : '▶︎'}
         </button>
-        <button onClick={() => player.step(1)} disabled={finished} title="Passo seguinte">▶︎|</button>
-        <label className="flow-speed" title="Velocidade: unidades de tempo simulado por segundo">
+        <button onClick={() => player.step(1)} disabled={finished} title={tr('Passo seguinte', 'Next step')}>▶︎|</button>
+        <label className="flow-speed" title={tr('Velocidade: unidades de tempo simulado por segundo', 'Speed: simulated time units per second')}>
           <span>🐢</span>
           <input type="range" min={0} max={SPEEDS.length - 1} step={1} value={player.speedIdx} onChange={(e) => player.setSpeedIdx(Number(e.target.value))} />
           <span>🐇</span>
           <span className="flow-speed-val">
-            {String(SPEEDS[player.speedIdx]).replace('.', ',')} {unit}/s
+            {tr(String(SPEEDS[player.speedIdx]).replace('.', ','), String(SPEEDS[player.speedIdx]))} {unit}/s
           </span>
         </label>
         <span className="flow-clock">
-          t = {fmtT(clock)} {unit} · {inSystem} no sistema · passo {cursor}/{steps.length}
+          t = {fmtT(clock)} {unit} · {tr(`${inSystem} no sistema · passo ${cursor}/${steps.length}`, `${inSystem} in system · step ${cursor}/${steps.length}`)}
         </span>
-        <button className="icon-btn flow-close" onClick={onClose} title="Fechar a verificação">✕</button>
+        <button className="icon-btn flow-close" onClick={onClose} title={tr('Fechar a verificação', 'Close the check')}>✕</button>
       </div>
       {result.error && (
         <div className="flow-error">
-          ⚠ A verificação encontrou um problema: {result.error}
-          {steps.length > 0 && ' (veja os últimos passos no log)'}
+          ⚠ {tr('A verificação encontrou um problema:', 'The check found a problem:')} {result.error}
+          {steps.length > 0 && tr(' (veja os últimos passos no log)', ' (see the last steps in the log)')}
         </div>
       )}
-      {result.truncated && finished && <div className="flow-note">A verificação parou ao fim de {steps.length} passos.</div>}
+      {result.truncated && finished && <div className="flow-note">{tr(`A verificação parou ao fim de ${steps.length} passos.`, `The check stopped after ${steps.length} steps.`)}</div>}
       <div className="flow-body">
         <div className="flow-entities">
           <div className="flow-view">
-            <button className={view === 'entity' ? 'active' : ''} onClick={() => setView('entity')}>Por entidade</button>
-            <button className={view === 'all' ? 'active' : ''} onClick={() => setView('all')}>Tudo</button>
+            <button className={view === 'entity' ? 'active' : ''} onClick={() => setView('entity')}>{tr('Por entidade', 'By entity')}</button>
+            <button className={view === 'all' ? 'active' : ''} onClick={() => setView('all')}>{tr('Tudo', 'All')}</button>
           </div>
-          {view === 'all' && list.length === 0 && <div className="flow-empty">Ainda nenhuma entidade foi criada.</div>}
+          {view === 'all' && list.length === 0 && <div className="flow-empty">{tr('Ainda nenhuma entidade foi criada.', 'No entity has been created yet.')}</div>}
           {view === 'all' &&
             list.map((e) => (
               <button
@@ -543,7 +544,7 @@ export function FlowCheckPanel({
                 </span>
               </button>
             ))}
-          {view === 'entity' && created.length === 0 && <div className="flow-empty">Ainda nenhuma entidade foi criada.</div>}
+          {view === 'entity' && created.length === 0 && <div className="flow-empty">{tr('Ainda nenhuma entidade foi criada.', 'No entity has been created yet.')}</div>}
           {view === 'entity' &&
             created.map(({ id, t }) => {
               const e = stateOf.get(id);
@@ -552,11 +553,11 @@ export function FlowCheckPanel({
                   key={id}
                   className={`flow-ent ${e?.status ?? ''} ${selected === id ? 'active' : ''}`}
                   onClick={() => onSelect(selected === id ? null : id)}
-                  title="Ver o percurso desta entidade"
+                  title={tr('Ver o percurso desta entidade', 'See the path of this entity')}
                 >
                   <i style={{ background: colorOf(types, e?.type ?? '') }}>{id}</i>
                   <span>
-                    {e?.type ?? 'Entidade'} · criada em t = {fmtT(t)}
+                    {e?.type ?? tr('Entidade', 'Entity')} · {tr('criada em', 'created at')} t = {fmtT(t)}
                   </span>
                 </button>
               );
@@ -565,16 +566,16 @@ export function FlowCheckPanel({
         <div className="flow-log" ref={logRef}>
           {view === 'entity' && selected !== null && (
             <div className="flow-log-head">
-              Percurso da entidade n.º {selected}
+              {tr(`Percurso da entidade n.º ${selected}`, `Path of entity #${selected}`)}
               {endStep?.kind === 'dispose'
-                ? `: eliminada em t = ${fmtT(endStep.t)}`
+                ? tr(`: eliminada em t = ${fmtT(endStep.t)}`, `: disposed at t = ${fmtT(endStep.t)}`)
                 : endStep?.kind === 'batch'
-                  ? `: entrou num lote em t = ${fmtT(endStep.t)}`
-                  : ': ainda estava no sistema quando a verificação terminou'}
+                  ? tr(`: entrou num lote em t = ${fmtT(endStep.t)}`, `: joined a batch at t = ${fmtT(endStep.t)}`)
+                  : tr(': ainda estava no sistema quando a verificação terminou', ': still in the system when the check ended')}
             </div>
           )}
-          {view === 'entity' && selected === null && created.length > 0 && <div className="flow-empty">Toque numa entidade para ver todo o seu percurso, desde que é criada até ser eliminada.</div>}
-          {rows.length === 0 && (view === 'all' || created.length === 0) && <div className="flow-empty">Carregue em ▶︎ ou em ▶︎| para avançar.</div>}
+          {view === 'entity' && selected === null && created.length > 0 && <div className="flow-empty">{tr('Toque numa entidade para ver todo o seu percurso, desde que é criada até ser eliminada.', 'Tap an entity to see its whole path, from creation to disposal.')}</div>}
+          {rows.length === 0 && (view === 'all' || created.length === 0) && <div className="flow-empty">{tr('Carregue em ▶︎ ou em ▶︎| para avançar.', 'Press ▶︎ or ▶︎| to advance.')}</div>}
           {rows.map((i) => {
             const s = steps[i];
             return (
@@ -582,11 +583,11 @@ export function FlowCheckPanel({
                 <span className="flow-t">{fmtT(s.t)}</span>
                 <span className="flow-k">{KIND_ICON[s.kind]}</span>
                 <div className="flow-txt">
-                  {view === 'all' && <b className="flow-who">n.º {s.entity} · </b>}
+                  {view === 'all' && <b className="flow-who">{tr('n.º', '#')}{tr(' ', '')}{s.entity} · </b>}
                   {s.kind === 'move' ? (
                     <>
-                      ligação <b>{blockName(s.blockId)}</b>
-                      {s.port && s.port !== 'out' ? ` (saída ${model.blocks.find((b) => b.id === s.blockId && b.type === 'decide') ? portName(model, s.blockId, s.port) : s.port})` : ''} → <b>{blockName(s.to)}</b>
+                      {tr('ligação', 'connection')} <b>{blockName(s.blockId)}</b>
+                      {s.port && s.port !== 'out' ? ` (${tr('saída', 'exit')} ${model.blocks.find((b) => b.id === s.blockId && b.type === 'decide') ? portName(model, s.blockId, s.port) : s.port})` : ''} → <b>{blockName(s.to)}</b>
                     </>
                   ) : (
                     <>
@@ -613,5 +614,5 @@ export function FlowCheckPanel({
 function portName(model: Model, blockId: string, port: string): string {
   const b = model.blocks.find((x) => x.id === blockId);
   if (!b || b.type !== 'decide') return port;
-  return b.branches.find((br) => br.port === port)?.label ?? 'Senão';
+  return b.branches.find((br) => br.port === port)?.label ?? tr('Senão', 'Else');
 }

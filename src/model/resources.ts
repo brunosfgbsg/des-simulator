@@ -1,8 +1,9 @@
 import type { Experiment, Model } from './types';
 import { mapExprs } from './queues';
+import { tr } from '../i18n';
 
 /** Funções de expressão cujo argumento é um recurso. */
-const RESOURCE_FNS = ['NRO', 'NRL', 'CR', 'NMO', 'NXO', 'TUR', 'NR', 'livres', 'MR'];
+const RESOURCE_FNS = ['NRO', 'NRL', 'CR', 'NMO', 'NXO', 'TUR', 'NR', 'livres', 'MR', 'NFR', 'ANR', 'MNR', 'RUT'];
 
 /** Identificador derivado do nome do recurso ("Forno a lenha" → Forno_a_lenha). */
 export function resourceIdFor(name: string): string {
@@ -11,7 +12,7 @@ export function resourceIdFor(name: string): string {
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^A-Za-z0-9_]+/g, '_')
     .replace(/^_+|_+$/g, '');
-  if (!s) return 'Recurso';
+  if (!s) return tr('Recurso', 'Resource');
   return /^[A-Za-z_]/.test(s) ? s : `R_${s}`;
 }
 

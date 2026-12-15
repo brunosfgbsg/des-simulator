@@ -7,7 +7,7 @@
  *   2. avançar o relógio (TNOW) para o seu instante
  *   3. executar a rotina desse acontecimento, bloco a bloco
  * Os blocos da rotina planeiam novos acontecimentos, inserem e removem
- * entidades dos ficheiros (filas de espera e ficheiros de ativos), decidem e
+ * entidades dos ficheiros (filas de espera e ficheiros de recursos), decidem e
  * calculam variáveis e atributos. Nada acontece "sozinho": se a rotina não
  * planear nada nem puser a entidade num ficheiro, a entidade deixa de existir.
  *
@@ -23,6 +23,7 @@ import { describeDistribution } from '../editor/blockCatalog';
 import { Rng, sample, sampleExpo, sampleNormal, sampleTriangular, sampleUniform } from './rng';
 import { Tally, TimeWeighted } from './stats';
 import { EventList, SimulationError, type EventSnapshot, type ReplicationResult, type RunOptions, type TallyResult, type TimeResult, type TraceEntry, type TraceKind } from './simulator';
+import { tr as L } from '../i18n';
 
 interface Entity {
   id: number;
@@ -145,7 +146,7 @@ export function runEventsReplication(original: Model, replication: number, opts:
   }
   const lastPass = new Map<string, number>();
   const timeStats = (model.timeStatistics ?? []).map((t) => ({ name: t.name, expr: compiled(t.expression), stat: new TimeWeighted(0, 0) }));
-  /** Inserções em cada ficheiro de ativos (número de ocupações). */
+  /** Inserções em cada ficheiro de recursos (número de ocupações). */
   let statsStart = 0;
 
   // --- Expressões: os atributos são os da entidade atual da rotina
@@ -223,8 +224,8 @@ export function runEventsReplication(original: Model, replication: number, opts:
       if (!e) {
         throw new SimulationError(
           ref === 'removed'
-            ? `bloco "${b.name}" (rotina ${routineName}): ainda não foi retirada nenhuma entidade de um ficheiro nesta rotina`
-            : `bloco "${b.name}" (rotina ${routineName}): esta rotina não tem entidade atual`,
+            ? L(`bloco "${b.name}" (rotina ${routineName}): ainda não foi retirada nenhuma entidade de um ficheiro nesta rotina`, `block "${b.name}" (routine ${routineName}): no entity has been removed from a file in this routine yet`)
+            : L(`bloco "${b.name}" (rotina ${routineName}): esta rotina não tem entidade atual`, `block "${b.name}" (routine ${routineName}): this routine has no current entity`),
         );
       }
       return e;
@@ -232,7 +233,7 @@ export function runEventsReplication(original: Model, replication: number, opts:
     let blockId: string | undefined = routineId;
     let steps = 0;
     while (blockId) {
-      if (++steps > MAX_STEPS_PER_ROUTINE) throw new SimulationError(`a rotina ${routineName} parece estar num ciclo infinito (t = ${fmt(tnow)})`);
+      if (++steps > MAX_STEPS_PER_ROUTINE) throw new SimulationError(L(`a rotina ${routineName} parece estar num ciclo infinito (t = ${fmt(tnow)})`, `routine ${routineName} seems to be in an infinite loop (t = ${fmt(tnow)})`));
       const b = blocks.get(blockId)!;
       let port = 'out';
       switch (b.type) {
@@ -242,14 +243,14 @@ export function runEventsReplication(original: Model, replication: number, opts:
         case 'evSchedule': {
           const target = blocks.get(b.eventId);
           const d = draw(b.delay, current);
-          if (!(d >= 0)) throw new SimulationError(`bloco "${b.name}": o atraso deu ${fmt(d)} (tem de ser ≥ 0)`);
+          if (!(d >= 0)) throw new SimulationError(L(`bloco "${b.name}": o atraso deu ${fmt(d)} (tem de ser ≥ 0)`, `block "${b.name}": the delay was ${fmt(d)} (must be ≥ 0)`));
           if (b.entity === 'new') {
             schedule(tnow + d, b.eventId, null, b.entityType?.trim() || 'Entidade');
-            if (T) tr(current, 'delay', b.id, `planeia ${target?.name ?? '?'} para t = ${fmt(tnow + d)}, com uma entidade nova`, { until: tnow + d, details: [`atraso: ${describeDistribution(b.delay)} = ${fmt(d)}`] });
+            if (T) tr(current, 'delay', b.id, L(`planeia ${target?.name ?? '?'} para t = ${fmt(tnow + d)}, com uma entidade nova`, `schedules ${target?.name ?? '?'} for t = ${fmt(tnow + d)}, with a new entity`), { until: tnow + d, details: [L(`atraso: ${describeDistribution(b.delay)} = ${fmt(d)}`, `delay: ${describeDistribution(b.delay)} = ${fmt(d)}`)] });
           } else {
             const e = pick(b.entity, b);
             schedule(tnow + d, b.eventId, e);
-            if (T) tr(e, 'delay', b.id, `planeia ${target?.name ?? '?'} para t = ${fmt(tnow + d)}`, { until: tnow + d, details: [`atraso: ${describeDistribution(b.delay)} = ${fmt(d)}`, `entidade ${b.entity === 'current' ? 'atual' : 'retirada'} n.º ${e.id}`] });
+            if (T) tr(e, 'delay', b.id, L(`planeia ${target?.name ?? '?'} para t = ${fmt(tnow + d)}`, `schedules ${target?.name ?? '?'} for t = ${fmt(tnow + d)}`), { until: tnow + d, details: [L(`atraso: ${describeDistribution(b.delay)} = ${fmt(d)}`, `delay: ${describeDistribution(b.delay)} = ${fmt(d)}`), L(`entidade ${b.entity === 'current' ? 'atual' : 'retirada'} n.º ${e.id}`, `${b.entity === 'current' ? 'current' : 'removed'} entity #${e.id}`)] });
           }
           break;
         }
@@ -258,10 +259,10 @@ export function runEventsReplication(original: Model, replication: number, opts:
           const e = pick(b.entity, b);
           const cap = capacityOf(f);
           if (f.items.length >= cap) {
-            throw new SimulationError(`bloco "${b.name}" (rotina ${routineName}): o ficheiro de ativos ${f.def.name} está cheio (${f.items.length} de ${cap}) em t = ${fmt(tnow)}. Verifique a capacidade com um Decidir antes de inserir.`);
+            throw new SimulationError(L(`bloco "${b.name}" (rotina ${routineName}): o ficheiro de recursos ${f.def.name} está cheio (${f.items.length} de ${cap}) em t = ${fmt(tnow)}. Verifique a capacidade com um Decidir antes de inserir.`, `block "${b.name}" (routine ${routineName}): the resource file ${f.def.name} is full (${f.items.length} of ${cap}) at t = ${fmt(tnow)}. Check the capacity with a Decide block before inserting.`));
           }
           f.insert(e, tnow);
-          if (T) tr(e, 'queue', b.id, `entra em ${f.def.name} (${f.items.length} no ficheiro)`);
+          if (T) tr(e, 'queue', b.id, L(`entra em ${f.def.name} (${f.items.length} no ficheiro)`, `enters ${f.def.name} (${f.items.length} in the file)`));
           break;
         }
         case 'evRemove': {
@@ -269,24 +270,24 @@ export function runEventsReplication(original: Model, replication: number, opts:
           if (b.which === 'current') {
             const e = pick('current', b);
             const i = f.items.findIndex((w) => w.entity === e);
-            if (i < 0) throw new SimulationError(`bloco "${b.name}" (rotina ${routineName}): a entidade n.º ${e.id} não está no ficheiro ${f.def.name}`);
+            if (i < 0) throw new SimulationError(L(`bloco "${b.name}" (rotina ${routineName}): a entidade n.º ${e.id} não está no ficheiro ${f.def.name}`, `block "${b.name}" (routine ${routineName}): entity #${e.id} is not in file ${f.def.name}`));
             f.removeAt(i, tnow);
-            if (T) tr(e, 'leaveQueue', b.id, `sai de ${f.def.name}`);
+            if (T) tr(e, 'leaveQueue', b.id, L(`sai de ${f.def.name}`, `leaves ${f.def.name}`));
           } else if (f.items.length === 0) {
-            throw new SimulationError(`bloco "${b.name}" (rotina ${routineName}): o ficheiro ${f.def.name} está vazio em t = ${fmt(tnow)}. Verifique se há entidades com um Decidir antes de retirar.`);
+            throw new SimulationError(L(`bloco "${b.name}" (rotina ${routineName}): o ficheiro ${f.def.name} está vazio em t = ${fmt(tnow)}. Verifique se há entidades com um Decidir antes de retirar.`, `block "${b.name}" (routine ${routineName}): file ${f.def.name} is empty at t = ${fmt(tnow)}. Check for entities with a Decide block before removing.`));
           } else {
             removed = f.removeAt(0, tnow);
-            if (T) tr(removed, 'leaveQueue', b.id, `retirada de ${f.def.name} (n.º ${removed.id})`);
+            if (T) tr(removed, 'leaveQueue', b.id, L(`retirada de ${f.def.name} (n.º ${removed.id})`, `removed from ${f.def.name} (#${removed.id})`));
           }
           break;
         }
         case 'evEnd':
-          if (T) tr(current, 'end', b.id, `fim do acontecimento; o motor passa ao seguinte da lista`);
+          if (T) tr(current, 'end', b.id, L(`fim do acontecimento; o motor passa ao seguinte da lista`, `end of event; the engine moves on to the next in the list`));
           return;
         case 'evDispose': {
           const e = pick(b.entity, b);
           dispose(e);
-          if (T) tr(e, 'dispose', b.id, `sai do sistema; tempo no sistema ${fmt(tnow - e.createTime)}`);
+          if (T) tr(e, 'dispose', b.id, L(`sai do sistema; tempo no sistema ${fmt(tnow - e.createTime)}`, `leaves the system; time in system ${fmt(tnow - e.createTime)}`));
           break;
         }
         case 'assign': {
@@ -294,10 +295,10 @@ export function runEventsReplication(original: Model, replication: number, opts:
           for (const a of b.assignments) {
             const v = evaluate(a.expression, current);
             if (a.target === 'attribute') {
-              if (!e) throw new SimulationError(`bloco "${b.name}" (rotina ${routineName}): não há entidade para guardar o atributo ${a.name}`);
+              if (!e) throw new SimulationError(L(`bloco "${b.name}" (rotina ${routineName}): não há entidade para guardar o atributo ${a.name}`, `block "${b.name}" (routine ${routineName}): there is no entity to store attribute ${a.name}`));
               e.attrs.set(a.name, v);
             } else vars.set(a.name, v);
-            if (T) tr(e, 'assign', b.id, `${a.target === 'attribute' ? 'atributo' : 'variável'} ${a.name} = ${fmt(v)}`);
+            if (T) tr(e, 'assign', b.id, L(`${a.target === 'attribute' ? 'atributo' : 'variável'} ${a.name} = ${fmt(v)}`, `${a.target === 'attribute' ? 'attribute' : 'variable'} ${a.name} = ${fmt(v)}`));
           }
           break;
         }
@@ -318,7 +319,7 @@ export function runEventsReplication(original: Model, replication: number, opts:
               if (evaluate(br.condition ?? '0', e)) { port = br.port; break; }
             }
           }
-          if (T) tr(current, 'decide', b.id, `segue por ${b.branches.find((br) => br.port === port)?.label ?? (b.mode === 'queue' || b.mode === 'active' ? 'Não' : 'Senão')}`, { result: port !== b.elsePort });
+          if (T) tr(current, 'decide', b.id, L(`segue por ${b.branches.find((br) => br.port === port)?.label ?? (b.mode === 'queue' || b.mode === 'active' ? 'Não' : 'Senão')}`, `goes via ${b.branches.find((br) => br.port === port)?.label ?? (b.mode === 'queue' || b.mode === 'active' ? 'No' : 'Else')}`), { result: port !== b.elsePort });
           break;
         }
         case 'record': {
@@ -333,15 +334,15 @@ export function runEventsReplication(original: Model, replication: number, opts:
             if (last !== undefined) r.tally.add(tnow - last);
             lastPass.set(b.id, tnow);
           } else if (b.kind === 'expression') r.tally.add(evaluate(b.expression ?? '0', e));
-          if (T) tr(e, 'record', b.id, `regista ${b.statistic}`);
+          if (T) tr(e, 'record', b.id, L(`regista ${b.statistic}`, `records ${b.statistic}`));
           break;
         }
         default:
-          throw new SimulationError(`o bloco "${b.name}" não pode ser usado no Planeamento de Acontecimentos`);
+          throw new SimulationError(L(`o bloco "${b.name}" não pode ser usado no Planeamento de Acontecimentos`, `block "${b.name}" cannot be used in Event Scheduling`));
       }
       const to = next.get(`${b.id}:${port}`);
-      if (!to) throw new SimulationError(`bloco "${b.name}" (rotina ${routineName}): a saída não está ligada. Termine a rotina com um bloco Terminar acontecimento.`);
-      if (T) tr(current, 'move', b.id, `segue para ${blocks.get(to)?.name ?? '?'}`, { to, port });
+      if (!to) throw new SimulationError(L(`bloco "${b.name}" (rotina ${routineName}): a saída não está ligada. Termine a rotina com um bloco Terminar acontecimento.`, `block "${b.name}" (routine ${routineName}): the exit is not connected. End the routine with an End event block.`));
+      if (T) tr(current, 'move', b.id, L(`segue para ${blocks.get(to)?.name ?? '?'}`, `moves to ${blocks.get(to)?.name ?? '?'}`), { to, port });
       blockId = to;
     }
   };
@@ -430,14 +431,14 @@ export function runEventsReplication(original: Model, replication: number, opts:
       resetStats();
       continue;
     }
-    if (++count > maxEvents) throw new SimulationError(`limite de ${maxEvents.toLocaleString('pt-PT')} acontecimentos atingido (t = ${tnow.toFixed(2)})`);
+    if (++count > maxEvents) throw new SimulationError(L(`limite de ${maxEvents.toLocaleString('pt-PT')} acontecimentos atingido (t = ${tnow.toFixed(2)})`, `limit of ${maxEvents.toLocaleString('en-GB')} events reached (t = ${tnow.toFixed(2)})`));
     if (opts.onProgress && tnow >= nextProgress) {
       opts.onProgress(tnow / runLength);
       nextProgress += runLength / 50;
     }
     pending.set(ev.blockId, (pending.get(ev.blockId) ?? 1) - 1);
     const entity = ev.newType !== undefined ? newEntity(ev.newType) : ev.entity;
-    if (T) tr(entity, 'create', ev.blockId, `acontecimento ${blocks.get(ev.blockId)?.name ?? '?'}${ev.newType !== undefined && entity ? ` (entidade nova n.º ${entity.id})` : ''}`);
+    if (T) tr(entity, 'create', ev.blockId, L(`acontecimento ${blocks.get(ev.blockId)?.name ?? '?'}${ev.newType !== undefined && entity ? ` (entidade nova n.º ${entity.id})` : ''}`, `event ${blocks.get(ev.blockId)?.name ?? '?'}${ev.newType !== undefined && entity ? ` (new entity #${entity.id})` : ''}`));
     runRoutine(ev.blockId, entity);
     snapshot(ev.blockId, entity);
     updateTimeStats();

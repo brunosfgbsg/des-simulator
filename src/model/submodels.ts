@@ -10,6 +10,7 @@
  */
 import type { Block, Connection, Model, Position, Submodel } from './types';
 import { uniqueId } from './factory';
+import { tr } from '../i18n';
 
 export const isInPort = (p: string | undefined) => !!p && /^in\d+$/.test(p);
 export const isOutPort = (p: string | undefined) => !!p && /^out\d+$/.test(p);
@@ -77,22 +78,22 @@ export function validateSubmodels(m: Model): { message: string; ref?: string }[]
   const fromKeys = new Set(m.connections.map((c) => `${c.from}:${c.fromPort}`));
   const names = new Set<string>();
   for (const s of subs) {
-    const where = `submodelo "${s.name}"`;
-    if (!s.name.trim()) issues.push({ message: 'há um submodelo sem nome', ref: s.id });
+    const where = tr(`submodelo "${s.name}"`, `submodel "${s.name}"`);
+    if (!s.name.trim()) issues.push({ message: tr('há um submodelo sem nome', 'there is a submodel without a name'), ref: s.id });
     const key = s.name.trim().toLowerCase();
-    if (key && names.has(key)) issues.push({ message: `nome de submodelo repetido: "${s.name}"`, ref: s.id });
+    if (key && names.has(key)) issues.push({ message: tr(`nome de submodelo repetido: "${s.name}"`, `duplicate submodel name: "${s.name}"`), ref: s.id });
     names.add(key);
     s.inputs.forEach((p, i) => {
       const port = `in${i + 1}`;
       const usedOutside = m.connections.some((c) => c.to === s.id && c.toPort === port);
       if (usedOutside && !fromKeys.has(`${s.id}:${port}`))
-        issues.push({ message: `${where}: a entrada "${p.label}" não está ligada a nenhum bloco lá dentro`, ref: s.id });
+        issues.push({ message: tr(`${where}: a entrada "${p.label}" não está ligada a nenhum bloco lá dentro`, `${where}: the input "${p.label}" is not connected to any block inside`), ref: s.id });
     });
     s.outputs.forEach((p, i) => {
       const port = `out${i + 1}`;
       const usedInside = m.connections.some((c) => c.to === s.id && c.toPort === port);
       if (usedInside && !fromKeys.has(`${s.id}:${port}`))
-        issues.push({ message: `${where}: a saída "${p.label}" não está ligada a nenhum bloco cá fora`, ref: s.id });
+        issues.push({ message: tr(`${where}: a saída "${p.label}" não está ligada a nenhum bloco cá fora`, `${where}: the exit "${p.label}" is not connected to any block outside`), ref: s.id });
     });
   }
   return issues;
@@ -201,7 +202,7 @@ function allIds(m: Model): string[] {
   return [...m.blocks.map((b) => b.id), ...submodelsOf(m).map((s) => s.id)];
 }
 
-function uniqueSubName(m: Model, base = 'Submodelo'): string {
+function uniqueSubName(m: Model, base = tr('Submodelo', 'Submodel')): string {
   const taken = new Set(submodelsOf(m).map((s) => s.name.toLowerCase()));
   let i = 1;
   while (taken.has(`${base} ${i}`.toLowerCase())) i++;
@@ -216,8 +217,8 @@ export function addEmptySubmodel(m: Model, level: Level, position: Position): { 
     name: uniqueSubName(m),
     position,
     ...(level ? { parent: level } : {}),
-    inputs: [{ label: 'Entrada 1', position: { x: 0, y: 100 } }],
-    outputs: [{ label: 'Saída 1', position: { x: 420, y: 100 } }],
+    inputs: [{ label: tr('Entrada 1', 'Input 1'), position: { x: 0, y: 100 } }],
+    outputs: [{ label: tr('Saída 1', 'Exit 1'), position: { x: 420, y: 100 } }],
   };
   return { model: { ...m, submodels: [...submodelsOf(m), sub] }, id };
 }
@@ -287,8 +288,8 @@ export function groupIntoSubmodel(m: Model, level: Level, ids: Set<string>): { m
     name: uniqueSubName(m),
     position: { x: Math.round(minX / 10) * 10, y: Math.round(avgY / 10) * 10 },
     ...(level ? { parent: level } : {}),
-    inputs: inputs.map((p, k) => ({ label: `Entrada ${k + 1}`, position: { x: minX - 220, y: portY(p.to, k) } })),
-    outputs: outputs.map((_p, k) => ({ label: `Saída ${k + 1}`, position: { x: maxX + BLOCK_W + 80, y: minY + k * 80 } })),
+    inputs: inputs.map((p, k) => ({ label: tr(`Entrada ${k + 1}`, `Input ${k + 1}`), position: { x: minX - 220, y: portY(p.to, k) } })),
+    outputs: outputs.map((_p, k) => ({ label: tr(`Saída ${k + 1}`, `Exit ${k + 1}`), position: { x: maxX + BLOCK_W + 80, y: minY + k * 80 } })),
   };
   // As saídas ficam à altura do bloco que as alimenta.
   sub.outputs.forEach((o, k) => {
@@ -365,7 +366,7 @@ export function addPort(m: Model, id: string, kind: 'in' | 'out'): Model {
       const list = kind === 'in' ? s.inputs : s.outputs;
       const last = list[list.length - 1]?.position;
       const port = {
-        label: `${kind === 'in' ? 'Entrada' : 'Saída'} ${list.length + 1}`,
+        label: tr(`${kind === 'in' ? 'Entrada' : 'Saída'} ${list.length + 1}`, `${kind === 'in' ? 'Input' : 'Exit'} ${list.length + 1}`),
         position: last ? { x: last.x, y: last.y + 80 } : { x: kind === 'in' ? 0 : 600, y: 100 },
       };
       return kind === 'in' ? { ...s, inputs: [...s.inputs, port] } : { ...s, outputs: [...s.outputs, port] };

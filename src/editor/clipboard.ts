@@ -1,6 +1,7 @@
 import type { Block, Connection, Model, Submodel } from '../model/types';
 import { uniqueId } from '../model/factory';
 import { subtreeSubmodels, type Level } from '../model/submodels';
+import { tr } from '../i18n';
 
 export interface Clip {
   blocks: Block[];
@@ -28,9 +29,9 @@ export function copyBlocks(m: Model, ids: Set<string>): Clip | null {
 }
 
 function copyName(name: string, taken: Set<string>): string {
-  const base = name.replace(/ \(cópia(?: \d+)?\)$/, '');
-  let candidate = `${base} (cópia)`;
-  for (let i = 2; taken.has(candidate.toLowerCase()); i++) candidate = `${base} (cópia ${i})`;
+  const base = name.replace(/ \((?:cópia|copy)(?: \d+)?\)$/, '');
+  let candidate = tr(`${base} (cópia)`, `${base} (copy)`);
+  for (let i = 2; taken.has(candidate.toLowerCase()); i++) candidate = tr(`${base} (cópia ${i})`, `${base} (copy ${i})`);
   return candidate;
 }
 

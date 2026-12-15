@@ -5,6 +5,7 @@
 import type { Block, EvEventBlock, EventFile, Model } from './types';
 import { MODEL_FORMAT_VERSION } from './types';
 import { mapExprs } from './queues';
+import { tr } from '../i18n';
 
 /** Identificador de um acontecimento (para NAF), a partir do nome do bloco. */
 export function eventKey(name: string): string {
@@ -57,6 +58,9 @@ export const SQUARE_OFFSET = 5;
 export const DIAMOND_OFFSET = 17;
 
 export function defaultEventsModel(): Model {
+  const Q = tr('Fila_Servidor', 'Queue_Server');
+  const RES = tr('Recurso_Servidor', 'Resource_Server');
+  const CAP = tr('CapServidor', 'CapServer');
   const svc = { type: 'triangular', min: 0.5, mode: 1, max: 1.5 } as const;
   // Cada rotina fica no seu separador: todas começam no mesmo sítio.
   // O ramo principal continua numa segunda linha, para caber no ecrã.
@@ -70,45 +74,45 @@ export function defaultEventsModel(): Model {
   return {
     formatVersion: MODEL_FORMAT_VERSION,
     mode: 'events',
-    name: 'Novo modelo',
+    name: tr('Novo modelo', 'New model'),
     settings: { runLength: 1440, warmUp: 0, replications: 10, seed: 12345, confidenceLevel: 0.95, timeUnit: 'min' },
     resources: [],
-    variables: [{ name: 'CapServidor', initial: 1 }],
+    variables: [{ name: CAP, initial: 1 }],
     attributes: [],
     files: [
-      { name: 'Fila_Servidor', discipline: 'FIFO' },
-      { name: 'Ativo_Servidor', discipline: 'FIFO', capacity: 'CapServidor' },
+      { name: Q, discipline: 'FIFO' },
+      { name: RES, discipline: 'FIFO', capacity: CAP },
     ],
     blocks: [
-      { id: 'inicio', type: 'evStart', name: 'Início', position: sq(0) },
-      { id: 'planear_1a', routine: 'inicio', type: 'evSchedule', name: 'Primeira chegada', position: at(1), eventId: 'chegada', delay: { type: 'constant', value: 0 }, entity: 'new', entityType: 'Entidade' },
-      { id: 'fim_inicio', routine: 'inicio', type: 'evEnd', name: 'Terminar Início', position: sq(2) },
+      { id: 'inicio', type: 'evStart', name: tr('Início', 'Start'), position: sq(0) },
+      { id: 'planear_1a', routine: 'inicio', type: 'evSchedule', name: tr('Primeira chegada', 'First arrival'), position: at(1), eventId: 'chegada', delay: { type: 'constant', value: 0 }, entity: 'new', entityType: tr('Entidade', 'Entity') },
+      { id: 'fim_inicio', routine: 'inicio', type: 'evEnd', name: tr('Terminar Início', 'End Start'), position: sq(2) },
 
-      { id: 'chegada', type: 'evEvent', name: 'Chegada', position: sq(0) },
-      { id: 'planear_cheg', routine: 'chegada', type: 'evSchedule', name: 'Próxima chegada', position: at(1), eventId: 'chegada', delay: { type: 'exponential', mean: 1 }, entity: 'new', entityType: 'Entidade' },
-      { id: 'ins_fila', routine: 'chegada', type: 'evInsert', name: 'Entrar na fila', position: at(2), file: 'Fila_Servidor', entity: 'current' },
+      { id: 'chegada', type: 'evEvent', name: tr('Chegada', 'Arrival'), position: sq(0) },
+      { id: 'planear_cheg', routine: 'chegada', type: 'evSchedule', name: tr('Próxima chegada', 'Next arrival'), position: at(1), eventId: 'chegada', delay: { type: 'exponential', mean: 1 }, entity: 'new', entityType: tr('Entidade', 'Entity') },
+      { id: 'ins_fila', routine: 'chegada', type: 'evInsert', name: tr('Entrar na fila', 'Join the queue'), position: at(2), file: Q, entity: 'current' },
       {
-        id: 'livre', routine: 'chegada', type: 'decide', name: 'Servidor livre?', position: dm(3), mode: 'active', file: 'Ativo_Servidor',
-        branches: [{ port: 'p1', label: 'Sim', condition: 'NEF(Ativo_Servidor) < CapServidor' }], elsePort: 'senao',
+        id: 'livre', routine: 'chegada', type: 'decide', name: tr('Servidor livre?', 'Server free?'), position: dm(3), mode: 'active', file: RES,
+        branches: [{ port: 'p1', label: tr('Sim', 'Yes'), condition: `NEF(${RES}) < ${CAP}` }], elsePort: 'senao',
       },
-      { id: 'fim_espera', routine: 'chegada', type: 'evEnd', name: 'Terminar (fica à espera)', position: below(3) },
-      { id: 'rem_fila_1', routine: 'chegada', type: 'evRemove', name: 'Sair da fila', position: at(1, 1), file: 'Fila_Servidor', which: 'first' },
-      { id: 'ocupar_1', routine: 'chegada', type: 'evInsert', name: 'Ocupar servidor', position: at(2, 1), file: 'Ativo_Servidor', entity: 'removed' },
-      { id: 'planear_fim_1', routine: 'chegada', type: 'evSchedule', name: 'Planear fim de serviço', position: at(3, 1), eventId: 'fim', delay: { ...svc }, entity: 'removed' },
-      { id: 'fim_chegada', routine: 'chegada', type: 'evEnd', name: 'Terminar chegada', position: sq(4, 1) },
+      { id: 'fim_espera', routine: 'chegada', type: 'evEnd', name: tr('Terminar (fica à espera)', 'End (waits)'), position: below(3) },
+      { id: 'rem_fila_1', routine: 'chegada', type: 'evRemove', name: tr('Sair da fila', 'Leave the queue'), position: at(1, 1), file: Q, which: 'first' },
+      { id: 'ocupar_1', routine: 'chegada', type: 'evInsert', name: tr('Ocupar servidor', 'Seize server'), position: at(2, 1), file: RES, entity: 'removed' },
+      { id: 'planear_fim_1', routine: 'chegada', type: 'evSchedule', name: tr('Planear fim de serviço', 'Schedule end of service'), position: at(3, 1), eventId: 'fim', delay: { ...svc }, entity: 'removed' },
+      { id: 'fim_chegada', routine: 'chegada', type: 'evEnd', name: tr('Terminar chegada', 'End arrival'), position: sq(4, 1) },
 
-      { id: 'fim', type: 'evEvent', name: 'Fim de serviço', position: sq(0) },
-      { id: 'libertar', routine: 'fim', type: 'evRemove', name: 'Libertar servidor', position: at(1), file: 'Ativo_Servidor', which: 'current' },
-      { id: 'sair', routine: 'fim', type: 'evDispose', name: 'Saída', position: at(2), entity: 'current' },
+      { id: 'fim', type: 'evEvent', name: tr('Fim de serviço', 'End of service'), position: sq(0) },
+      { id: 'libertar', routine: 'fim', type: 'evRemove', name: tr('Libertar servidor', 'Release server'), position: at(1), file: RES, which: 'current' },
+      { id: 'sair', routine: 'fim', type: 'evDispose', name: tr('Saída', 'Exit'), position: at(2), entity: 'current' },
       {
-        id: 'ha_fila', routine: 'fim', type: 'decide', name: 'Há fila?', position: dm(3), mode: 'queue', file: 'Fila_Servidor',
-        branches: [{ port: 'p1', label: 'Sim', condition: 'NEF(Fila_Servidor) > 0' }], elsePort: 'senao',
+        id: 'ha_fila', routine: 'fim', type: 'decide', name: tr('Há fila?', 'Queue not empty?'), position: dm(3), mode: 'queue', file: Q,
+        branches: [{ port: 'p1', label: tr('Sim', 'Yes'), condition: `NEF(${Q}) > 0` }], elsePort: 'senao',
       },
-      { id: 'fim_livre', routine: 'fim', type: 'evEnd', name: 'Terminar (servidor livre)', position: below(3) },
-      { id: 'rem_fila_2', routine: 'fim', type: 'evRemove', name: 'Próximo da fila', position: at(1, 1), file: 'Fila_Servidor', which: 'first' },
-      { id: 'ocupar_2', routine: 'fim', type: 'evInsert', name: 'Ocupar de novo', position: at(2, 1), file: 'Ativo_Servidor', entity: 'removed' },
-      { id: 'planear_fim_2', routine: 'fim', type: 'evSchedule', name: 'Planear novo fim', position: at(3, 1), eventId: 'fim', delay: { ...svc }, entity: 'removed' },
-      { id: 'fim_servico', routine: 'fim', type: 'evEnd', name: 'Terminar serviço', position: sq(4, 1) },
+      { id: 'fim_livre', routine: 'fim', type: 'evEnd', name: tr('Terminar (servidor livre)', 'End (server free)'), position: below(3) },
+      { id: 'rem_fila_2', routine: 'fim', type: 'evRemove', name: tr('Próximo da fila', 'Next in queue'), position: at(1, 1), file: Q, which: 'first' },
+      { id: 'ocupar_2', routine: 'fim', type: 'evInsert', name: tr('Ocupar de novo', 'Seize again'), position: at(2, 1), file: RES, entity: 'removed' },
+      { id: 'planear_fim_2', routine: 'fim', type: 'evSchedule', name: tr('Planear novo fim', 'Schedule new end'), position: at(3, 1), eventId: 'fim', delay: { ...svc }, entity: 'removed' },
+      { id: 'fim_servico', routine: 'fim', type: 'evEnd', name: tr('Terminar serviço', 'End service'), position: sq(4, 1) },
     ],
     connections: [
       { id: 'c1', from: 'inicio', fromPort: 'out', to: 'planear_1a' },

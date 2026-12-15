@@ -351,7 +351,7 @@ describe('validação: Planeamento de Acontecimentos (filas M/M/c)', () => {
       check(name, 'Lq (comprimento da fila)', r.map((x) => x.queues.Fila_Servidor.length.mean), t.lq, 0.04);
       check(name, 'W (tempo no sistema)', r.map((x) => x.entities.Entidade.timeInSystem.mean), t.w, 0.03);
       check(name, 'L (número no sistema)', r.map((x) => x.entities.Entidade.wip.mean), t.l, 0.03);
-      check(name, 'Utilização', r.map((x) => x.resources.Ativo_Servidor.utilization), t.util, 0.01);
+      check(name, 'Utilização', r.map((x) => x.resources.Recurso_Servidor.utilization), t.util, 0.01);
     });
   }
 
@@ -362,13 +362,13 @@ describe('validação: Planeamento de Acontecimentos (filas M/M/c)', () => {
     const name = 'Modelo inicial: Acontecimentos vs Fluxo do Processo';
     const util = summarize(pr.map((x) => x.resources.Recurso_1.utilization), 0.95);
     const wq = summarize(pr.map((x) => x.queues.Fila_Processo_1.waitingTime.mean), 0.95);
-    check(name, 'Utilização', ev.map((x) => x.resources.Ativo_Servidor.utilization), util.mean, 0.01);
+    check(name, 'Utilização', ev.map((x) => x.resources.Recurso_Servidor.utilization), util.mean, 0.01);
     check(name, 'Wq (tempo de espera)', ev.map((x) => x.queues.Fila_Servidor.waitingTime.mean), wq.mean, 0.08);
   });
 
-  it('inserir num ficheiro de ativos cheio dá erro', () => {
+  it('inserir num ficheiro de recursos cheio dá erro', () => {
     const m = defaultEventsModel();
-    // Sem o Decidir: insere sempre em Ativo_Servidor, que tem capacidade 1.
+    // Sem o Decidir: insere sempre em Recurso_Servidor, que tem capacidade 1.
     const bad: Model = {
       ...m,
       connections: m.connections.filter((c) => c.from !== 'livre' && c.to !== 'livre').concat({ id: 'x', from: 'ins_fila', fromPort: 'out', to: 'rem_fila_1' }),
