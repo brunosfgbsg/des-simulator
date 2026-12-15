@@ -1,11 +1,16 @@
 import { locale, tr } from '../i18n';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MODE_SHORT } from '../model/types';
 import type { Model } from '../model/types';
+import type { LibraryFile } from './modelLibrary';
 import {
   deleteFromLibrary, exportLibrary, getLastCloudSave, isLibraryFile, LIBRARY_FILE_NAME, listModels, loadFromLibrary,
-  mergeLibrary, newLibraryId, saveToLibrary, setLastCloudSave,
+  libraryUnion, mergeLibrary, newLibraryId, saveToLibrary, setLastCloudSave,
 } from './modelLibrary';
+import type { FsFileHandle } from './fileAccess';
+import {
+  ensurePermission, getLibraryHandle, hasFileSystemAccess, pickOpenFile, pickSaveFile, setLibraryHandle, writeHandle,
+} from './fileAccess';
 
 interface Props {
   current: Model;
@@ -24,13 +29,28 @@ function fileName(m: Model): string {
 /** Exporta o modelo: no iPhone/iPad usa a folha de partilha (Guardar em Ficheiros, AirDrop...). */
 async function exportModel(m: Model): Promise<string> {
   const r = await shareFile(new File([JSON.stringify(m, null, 2)], fileName(m), { type: 'application/json' }), m.name);
-  return r === 'downloaded' ? tr(`Exportado para ${fileName(m)}.`, `Exported to ${fileName(m)}.`) : '';
+  const name = r === 'saved' ? lastSavedName : fileName(m);
+  return r === 'downloaded' || r === 'saved' ? tr(`Exportado para ${name}.`, `Exported to ${name}.`) : '';
 }
 
-/** Partilha um ficheiro (folha de partilha no iPad/iPhone) ou descarrega-o no computador. */
-export async function shareFile(file: File, title: string): Promise<'shared' | 'cancelled' | 'downloaded'> {
+let lastSavedName = '';
+
+const isTouch = () => matchMedia('(pointer: coarse)').matches;
+
+/**
+ * Partilha um ficheiro (folha de partilha no iPad/iPhone); no computador
+ * pergunta onde o guardar (Chrome/Edge) ou, noutros browsers, descarrega-o.
+ */
+export async function shareFile(file: File, title: string): Promise<'shared' | 'cancelled' | 'downloaded' | 'saved'> {
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-  if (nav.share && nav.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
+  if (!isTouch() && hasFileSystemAccess()) {
+    const h = await pickSaveFile(file.name);
+    if (!h) return 'cancelled';
+    await writeHandle(h, file);
+    lastSavedName = h.name;
+    return 'saved';
+  }
+  if (nav.share && nav.canShare?.({ files: [file] }) && isTouch()) {
     try {
       await nav.share({ files: [file], title });
       return 'shared';
@@ -59,7 +79,61 @@ export function ModelsDialog({ current, currentId, onClose, onOpen, onNew, onImp
   const list = listModels();
   const changedSince = lastSave === null ? list.length : list.filter((e) => e.updated > lastSave).length;
 
+  // Computador com Chrome/Edge: a app pergunta onde guardar e depois regrava sempre o mesmo ficheiro.
+  const desktop = !isTouch() && hasFileSystemAccess();
+  const [handle, setHandle] = useState<FsFileHandle | null>(null);
+  useEffect(() => { if (desktop) void getLibraryHandle().then(setHandle); }, [desktop]);
+
+  const forgetHandle = async () => { await setLibraryHandle(null); setHandle(null); };
+
+  const saveDesktop = async () => {
+    try {
+      let h = handle;
+      if (h && !(await ensurePermission(h, 'readwrite'))) return setCloudMsg(tr('Sem autorização para gravar no ficheiro. Nada foi guardado.', 'No permission to write the file. Nothing was saved.'));
+      if (!h) {
+        h = await pickSaveFile(LIBRARY_FILE_NAME, 'des-library');
+        if (!h) return setCloudMsg(tr('Cancelado. Nada foi guardado.', 'Cancelled. Nothing was saved.'));
+      }
+      // modelos que só estão no ficheiro (do outro dispositivo) não se perdem
+      let existing: LibraryFile | null = null;
+      try {
+        const f = await h.getFile();
+        if (f.size) { const d: unknown = JSON.parse(await f.text()); if (isLibraryFile(d)) existing = d; }
+      } catch { /* ficheiro novo ou ilegível: grava só os deste dispositivo */ }
+      const { file, keptFromFile } = libraryUnion(existing);
+      await writeHandle(h, JSON.stringify(file, null, 1));
+      await setLibraryHandle(h);
+      setHandle(h);
+      setLastCloudSave(file.exportedAt);
+      setCloudMsg(
+        tr(`${file.models.length} modelo(s) guardados em "${h.name}" (o ficheiro foi substituído).`, `${file.models.length} model(s) saved to "${h.name}" (the file was replaced).`) +
+        (keptFromFile ? tr(` Mantive ${keptFromFile} modelo(s) que só estavam no ficheiro; use "Abrir" para os trazer para este dispositivo.`, ` Kept ${keptFromFile} model(s) that were only in the file; use "Open" to bring them to this device.`) : ''),
+      );
+    } catch (e) {
+      await forgetHandle();
+      setCloudMsg(tr(`Não foi possível gravar (${(e as Error).message}). Tente outra vez e escolha o local.`, `Could not save (${(e as Error).message}). Try again and choose the location.`));
+    }
+  };
+
+  const openDesktop = async () => {
+    try {
+      let h = handle;
+      if (h && !(await ensurePermission(h, 'read'))) return setCloudMsg(tr('Sem autorização para ler o ficheiro.', 'No permission to read the file.'));
+      if (!h) h = await pickOpenFile('des-library');
+      if (!h) return;
+      const f = await h.getFile();
+      let lib = false;
+      try { lib = isLibraryFile(JSON.parse(await f.text())); } catch { /* tratado em openFromCloud */ }
+      if (lib) { await setLibraryHandle(h); setHandle(h); }
+      await openFromCloud([f]);
+    } catch (e) {
+      await forgetHandle();
+      setCloudMsg(tr(`Não foi possível abrir o ficheiro (${(e as Error).message}). Tente outra vez e escolha-o.`, `Could not open the file (${(e as Error).message}). Try again and choose it.`));
+    }
+  };
+
   const saveToCloud = async () => {
+    if (desktop) return saveDesktop();
     const data = exportLibrary();
     const file = new File([JSON.stringify(data, null, 1)], LIBRARY_FILE_NAME, { type: 'application/json' });
     const r = await shareFile(file, tr('Modelos DES Simulator', 'DES Simulator models'));
@@ -112,17 +186,30 @@ export function ModelsDialog({ current, currentId, onClose, onOpen, onNew, onImp
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void openFromCloud([f]); }} />
         <input ref={cloudRef} type="file" accept=".json,application/json" multiple hidden onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) void openFromCloud(fs); }} />
         <fieldset className="cloud-sync">
-          <legend>{tr('☁ iCloud: passar os modelos entre o iPad e o iPhone', '☁ iCloud: move models between iPad and iPhone')}</legend>
+          <legend>{tr('☁ iCloud: ter os mesmos modelos no iPad, iPhone e Mac', '☁ iCloud: keep the same models on iPad, iPhone and Mac')}</legend>
           <div className="models-actions">
             <button className="primary-btn" onClick={saveToCloud}>{tr('☁↑ Guardar todos no iCloud', '☁↑ Save all to iCloud')}</button>
-            <button className="small-btn" onClick={() => cloudRef.current?.click()}>{tr('☁↓ Abrir do iCloud', '☁↓ Open from iCloud')}</button>
+            <button className="small-btn" onClick={() => (desktop ? void openDesktop() : cloudRef.current?.click())}>{tr('☁↓ Abrir do iCloud', '☁↓ Open from iCloud')}</button>
           </div>
-          <p className="panel-desc">
-            {tr(
-              <><b>Guardar:</b> na folha de partilha escolha "Guardar em Ficheiros" › iCloud Drive, sempre na mesma pasta. O ficheiro tem sempre o mesmo nome; se o iOS perguntar, escolha <b>Substituir</b>. Quem decide o nome final é o iOS (a app não consegue ver o iCloud), por isso, se aparecer uma cópia como "… 2.json", apague a antiga na app Ficheiros. <b>Abrir:</b> no outro dispositivo escolha o ficheiro mais recente (pode escolher vários). Os modelos juntam-se aos deste dispositivo: fica sempre a versão mais recente de cada um e nada é apagado. Os ficheiros ficam só na sua conta iCloud.</>,
-              <><b>Save:</b> in the share sheet choose "Save to Files" › iCloud Drive, always in the same folder. The file always has the same name; if iOS asks, choose <b>Replace</b>. iOS decides the final name (the app cannot see iCloud), so if a copy like "… 2.json" appears, delete the old one in the Files app. <b>Open:</b> on the other device choose the most recent file (you can choose several). The models are merged with those on this device: the newest version of each is kept and nothing is deleted. The files stay only in your iCloud account.</>,
-            )}
-          </p>
+          {desktop ? (
+            <p className="panel-desc">
+              {handle
+                ? tr(<>Ficheiro: <b>{handle.name}</b>. </>, <>File: <b>{handle.name}</b>. </>)
+                : null}
+              {tr(
+                <><b>Guardar:</b> da primeira vez a app pergunta onde guardar: escolha o iCloud Drive (a mesma pasta que usa no iPad/iPhone). Depois grava sempre nesse mesmo ficheiro, substituindo-o, sem criar cópias. Modelos que só estejam no ficheiro (do outro dispositivo) são mantidos. <b>Abrir:</b> lê esse ficheiro e junta os modelos aos deste computador, ficando a versão mais recente de cada um. Os ficheiros ficam só na sua conta iCloud.</>,
+                <><b>Save:</b> the first time, the app asks where to save: choose iCloud Drive (the same folder you use on the iPad/iPhone). After that it always writes to that same file, replacing it, without creating copies. Models that are only in the file (from the other device) are kept. <b>Open:</b> reads that file and merges its models with those on this computer, keeping the newest version of each. The files stay only in your iCloud account.</>,
+              )}
+              {handle && <> <button className="link-btn" onClick={() => void forgetHandle()}>{tr('Escolher outro ficheiro…', 'Choose another file…')}</button></>}
+            </p>
+          ) : (
+            <p className="panel-desc">
+              {tr(
+                <><b>Guardar:</b> na folha de partilha escolha "Guardar em Ficheiros" › iCloud Drive, sempre na mesma pasta. O ficheiro tem sempre o mesmo nome; se o iOS perguntar, escolha <b>Substituir</b>. Quem decide o nome final é o iOS (a app não consegue ver o iCloud), por isso, se aparecer uma cópia como "… 2.json", apague a antiga na app Ficheiros. Como aqui o ficheiro é substituído, use primeiro <b>Abrir</b> para não perder modelos que só estejam no outro dispositivo. <b>Abrir:</b> no outro dispositivo escolha o ficheiro mais recente (pode escolher vários). Os modelos juntam-se aos deste dispositivo: fica sempre a versão mais recente de cada um e nada é apagado. Os ficheiros ficam só na sua conta iCloud.</>,
+                <><b>Save:</b> in the share sheet choose "Save to Files" › iCloud Drive, always in the same folder. The file always has the same name; if iOS asks, choose <b>Replace</b>. iOS decides the final name (the app cannot see iCloud), so if a copy like "… 2.json" appears, delete the old one in the Files app. Since the file is replaced here, use <b>Open</b> first so you don't lose models that are only on the other device. <b>Open:</b> on the other device choose the most recent file (you can choose several). The models are merged with those on this device: the newest version of each is kept and nothing is deleted. The files stay only in your iCloud account.</>,
+              )}
+            </p>
+          )}
           <p className="panel-desc">
             {lastSave ? tr(`Última cópia para o iCloud: ${fmtDate(lastSave)}.`, `Last copy to iCloud: ${fmtDate(lastSave)}.`) : tr('Ainda não guardou os modelos no iCloud neste dispositivo.', 'You have not saved the models to iCloud on this device yet.')}
             {lastSave && changedSince > 0 ? tr(` ${changedSince} modelo(s) alterado(s) desde então.`, ` ${changedSince} model(s) changed since then.`) : ''}
