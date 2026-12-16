@@ -547,7 +547,7 @@ export const MODEL_MODE_LABELS: Record<ModelMode, string> = {
 /** Nome curto do modo, para a etiqueta junto ao nome do modelo. */
 export const MODE_SHORT: Record<ModelMode, string> = {
   process: tr('Fluxo do Processo', 'Process Flow'),
-  events: tr('Acontecimentos', 'Events'),
+  events: tr('Planeamento de Acontecimentos', 'Event Scheduling'),
 };
 
 export function modelMode(m: { mode?: ModelMode }): ModelMode {

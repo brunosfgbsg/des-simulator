@@ -3,6 +3,11 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.8.3 (2026-12-16)
+- A etiqueta do modo junto ao nome do modelo e na lista da janela Modelos
+  passa a dizer "Planeamento de Acontecimentos" (em inglês "Event
+  Scheduling"), em vez de "Acontecimentos"/"Events".
+
 ## v0.8.2 (2026-12-15)
 - Janela Modelos reorganizada em duas partes, cada uma com uma breve
   descrição: "Um modelo: importar e exportar" e "Biblioteca: todos os modelos
