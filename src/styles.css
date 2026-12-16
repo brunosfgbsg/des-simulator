@@ -393,7 +393,9 @@ code.queue-name { font-size: 13px; padding: 4px 6px; background: #fffbeb; border
 @media (max-width: 700px) {
   /* Janelas em ecrã quase inteiro */
   .modal-backdrop { padding: max(6px, env(safe-area-inset-top)) 6px max(6px, env(safe-area-inset-bottom)); align-items: stretch; }
-  .modal, .modal.results, .modal.models { max-width: none; max-height: none; height: auto; border-radius: 10px; padding: 10px 12px; align-self: center; }
+  /* max-height 100%: nunca maior do que o ecrã, para o ✕ ficar visível e o conteúdo deslizar */
+  .modal, .modal.results, .modal.models { max-width: none; max-height: 100%; height: auto; border-radius: 10px; padding: 10px 12px; align-self: center; }
+  .modal .panel-title { top: -10px; }
   .modal.results { align-self: stretch; }
   .results-table { font-size: 12px; }
   .flow-panel { height: 42dvh; }
