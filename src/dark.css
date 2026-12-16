@@ -21,6 +21,7 @@ html[data-theme='dark'] .palette-item { background: #1f2937; border-color: #3741
 html[data-theme='dark'] .palette-item:hover { border-color: #6b7280; }
 html[data-theme='dark'] .palette-help,
 html[data-theme='dark'] .panel-desc,
+html[data-theme='dark'] .settings-credit,
 html[data-theme='dark'] .muted,
 html[data-theme='dark'] .field-hint,
 html[data-theme='dark'] .expr-hint { color: #9ca3af; }

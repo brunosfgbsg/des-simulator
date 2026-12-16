@@ -98,6 +98,9 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             )}
           </p>
         </fieldset>
+        <p className="settings-credit">
+          DES Simulator v{APP_VERSION} · {tr('Concebido e desenvolvido por', 'Designed and Developed by')} Bruno S. Gonçalves
+        </p>
       </div>
     </div>
   );

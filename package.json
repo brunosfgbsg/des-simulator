@@ -1,7 +1,7 @@
 {
   "name": "des-simulator",
   "private": true,
-  "version": "0.8.3",
+  "version": "0.8.4",
   "type": "module",
   "description": "Simulação de eventos discretos com editor gráfico de blocos, offline no browser",
   "scripts": {
