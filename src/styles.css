@@ -795,3 +795,6 @@ html[data-flow-highlight='off'] .react-flow__node.flow-off { opacity: 1; filter:
 .block-node.t-decide .diamond-badges .ent-badge, .block-node.t-decide .diamond-badges .issue-badge { margin: 0; border: 1px solid currentColor; }
 .react-flow__handle.h-bottom .port-label { left: 12px; top: 2px; }
 .react-flow__handle.h-top .port-label { left: 12px; top: -14px; }
+
+/* Assinatura no fundo das Definições */
+.settings-credit { margin: 14px 0 2px; padding-top: 14px; border-top: 1px solid rgba(127,127,127,0.25); text-align: center; color: #6b7280; font-size: 13px; line-height: 1.5; }

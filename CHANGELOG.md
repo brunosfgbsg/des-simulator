@@ -3,6 +3,11 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.8.4 (2026-12-16)
+- Definições: assinatura no fundo do painel, "DES Simulator vX.Y.Z ·
+  Concebido e desenvolvido por Bruno S. Gonçalves" (em inglês "Designed and
+  Developed by").
+
 ## v0.8.3 (2026-12-16)
 - A etiqueta do modo junto ao nome do modelo e na lista da janela Modelos
   passa a dizer "Planeamento de Acontecimentos" (em inglês "Event
