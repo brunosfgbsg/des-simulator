@@ -3,6 +3,10 @@
 Numeração vX.Y.Z: cada publicação incrementa Z; quando Z passaria de 9,
 volta a 0 e incrementa Y (e o mesmo de Y para X). Ex.: v0.1.9 → v0.2.0.
 
+## v0.8.6 (2026-12-17)
+- Definições: a assinatura fica sempre em inglês ("Designed and Developed by
+  Bruno S. Gonçalves"), seja qual for o idioma escolhido.
+
 ## v0.8.5 (2026-12-16)
 - iPhone: as janelas (Definições, Modelos, Resultados...) já não ficam maiores
   do que o ecrã. O conteúdo desliza dentro da janela e o título com o ✕ fica
